@@ -213,10 +213,12 @@
                     className: 'tg-name', placeholder: W('placeholder.name'), check: G.cards.checkName, fk: `${v.id}:name`,
                     onEnter: () => {
                         // A new frame's first Enter goes on to what it needs
-                        const fresh = !this.graph?.nodes?.length && !(v.params || []).length && !(v.payload || []).length;
+                        // (a command's sender, which it starts with, doesn't count)
+                        const fresh = !this.graph?.nodes?.length && !(v.params || []).filter(p => !(v.kind === 'command' && p.type === 'PlayerID')).length && !(v.payload || []).length;
                         if (!fresh) return;
-                        // A handler's event first, when the one it started with isn't one the file has
-                        const event = v.trigger && !v.trigger.changed && !this.doc.declared(['event']).some(e => e.name === v.trigger.type);
+                        // A handler's event first: the one it started with is only a guess (the file's first), never
+                        // what was asked for
+                        const event = v.trigger && !v.trigger.changed;
                         requestAnimationFrame(() => {
                             if (event) this.body.querySelector('[data-row="trigger"] .tg-type')?.click();
                             else if (order.includes('params')) this.openNeeds();
@@ -633,8 +635,11 @@
                 }
                 if (type === 'type') {
                     const optional = spec.declares || shown.k === 'lambda';
+                    // (a local with no type of its own has its value's, as the check found it: shown greyed)
+                    const inferred = optional && !shown[key] && shown.value ? app.lang.types[shown.value] ?? app.lang.types[String(shown.value)] : null;
                     fields.push(el('span.tg-field', null, key === 'type' ? null : el('span.tg-field-label', { text: s.keyLabel(key) }), G.cards.typeChip(app, {
-                        type: shown[key], at: shown.id, fk: `${shown.id}:${key}`, placeholder: optional ? W('node.anyType') : W('node.pickType'),
+                        type: shown[key], at: shown.id, fk: `${shown.id}:${key}`, placeholder: inferred || (optional ? W('node.anyType') : W('node.pickType')),
+                        title: inferred ? W('node.inferred', { type: inferred }) : undefined,
                         allow: optional ? { none: W('value.work.group'), noneSummary: W('node.inferType') } : {},
                         onPick: t => edit(key, t),
                     })));
@@ -1035,6 +1040,15 @@
                 if (t && t !== 'void') return t;
             }
             if (p.key === 'cond') return 'bool';
+            // A conditional's two values are what it gives: what's taken where it goes (Draw.Circle's color), else
+            // the other's
+            if (n.k === 'conditional' && (p.key === 'then' || p.key === 'else')) {
+                const at = this.readerPort(n.id);
+                const t = at ? this.expectedType(at) : null;
+                if (t) return t;
+                const other = p.key === 'then' ? n.else : n.then;
+                if (other && this.typeOfValue(other)) return this.typeOfValue(other);
+            }
             if (n.k === 'literal' && p.group === 'inits') {
                 const name = n.inits?.[p.index]?.name;
                 const field = this.doc.membersOf(n.type).find(m => m.name === name);

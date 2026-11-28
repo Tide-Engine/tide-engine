@@ -383,6 +383,16 @@ namespace Tide.Editor
                     if (taken != null) return taken;
                 }
             }
+            else if (k == "conditional" && path.Parts.Length == 1 && (key == "then" || key == "else"))
+            {
+                // A conditional's two values are what it gives: what's taken where it goes (Draw.Circle's color)
+                if (Readers.TryGetValue(id, out var readers) && readers.Count > 0)
+                {
+                    var (reader, at) = readers[0];
+                    var taken = reader == ResultId ? Wanted(null, at) : ById.TryGetValue(reader, out var r) ? Wanted(r, at) : null;
+                    if (taken != null) return taken;
+                }
+            }
             else if (k == "binary" && path.Parts.Length == 1 && (key == "lhs" || key == "rhs"))
             {
                 // Both sides of an "and" are true or false; of the rest, numbers and vectors mix, so nothing's said
@@ -756,6 +766,14 @@ namespace Tide.Editor
                         Board.Fresh = 0;
                         schedule.Execute(() =>
                         {
+                            // A handler's event first: the one it starts with is only a guess
+                            var trigger = Routine?.Get("trigger");
+                            var eventChip = trigger != null && !trigger.Flag("changed") ? Entry?.Q<GraphTypeChip>("event") : null;
+                            if (eventChip != null)
+                            {
+                                eventChip.Open();
+                                return;
+                            }
                             var needs = Entry?.Q<Button>("needs");
                             if (needs != null) OpenNeeds(needs, Routine?.Arr("params"), false);
                         });
@@ -1235,8 +1253,36 @@ namespace Tide.Editor
             Edit("Set " + label, () =>
             {
                 Classify();
+                // A local Set changes becomes one that can be changed (mut var), as picking it says
+                if (owner?.Str("k") == "assign" && path.Parts.Length == 1 && path.Key == "target" && parts[0].Kind == "local"
+                    && ById.TryGetValue(parts[0].Ref, out var local) && local.Str("k") == "var" && !Changeable(null, parts[0].Ref, owner.Wire("id")))
+                    local.SetFlag("mut", true, GraphSchema.NodeOrder("var"));
                 var made = MakePath(g, parts, PlaceFor(owner));
                 if (!SetWire(owner, path, made[made.Count - 1], out why)) Doc.DeleteNodes(g, made);
+                else PlaceMade(owner, path, made);
+            });
+            if (why != null) Window.Say(GraphLook.UpperFirst(why), true);
+        }
+
+        // Puts an item of a list in an input: an Index of the path, its number to fill next (fx.sparks[i])
+        internal void PutItem(JValue owner, WirePath path, IList<Part> parts, string label)
+        {
+            var g = Graph;
+            if (g == null || parts.Count == 0) return;
+            string why = null;
+            Edit("Set " + label, () =>
+            {
+                Classify();
+                var at = PlaceFor(owner);
+                var made = MakePath(g, parts, at - new Vector2(160, 0));
+                var index = Doc.AddNode(g, "index", at.x, at.y);
+                index.Set("object", JValue.Of(made[made.Count - 1]), GraphSchema.NodeOrder("index"));
+                // (its number, one empty place to fill)
+                var number = JValue.NewArray();
+                number.Items.Add(JValue.Null());
+                index.Set("index", number, GraphSchema.NodeOrder("index"));
+                made.Add(index.Wire("id"));
+                if (!SetWire(owner, path, index.Wire("id"), out why)) Doc.DeleteNodes(g, made);
                 else PlaceMade(owner, path, made);
             });
             if (why != null) Window.Say(GraphLook.UpperFirst(why), true);
@@ -1801,6 +1847,15 @@ namespace Tide.Editor
                 var options = new List<GraphOption>();
                 var light = Board.Light;
                 var taken = new HashSet<string>((query != null ? query.Arr("query") : r.Arr("params"))?.Items.Select(p => p.Str("type")).Where(t => t != null) ?? Enumerable.Empty<string>());
+                // A command takes who sent it: offered first while it doesn't
+                if (query == null && kind == "command" && !taken.Contains("PlayerID"))
+                {
+                    options.Add(new GraphOption
+                    {
+                        Title = "PlayerID", Detail = GraphSchema.Word("picker.needs.sender.summary"), Section = GraphSchema.Word("picker.needs.sender"), Priority = 5,
+                        Dot = TideGraphTypes.ColorOf("PlayerID", light), Pick = () => AddParam(list, "PlayerID", "read", false, null, "sender"),
+                    });
+                }
                 foreach (var t in found)
                 {
                     var type = t;

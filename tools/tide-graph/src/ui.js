@@ -393,13 +393,19 @@
             if (!shown.length && !asking) list.append(el('div.tg-picker-none', { text: typeof empty === 'function' ? empty(text) : empty }));
             list.querySelector('.tg-chosen')?.scrollIntoView?.({ block: 'nearest' });
         };
+        // A '.' after a name goes into what it has, as it's written: wobble. Only what's called that, or what that
+        // name starts (the one chosen): a name not listed yet (the engine's, still asked for) is gone into once it is
+        const dot = () => {
+            if (!onDrill || !input.value.endsWith('.') || input.value.length < 2) return false;
+            const name = input.value.slice(0, -1).trim().toLowerCase();
+            const into = all.find(e => e.drill && String(e.title).toLowerCase() === name)
+                || (shown[chosen]?.drill && String(shown[chosen].title).toLowerCase().startsWith(name) ? shown[chosen] : null);
+            if (!into) return false;
+            onDrill(into);
+            return true;
+        };
         input.addEventListener('input', () => {
-            // A '.' after a name goes into what it has, as it's written: wobble.
-            if (onDrill && input.value.endsWith('.') && input.value.length > 1) {
-                const name = input.value.slice(0, -1).trim().toLowerCase();
-                const into = shown.find(e => e.drill && String(e.title).toLowerCase() === name) || (shown[chosen]?.drill ? shown[chosen] : null);
-                if (into) { onDrill(into); return; }
-            }
+            if (dot()) return;
             chosen = 0;
             fill();
         });
@@ -432,11 +438,12 @@
                 // What tidels knows goes where its entries ask to: before the rest, or after
                 all = [...add.filter(e => e.first), ...all, ...add.filter(e => !e.first)];
                 fill();
+                dot();
             }, () => { if (mine === asked && popups.includes(p)) { asking = false; fill(); } });
         };
         later(more);
         p.input = input;
-        p.refill = next => { if (next) all = next; fill(); };
+        p.refill = next => { if (next) all = next; fill(); dot(); };
         // Another list in the same popup: what an entry opened to, or the list before it
         p.reset = ({ entries: next = [], more: nextMore = null, title: nextTitle = null, placeholder: nextHint }) => {
             all = next.slice();

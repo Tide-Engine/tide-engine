@@ -832,7 +832,15 @@ namespace Tide.Editor
             else if (kind == "command")
             {
                 d.Set("payload", JValue.NewArray(), order);
-                d.Set("params", JValue.NewArray(), order);
+                // (who sent it, which Tide asks of every command: PlayerID sender)
+                var sender = JValue.NewObject();
+                sender.Set("id", JValue.Of(NewId()), GraphSchema.ParamOrder);
+                sender.Set("mode", JValue.Of("read"), GraphSchema.ParamOrder);
+                sender.Set("type", JValue.Of("PlayerID"), GraphSchema.ParamOrder);
+                sender.Set("name", JValue.Of("sender"), GraphSchema.ParamOrder);
+                var takes = JValue.NewArray();
+                takes.Items.Add(sender);
+                d.Set("params", takes, order);
                 d.Set("body", EmptyBody(), order);
             }
             else

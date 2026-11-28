@@ -519,7 +519,8 @@
                 case 'name':
                     if (kind === 'sample') return 'Sample';
                     return name;
-                case 'params': return spec?.params || kind === 'sample' ? [] : undefined;
+                // (a command takes who sent it, which Tide asks of every command: PlayerID sender)
+                case 'params': return kind === 'command' ? [this.newParam('PlayerID', 'sender')] : spec?.params || kind === 'sample' ? [] : undefined;
                 case 'body': return spec?.body ? { entry: null, nodes: [] } : undefined;
                 case 'members': return spec?.members || kind === 'enum' ? [] : undefined;
                 case 'decls': return kind === 'namespace' ? [] : undefined;

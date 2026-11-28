@@ -305,7 +305,11 @@ namespace Tide.Editor
                         }
                 }
                 if (frame.Declares(v))
+                {
                     sb.Append(frame.Readers.TryGetValue(v.Wire("id"), out var readers) && readers.Count > 0 ? "R" : "");
+                    // (a local with no type of its own shows its value's, as the check found it)
+                    if (string.IsNullOrEmpty(v.Str("type")) && v.Wire("value") != 0) sb.Append(':').Append(frame.TypeAt(v.Wire("value")));
+                }
                 // A Get of a local says its name, which is its declaration's
                 if (v.Str("k") == "local" && frame.ById.TryGetValue(v.Wire("ref"), out var declared)) sb.Append("=").Append(GraphSchema.LocalName(declared));
             }
@@ -689,7 +693,9 @@ namespace Tide.Editor
                 {
                     var optional = spec.Declares != null || k == "lambda";
                     var at = key;
-                    var chip = new GraphTypeChip(shown.Str(key), GraphSchema.Word(optional ? "node.anyType" : "node.pickType"), Frame.Board.Light, from => Frame.Board.PickType(new GraphTypeRequest
+                    // (a local with no type of its own has its value's, as the check found it: shown greyed)
+                    var inferred = optional && string.IsNullOrEmpty(shown.Str(key)) && shown.Wire("value") != 0 ? Frame.TypeAt(shown.Wire("value")) : null;
+                    var chip = new GraphTypeChip(shown.Str(key), inferred ?? GraphSchema.Word(optional ? "node.anyType" : "node.pickType"), Frame.Board.Light, from => Frame.Board.PickType(new GraphTypeRequest
                     {
                         Title = GraphSchema.KeyInfo(at).Label, Current = shown.Str(at), Infer = optional ? GraphSchema.Word("node.inferType") : null, Generic = Doc.TypeParamsAt(Frame.Slot.Owner),
                     }, from, picked => Frame.Edit("Set type", () =>
@@ -698,6 +704,7 @@ namespace Tide.Editor
                         else shown.Set(at, JValue.Of(picked), order);
                     })));
                     chip.name = "type";
+                    if (inferred != null) chip.tooltip = GraphSchema.Word("node.inferred", "type", inferred);
                     var field = GraphLook.Row("tg-field");
                     var items = new List<VisualElement>();
                     if (key != "type") items.Add(GraphLook.Text(GraphSchema.KeyInfo(key).Label, "tg-field-label"));

@@ -552,12 +552,28 @@
                         button(w('menu.work'), () => app.openValue({ owner: v.id, key: valueKey }, v, valueKey, keys, v.type), w('details.work.tip'), 'tg-button.tg-small'))));
                 }
                 if (spec?.body) main.push(button(w('details.goToCode'), () => app.reveal(v.id), w('details.goToCode.tip'), 'tg-button.tg-small'));
+                // (on this machine only, as a declaration's is: with what it is, not under Advanced)
+                if (keys.includes('local')) main.push(this.tick(s.keyLabel('local'), s.keyHelp('local'), v.local, on => edit(() => set(v, 'local', on ? true : undefined, keys)), 'local'));
                 if (main.length) this.section(body, null, main);
-                if (keys.includes('local')) later.push(this.tick(s.keyLabel('local'), s.keyHelp('local'), v.local, on => edit(() => set(v, 'local', on ? true : undefined, keys)), 'local'));
                 later.push(this.attributes(v, keys));
                 later.push(this.order(e.list, v));
                 this.advanced(body, later);
                 this.note(body, v, keys);
+                return;
+            }
+            // A setting: which of the engine's it is (picked), what it does, and its value by its type's control
+            const settings = app.lang.names.settings || {};
+            if (e.role === 'entry' && Object.keys(settings).length) {
+                const order = s.element('entry');
+                const info = settings[v.name];
+                const card = item;
+                this.title(body, w('details.setting'), 'data', v.name ?? '', null);
+                this.section(body, null,
+                    this.line(s.keyLabel('name'), button(v.name || w('setting.pick'), ev => card && G.cards.pickSetting(app, card, ev.currentTarget, v), w('setting.change'), 'tg-link.tg-setting-name')),
+                    this.line(s.keyLabel('value'), G.cards.settingValue(app, v, info, `details:${v.id}:value`)),
+                    info ? el('div.tg-details-help', { text: [info.doc, info.otherwise ? w('setting.otherwise', { value: info.otherwise }) : ''].filter(Boolean).join(' ') }) : null);
+                this.advanced(body, [this.order(e.list, v)]);
+                this.note(body, v, order);
                 return;
             }
             if (e.role === 'enumMember' || e.role === 'entry') {

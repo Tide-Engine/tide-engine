@@ -352,14 +352,29 @@ namespace Tide.Editor
                     help = GraphSchema.MemberSummary(kind);
                     break;
                 case GraphRole.EnumMember: title = GraphSchema.Word("details.choice"); break;
-                case GraphRole.Entry: title = GraphSchema.DeclTitle("settings"); break;
+                case GraphRole.Entry: title = GraphSchema.Word("details.setting"); break;
                 case GraphRole.Param: title = GraphSchema.KeyInfo("params").Label; break;
                 case GraphRole.Payload: title = GraphSchema.KeyInfo("payload").Label; break;
                 default: title = Doc.Describe(e); break;
             }
-            Head(title, "Data", help);
+            // A setting of the engine's: which (picked), what it does, and its value by its type's control
+            var settings = Window.Checked?.Settings;
+            var setting = e.Role == GraphRole.Entry && item is GraphCard settingsCard && settings != null && settings.Count > 0 ? settingsCard : null;
+            GraphSetting known = null;
+            if (setting != null) settings.TryGetValue(v.Str("name") ?? "", out known);
+            Head(title, "Data", known != null ? known.Doc + (known.Otherwise.Length > 0 ? " " + GraphSchema.Word("setting.otherwise", "value", known.Otherwise) : "") : help);
             var named = item.Q<GraphName>("name" + id);
-            if (v.Has("name") || named != null)
+            if (setting != null)
+            {
+                Button which = null;
+                which = GraphLook.Plain(() => setting.PickSetting(which, v), "tg-link");
+                which.text = v.Str("name") ?? GraphSchema.Word("setting.pick");
+                which.tooltip = GraphSchema.Word("setting.change");
+                which.name = "name";
+                Line(GraphSchema.KeyInfo("name").Label, which, null);
+                Line(GraphSchema.KeyInfo("value").Label, setting.SettingValue(v, known), null);
+            }
+            else if (v.Has("name") || named != null)
             {
                 var f = Text(GraphSchema.KeyInfo("name").Label, v.Str("name"), typed =>
                 {
@@ -391,7 +406,7 @@ namespace Tide.Editor
                     picked => Window.Edit("Set type", () => v.Set("type", JValue.Of(picked), order), item.Id))));
             }
             // Its starting value: typed in, or worked out by a small graph
-            var key = kind == "field" || e.Role == GraphRole.Param ? "default" : kind == "tweak" || e.Role == GraphRole.EnumMember || e.Role == GraphRole.Entry ? "value" : null;
+            var key = kind == "field" || e.Role == GraphRole.Param ? "default" : kind == "tweak" || e.Role == GraphRole.EnumMember || (e.Role == GraphRole.Entry && setting == null) ? "value" : null;
             if (key != null && !(e.Role == GraphRole.Param && (v.Str("mode") == "with" || v.Str("mode") == "without" || v.Str("mode") == "query")))
             {
                 var slot = new GraphSlot(id, key);
@@ -674,7 +689,9 @@ namespace Tide.Editor
                         continue;
                     }
                     var group = GraphSchema.DeclGroup(kind) ?? "";
-                    rows.Add((group, e.Id, (space.Length > 0 ? space + "." : "") + doc.TitleOf(e), GraphSchema.DeclTitle(kind), 0, e));
+                    // (what's nameless is called what it is, beside it what it has: settings, what they set)
+                    var detail = kind == "settings" ? string.Join(", ", (e.Value.Arr("entries")?.Items ?? new List<JValue>()).Select(x => x.Str("name")).Where(n => n != null)) : GraphSchema.DeclTitle(kind);
+                    rows.Add((group, e.Id, (space.Length > 0 ? space + "." : "") + doc.TitleOf(e), detail, 0, e));
                     var members = d.Arr("members");
                     if (members == null || kind == "enum") continue;
                     foreach (var m in members.Items)

@@ -163,6 +163,7 @@ namespace Tide.Editor
         // and then nothing is known to be the engine's
         public Dictionary<string, string> Game, Packages;
         public Dictionary<string, string> Engine; // The engine's own components and singletons (Transform, Time), by name with its keyword
+        public Dictionary<string, GraphSetting> Settings; // The engine's settings, by name: what a settings card offers
 
         // What kind of declaration a name is: the game's, a package's or the engine's; null when not known
         public string KindOf(string name)
@@ -175,6 +176,13 @@ namespace Tide.Editor
 
         // Whether a name is the game's own or a package's; unknown (null) when the check didn't say
         public bool? IsGames(string name) => Game == null ? (bool?)null : Game.ContainsKey(name) || (Packages != null && Packages.ContainsKey(name));
+    }
+
+    // One of the engine's settings (tide/graphNames): what it's set to ("int", "string", "bool", "scene" for a scene's
+    // name, an enum's name), what it is when it isn't set, and what it does
+    sealed class GraphSetting
+    {
+        public string Type, Otherwise, Doc;
     }
 
     // A checked call's callee, as the language server knows it: its parameters' names, their types where the game

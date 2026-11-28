@@ -236,7 +236,8 @@ namespace Tide.Editor
                 if (frame.Reads.ContainsKey(name)) continue;
                 var type = local.Str("type");
                 AskType(type, false);
-                if (frame.Changeable(null, local.Wire("id"), owner?.Wire("id") ?? 0))
+                // (a local that can't be changed yet is offered too: picking it makes it one that can)
+                if (frame.Changeable(null, local.Wire("id"), owner?.Wire("id") ?? 0) || local.Str("k") == "var")
                 {
                     var hiddenNone = 0;
                     Offer(options, ref hiddenNone, new GraphFrame.Part { Kind = "local", Ref = local.Wire("id"), Name = name, Type = type }, has, 3);
@@ -426,6 +427,21 @@ namespace Tide.Editor
                     options.Add(whole);
                 }
                 else hidden++;
+            }
+            // A list's item, by its number: fx.sparks[i], to read or to change
+            var item = System.Text.RegularExpressions.Regex.Match(last.Type ?? "", @"^List<(.+)>$|^(.+)\[\]$");
+            if (item.Success && !last.Space)
+            {
+                var of = item.Groups[1].Success ? item.Groups[1].Value : item.Groups[2].Value;
+                var row = Row(PathText + "[…]", of, section, () =>
+                {
+                    Close();
+                    frame.PutItem(owner, path, parts.ToList(), label);
+                });
+                row.Detail = GraphSchema.Word("value.item");
+                row.Tall = true;
+                row.Dot = TideGraphTypes.ColorOf(of, Light);
+                options.Add(row);
             }
             var key = Key(last);
             if (string.IsNullOrEmpty(key) || !members.TryGetValue(key, out var has))

@@ -609,7 +609,7 @@ public class GraphTests
         {
             "component Component {", "singleton Singleton {", "struct Struct {", "event Event {", "input Input {", "scene Scene {", "enum Enum {",
             "const int Const = 0;", "asset Texture Asset = \"image.png\";", "using Alias = int;", "settings {", "void Function() {", "system System() {",
-            "view View() {", "event(Spawned) Handler() {", "command() Command() {", "audio Audio() {", "frag Frag() {", "vert Vert() {", "compute Compute() {",
+            "view View() {", "event(Spawned) Handler() {", "command() Command(PlayerID sender) {", "audio Audio() {", "frag Frag() {", "vert Vert() {", "compute Compute() {",
             "prefab Prefab {", "namespace Namespace {", "// Tide text",
             "int mfield;", "int mproperty {", "get {", "void mmethod() {", "int operator +() {", "tweak float mtweak = 1.0;", "Sample() {", "Sanitize() {", "Predict() {", "prepare() {",
         })

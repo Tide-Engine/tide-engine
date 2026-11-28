@@ -894,12 +894,15 @@
                 const at = f.analysis.byId.get(f.analysis.mergedInto.get(reader ?? id) ?? reader ?? id) || n;
                 target = { x: f.x + f.dx(at) + 80, y: f.y + G.frames.HEAD + f.dy(at) + 40 };
             } else if (f) {
-                // A frame whole, where it can still be read; else by its start: its title and its entry at the top left
+                // A frame whole: at the zoom it's at when it fits (never zoomed in or out while it's worked on), else
+                // zoomed out as far as needed, where it can still be read; else by its start: its title and its entry
+                // at the top left
                 const fw = f.size.w, fh = f.size.h + G.frames.HEAD;
                 const whole = Math.min(1, (w - 80) / fw, (h - 80) / fh);
                 if (whole >= 0.5) {
-                    this.zoom = whole;
-                    this.pan = { x: Math.round((w - fw * whole) / 2 - f.x * whole), y: Math.round((h - fh * whole) / 2 - f.y * whole) };
+                    this.zoom = Math.min(this.zoom, whole);
+                    const z = this.zoom;
+                    this.pan = { x: Math.round((w - fw * z) / 2 - f.x * z), y: Math.round((h - fh * z) / 2 - f.y * z) };
                 } else {
                     this.pan = { x: Math.round(Math.min(60, w * 0.08) - f.x * this.zoom), y: Math.round(Math.min(60, h * 0.1) - f.y * this.zoom) };
                 }
@@ -1034,6 +1037,9 @@
             c.addEventListener('pointermove', e => this.move(e));
             c.addEventListener('pointerup', e => this.up(e));
             c.addEventListener('pointercancel', e => { this.pointers.delete(e.pointerId); this.cancel(); });
+            // A finger lifted anywhere (over a popup, outside the board) is lifted for the board too
+            addEventListener('pointerup', e => this.pointers.delete(e.pointerId), true);
+            addEventListener('pointercancel', e => this.pointers.delete(e.pointerId), true);
             c.addEventListener('contextmenu', e => {
                 e.preventDefault();
                 if (this.panned) { this.panned = false; return; }
@@ -1093,7 +1099,10 @@
         down(e) {
             this.lastPointer = { x: e.clientX, y: e.clientY };
             if (!this.editor || this.editor.error) return;
-            this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            // (fingers only: a mouse or a pen is one pointer, and a press whose release went elsewhere never makes
+            // the next drag a pinch)
+            if (e.pointerType === 'touch') this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            else this.pointers.clear();
             if (this.pointers.size === 2) {
                 // Two fingers: pinch to zoom, and move together to pan
                 this.cancel();

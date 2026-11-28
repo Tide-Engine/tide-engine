@@ -11,7 +11,7 @@
     {"id":330,"box":[380,4585,1291,365],"chip":"View","title":"Baskets"}
   ],
   "cards": [
-    {"id":1,"box":[0,0,300,116],"chip":"Settings","title":"The engine's settings for this game: its title, its tick rate","rows":[{"label":"title","shown":null}],"columns":[[13,55]]},
+    {"id":1,"box":[0,0,300,116],"chip":"Settings","title":"","rows":[{"label":"title","shown":null}],"columns":[[13,55]]},
     {"id":4,"box":[0,192,300,116],"chip":"Constant","title":"FALL","rows":[{"label":"","shown":"float"}],"columns":[]},
     {"id":6,"box":[0,358,300,116],"chip":"Constant","title":"WIDTH","rows":[{"label":"","shown":"float"}],"columns":[]},
     {"id":8,"box":[0,524,300,92],"chip":"Constant","title":"GOLD","rows":[{"label":"","shown":"Color"}],"columns":[]},

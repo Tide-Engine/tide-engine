@@ -49,7 +49,7 @@ The board has two panels, as Unreal's Blueprint editor does. **My game**, on the
 A component, a singleton, a struct, an event, an enum, an input, a scene, a constant, an asset and the game's settings are cards. A card is edited where it's drawn:
 
 - **Its name**, at the top. A new card's name is typed as it's made: press Enter to go on to its first field.
-- **A row for each field**: its name, its type, the value it starts with. Enter in a row's name goes to the next one, and makes it after the last; the **+** on the card's title does the same. An enum's rows are its choices, the settings' rows the settings.
+- **A row for each field**: its name, its type, the value it starts with. Enter in a row's name goes to the next one, and makes it after the last; the **+** on the card's title does the same. An enum's rows are its choices. The settings' **+** offers the engine's settings that aren't set yet, each saying what it does; its value is typed in the control its type has (a number, text, a tick box, a scene picked from the file's).
 - **Its menu** adds what else its kind can have, and nothing more: a method or a property on a component, an operator on a struct only, `Sample` on an input only. Its options (**Dev builds only**, **This machine only**), **Generic over** where a kind can be generic, its attributes and its place in the file are in Details.
 
 A member with code of its own, a method or an input's `Sample`, is a frame on the board named for its type (`Ball.Bounce`); its row on the card goes to it.

@@ -13815,6 +13815,8 @@ static void forms_by_name(const str owner, const str name, label_list *list)
         TABLE("Storage", storage_calls),
         TABLE("Storage", storage_awaited_calls),
         TABLE("Wait", wait_calls),
+        TABLE("Entity", entity_calls),
+        TABLE("LocalEntity", entity_calls),
 #undef TABLE
     };
     for (size_t t = 0; t < sizeof tables / sizeof tables[0]; t++) {
@@ -13891,6 +13893,13 @@ static int unresolved_param_names(const expr *call, str *names, str *types, str 
     label_list forms = {0};
     const bool owned = call->kind == E_METHOD && call->object && call->object->kind == E_NAME; // quaternion.Euler(...)
     if (owned) forms_by_name(call->object->name, call->name, &forms);
+    // A method of a value, by its type: this.Send(...), an entity's (`this` is the entity code runs for)
+    if (!forms.labels.count && call->kind == E_METHOD && call->object) {
+        const type t = call->object->type;
+        const char *of = call->object->kind == E_THIS && (t.kind == TY_ERROR || t.kind == TY_VOID) ? "Entity"
+                       : t.kind == TY_ENTITY ? "Entity" : t.kind == TY_LOCAL_ENTITY ? "LocalEntity" : NULL;
+        if (of) forms_by_name((str){of, (int)strlen(of)}, call->name, &forms);
+    }
     else if (call->kind == E_CALL && !call->object) forms_by_name((str){"", 0}, call->name, &forms); // float3(...)
     // Each form as calls write it: without the parts in brackets, and with them
     label_list list = {0};
@@ -15970,6 +15979,25 @@ void analysis_graph_names(jbuf *out)
         jb_string(out, name_for(d));
         jb_put(out, ":");
         jb_string(out, decl_keyword(d));
+    }
+    jb_put(out, "}");
+    // ...and the engine's settings, each with its type, what it is when it isn't set and what it does: what a
+    // settings card offers to add, and the control for each one's value
+    jb_put(out, ",\"settings\":{");
+    int count;
+    const setting *all = settings_list(&count);
+    for (int i = 0; i < count; i++) {
+        const type t = {all[i].kind, all[i].kind == TY_ENUM && A.prog ? A.prog->prediction : NULL};
+        jb_put(out, i ? "," : "");
+        jb_string(out, all[i].name);
+        jb_put(out, ":{\"type\":");
+        // (startScene names a scene or a prefab: "scene")
+        jb_string(out, t.kind == TY_VOID ? "scene" : t.kind == TY_ENUM && !t.decl ? "int" : type_name(t));
+        jb_put(out, ",\"otherwise\":");
+        jb_string(out, all[i].otherwise ? all[i].otherwise : "");
+        jb_put(out, ",\"doc\":");
+        jb_string(out, all[i].doc ? all[i].doc : "");
+        jb_put(out, "}");
     }
     jb_put(out, "}");
     jb_put(out, "}");

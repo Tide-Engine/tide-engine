@@ -505,6 +505,9 @@ namespace Tide.Editor
             var id = made.Wire("id");
             Fresh = id;
             Reveal(id, true);
+            // Settings have no name: what to set is asked at once, beside the card
+            if (kind == "settings" && (Window.Checked?.Settings?.Count ?? 0) > 0)
+                schedule.Execute(() => { var card = Card(id); card?.PickSetting(card.Q<Button>("add") ?? (VisualElement)card, null); });
             return id;
         }
 

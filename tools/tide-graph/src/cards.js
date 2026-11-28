@@ -156,10 +156,15 @@
     let fresh = 0;
 
     // A new row of a card after `after` (at the end for null): a field, a choice, a setting; its name to type
-    function addRowTo(app, item, after) {
+    function addRowTo(app, item, after, anchor = null) {
         const v = item.value;
         const rk = rowsKind(item);
         if (!rk) return null;
+        // A setting is one of the engine's, picked by name, when tidels has said which there are
+        if (rk.kind === 'entry' && Object.keys(app.lang.names.settings || {}).length) {
+            pickSetting(app, item, anchor, null);
+            return null;
+        }
         let made;
         app.edit(d => {
             if (!Array.isArray(v[rk.key])) set(v, rk.key, [], item.spec?.keys);
@@ -215,10 +220,11 @@
                 onEnter: () => { if (rk && !rowsOf().length) addRow(null); },
             }));
         } else {
-            G.ui.put(head, el('span.tg-name.tg-name-fixed', { text: has('text') ? '' : spec?.summary || '' }));
+            // (no name: its chip says what it is, and its summary is the chip's tooltip)
+            G.ui.put(head, el('span.tg-name.tg-name-fixed', { text: '' }));
         }
         G.ui.put(head, el('span.tg-badge', { dataset: { badge: item.id } }),
-            plus ? button('+', () => addRow(rowsOf().at(-1) || null), plus, 'tg-icon.tg-card-add') : null,
+            plus ? button('+', e => addRowTo(app, item, rowsOf().at(-1) || null, e.currentTarget), plus, 'tg-icon.tg-card-add') : null,
             button(w('more'), e => G.menus.contextMenu(app, { kind: 'card', item }, e.clientX, e.clientY, { anchor: e.currentTarget }), w('more.tip'), 'tg-more'));
         G.ui.put(card, head);
         const tags = tagsOf(app, item);
@@ -295,10 +301,15 @@
                     cell(3, G.values.control(app, { holder: m, key: 'value', type: 'int', slot: { owner: m.id, key: 'value' }, order: s.element('enumMember'), fk: `${m.id}:value`, label: w('card.enum.number'), onEnter: nextRow(m), none: 'auto' }))));
             }
         } else if (rk?.kind === 'entry') {
+            const known = app.lang.names.settings || {};
             for (const m of rowsOf()) {
-                G.ui.put(rows, rowOf(m,
-                    cell(1, name(m, w('placeholder.lower'), { onEnter: nextRow(m) })),
-                    cell(3, G.values.control(app, { holder: m, key: 'value', type: null, slot: { owner: m.id, key: 'value' }, order: s.element('entry'), fk: `${m.id}:value`, required: true, onEnter: nextRow(m) }))));
+                // One of the engine's settings, by name (a click picks another), and its value by its type's control
+                const info = known[m.name];
+                const named = Object.keys(known).length
+                    ? button(m.name || w('setting.pick'), e => pickSetting(app, item, e.currentTarget, m), info ? `${m.name}: ${info.doc}` : w('setting.change'), 'tg-link.tg-row-name.tg-setting-name')
+                    : name(m, w('placeholder.lower'), { onEnter: nextRow(m) });
+                if (Object.keys(known).length) named.dataset.fk = `${m.id}:name`;
+                G.ui.put(rows, rowOf(m, cell(1, named), cell(3, settingValue(app, m, info, `${m.id}:value`))));
             }
         }
         // An empty card says what goes in it, and how
@@ -323,6 +334,83 @@
         }
         G.ui.put(card, rows);
         return card;
+    }
+
+    // A setting's value, by its type's control: a scene's name picked from the file's scenes and prefabs, the rest
+    // as a field's (a number, text, a tick box, an enum's choices)
+    function settingValue(app, m, info, fk) {
+        const order = app.editor.schema.element('entry');
+        if (info?.type === 'scene') {
+            const doc = app.editor.doc;
+            const current = G.values.classify(m.value).kind === 'word' ? G.values.classify(m.value).word : '';
+            const names = doc.declared(['scene', 'prefab']).map(d => d.name).filter(Boolean);
+            const s = G.ui.select(current, (current && !names.includes(current) ? [current, ...names] : names).map(n => [n, n]),
+                v => app.edit(d => set(m, 'value', settingDefault(d, info, v), order)), w('setting.scene.tip'), 'tg-select.tg-value-enum');
+            s.dataset.fk = fk;
+            return el('span.tg-value', { dataset: { value: `${m.id}:value` } }, s);
+        }
+        return G.values.control(app, { holder: m, key: 'value', type: info?.type ?? null, slot: { owner: m.id, key: 'value' }, order, fk, required: true, label: info?.type });
+    }
+
+    // What a setting is set to when it's picked: a scene the file has, a bool turned on (it's set to be changed),
+    // a number or a choice as it is when it isn't set, text empty to type
+    function settingDefault(d, info, scene) {
+        const t = info?.type;
+        const otherwise = info?.otherwise || '';
+        if (t === 'scene') {
+            const name = scene || d.declared(['scene', 'prefab']).map(x => x.name).find(Boolean) || 'Main';
+            const n = d.newNode('name', -180, 0, { name });
+            return { root: n.id, nodes: [n] };
+        }
+        if (t === 'bool') return d.valueGraph('bool', otherwise === 'true' ? 'false' : 'true');
+        if (t === 'string') return d.valueGraph('string', '');
+        if (t === 'int' || t === 'float') return d.valueGraph(/^-?\d+$/.test(otherwise) || t === 'int' ? 'int' : 'float', /^-?\d+(\.\d+)?$/.test(otherwise) ? otherwise : '0');
+        if (t && /^[A-Za-z_]\w*\.[A-Za-z_]\w*$/.test(otherwise)) return d.memberGraph(t, otherwise.split('.').pop());
+        return d.valueGraph('int', '0');
+    }
+
+    // The engine's settings to pick one of for a settings card (all but those set already, in any settings of the
+    // file): its name, its type on the right, what it does under it and all of it when the pointer's over it.
+    // `replacing`: a row to change to another setting, else one is added; its value is then where focus goes.
+    function pickSetting(app, item, anchor, replacing) {
+        const known = app.lang.names.settings || {};
+        const taken = new Set(app.editor.doc.items().filter(i => i.value?.kind === 'settings').flatMap(i => (Array.isArray(i.value.entries) ? i.value.entries : []).map(e => e.name)));
+        if (replacing) taken.delete(replacing.name);
+        const entries = Object.entries(known).filter(([n]) => !taken.has(n)).map(([n, info]) => ({
+            title: n, key: n, detail: info.type === 'scene' ? w('setting.scene') : info.type,
+            summary: firstSentence(info.doc), help: [info.doc, info.otherwise ? w('setting.otherwise', { value: info.otherwise }) : ''].filter(Boolean).join('\n\n'),
+        }));
+        const r = anchor?.getBoundingClientRect?.() || { left: innerWidth / 2 - 160, bottom: innerHeight / 3 };
+        G.ui.picker({
+            x: r.left, y: r.bottom + 4, anchor, className: 'tg-setting-picker', title: w('setting.pick'), placeholder: w('setting.search'),
+            entries, empty: text => (entries.length ? w('setting.none', { text }) : w('setting.all')),
+            onPick: entry => {
+                const info = known[entry.key];
+                let made = replacing;
+                app.edit(d => {
+                    const v = item.value;
+                    if (replacing) {
+                        replacing.name = entry.key;
+                        set(replacing, 'value', settingDefault(d, info), d.schema.element('entry'));
+                        return;
+                    }
+                    if (!Array.isArray(v.entries)) set(v, 'entries', [], item.spec?.keys);
+                    made = { id: d.newId(), name: entry.key, value: settingDefault(d, info) };
+                    v.entries.push(made);
+                });
+                if (made) {
+                    app.editor.selectRow(item.id, made.id);
+                    app.board.focusSoon(`${made.id}:value`, true);
+                }
+            },
+        });
+    }
+
+    // The first sentence of a doc, short enough for a line under a title
+    function firstSentence(doc) {
+        const plain = String(doc || '').replace(/`/g, '').replace(/\s+/g, ' ').trim();
+        const first = /^(.+?[.!?])(\s|$)/.exec(plain)?.[1] || plain;
+        return first.length > 110 ? first.slice(0, 107).replace(/\s+\S*$/, '') + '…' : first || undefined;
     }
 
     // Whether a literal is what a type's control shows
@@ -392,5 +480,5 @@
         return out;
     }
 
-    G.cards = { render, typeChip, tagsOf, noteOf, promptText, promptRows, editNote, editAttributes, checkName, cleanName, checkPath, defaultValue, attributeText, addRowTo, rowsKind, firstLine };
+    G.cards = { render, typeChip, tagsOf, noteOf, promptText, promptRows, editNote, editAttributes, checkName, cleanName, checkPath, defaultValue, attributeText, addRowTo, rowsKind, firstLine, pickSetting, settingValue };
 })(globalThis.TideGraph = globalThis.TideGraph || {});

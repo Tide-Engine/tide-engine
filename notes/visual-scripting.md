@@ -1320,3 +1320,63 @@ Then the three left over:
   card, it's still refused (`toast.wireStaysInFrame` says where it can go).
 
 Run: `tidels_tests`, browser (13), both rebuilds; Unity 67 of 67 (63 batch, 4 on a desktop of its own).
+
+### A third game: events (2026-11-28)
+
+`docs/examples/events.tide` made in the page alone (`rebuild.test.mjs`, "events": settings, a component with a local
+field, events with fields, a command, handlers that send to an entity and destroy it, `event(Destroyed)`, a local
+singleton of a list, local handlers with for loops, views with `?:`, a pointer, `while`/`continue`, an item of a list
+read and written, and text). What it hit, each fixed on the page and in Unity's window:
+
+- **Settings were typed blind**: "+" made a row `name = 0`, an error at once ("'name' isn't one of the engine's
+  settings"). `tide/graphNames` gains `settings` (each with its type, `otherwise` and doc; `startScene` is
+  `"scene"`); a settings card's "+" (and a new Settings, at once) picks one of those not set yet, its value by its
+  type's control (a scene picked from the file's), Details the same (`G.cards.pickSetting`/`settingValue`,
+  `GraphCard.PickSetting`/`SettingValue`). With no tidels, a free row as before. The card no longer shows its summary
+  as a title; My game says what it sets ("title, tickRate, maxPlayers").
+- **A new handler heard the file's first event** (`Hit`) and asked what it needs: its event is a guess, so its first
+  Enter always opens the event picker (page and Unity).
+- **A new command was an error** ("must name the player who sent it"): it starts with `PlayerID sender`, as tidels's
+  snippet; its needs picker offers it ("Who called it") when it's missing.
+- **`this.Send(...)`, `this.Destroy()`** weren't offered: the step search's method roots gain `this` (an Entity) for
+  code that runs for an entity (a component taken, or a filter). tidels names an entity method's inputs while
+  they're empty (`unresolved_param_names` looks forms up by the value's type: Entity, LocalEntity).
+- **Events weren't values**: the page's value picker made `T { … }` of structs only; tidels lists events as Event.
+- **An operator's input** took its other side's type as all it could: `float2(…) * (1 + i % 3)` was refused. Vectors
+  and colours are offered there, found by typing (Unity's search never narrowed it).
+- **One version of each function**: tidels sends one completion item per name ("(+1 version)"), its others as
+  code blocks in its doc; the search makes an entry of each (`Draw.WireRect(center, size, width, color)`).
+- **A Local with no value yet failed the whole file** (graph.c's `gerror`): no text, calls or completion, so its
+  value picker offered nothing. It's a hole now, with the same words.
+- **Set's target refused a Local not ticked "Can be changed"**: it's offered, and picking it ticks it, in the same
+  edit, unless it already can be (a for's own `i`).
+- **`fx.sparks[i]`** couldn't be made, read or written: a list (or array) opened in the value picker offers
+  "fx.sparks[…]", an Index whose number is filled next.
+- **`Color(r, g, b, a)`**: a colour with its alpha worked out is found by typing.
+- **A Local of no type** said "any type": it shows its value's type as the check found it, greyed.
+- **"This machine only"** on a field was under Advanced (`keyInfo.local.advanced`): it's with the field.
+- **The board zoomed while working**: `reveal` of a frame only zooms out (never in) to show it whole. **A press whose
+  release the board missed** (a synthetic press, a popup) made the next drag a pinch: only touches count, and a
+  release anywhere clears them.
+
+- **An Index with no number yet failed the whole file** too (graph.c): a hole now; the page's Index starts with one
+  empty number, left of what reads it (it was put on top of it).
+- **A Conditional's two values** didn't know their type: they're what's taken where it goes (`Draw.Circle`'s color:
+  `Color.white` is found), else the other's (`expectedType`, Unity's `Wanted`).
+- **A typed `Frame.`** went into the entry chosen (`fx`) when Frame wasn't listed yet (the engine's names come
+  later): a dot goes into what's called that, or what the name starts, and once it's listed (`ui.picker`'s `dot`).
+  Unity's picker takes typed paths whole, and hasn't this.
+
+Test machinery: `step` scrolls the board to a drop place under a panel, and steps off nodes there; a failed rebuild
+saves its file (`<name>-failed.tidegraph`) beside the pictures.
+
+CI (Build on dev was red since the morning, every time in `tide_graph_editor`): the sanitizer build's tidels answers
+slower than the waits allowed. `read` waits for each part's dot to open what it has before typing the next (it typed
+`dt` before `Frame.` opened); the rebuild's waits allow 30 s (a met wait goes on at once); a Set's sign is pressed
+again until its menu opens (`pickOp`: a check redrawing the node takes the press); the browser's profile, still held
+by a Chrome helper on Windows, is retried for 10 s and then left with a warning (EPERM failed the suite after every
+test had passed). The suite's CTest limit is 2700 s for three games. The drawn reference `stars.json` has the settings
+card with no title.
+
+Run: `tidels_tests`, `tidec_graph_*`, model (25), browser (13), the three rebuilds (events alone 455 s); Unity 67 of
+67 (63 batch, 4 on a desktop of its own).

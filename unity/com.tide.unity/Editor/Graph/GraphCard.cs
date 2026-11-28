@@ -496,7 +496,8 @@ namespace Tide.Editor
                 head.Add(name);
             }
             // What it is, where it has no name (the settings)
-            else head.Add(GraphLook.Text(d.Has("text") ? "" : GraphSchema.DeclSummary(kind) ?? "", "tg-name-fixed"));
+            // (no name: its chip says what it is, and its summary is the chip's tooltip)
+            else head.Add(GraphLook.Text("", "tg-name-fixed"));
             head.Add(new VisualElement { style = { flexGrow = 1 }, pickingMode = PickingMode.Ignore });
             head.Add(Badge());
             // Its rows are added from its title bar, not from a row under the last one that's hit by accident
@@ -681,7 +682,12 @@ namespace Tide.Editor
         {
             var kind = Kind;
             if (kind == "enum") return (GraphMenu.AddA(RowWords("enum") ?? "choice"), () => AddNamed("members", "Choice", null));
-            if (kind == "settings") return (GraphMenu.AddA(RowWords("settings") ?? "setting"), () => AddNamed("entries", "setting", "0"));
+            if (kind == "settings") return (GraphMenu.AddA(RowWords("settings") ?? "setting"), () =>
+            {
+                // One of the engine's settings, picked by name, when the check has said which there are
+                if (Known.Count > 0) PickSetting(this.Q<Button>("add") ?? (VisualElement)this, null);
+                else AddNamed("entries", "setting", "0");
+            });
             if (CanAdd("field")) return (GraphMenu.AddA(RowWords(kind) ?? GraphSchema.MemberTitle("field")), () => AddField());
             return null;
         }
@@ -898,8 +904,156 @@ namespace Tide.Editor
         {
             var entries = d.Arr("entries");
             var count = entries?.Items.Count ?? 0;
-            for (var i = 0; i < count; i++) Named(entries, entries.Items[i], i == count - 1, false, "setting", null);
+            for (var i = 0; i < count; i++)
+            {
+                if (Known.Count > 0) Setting(entries, entries.Items[i]);
+                else Named(entries, entries.Items[i], i == count - 1, false, "setting", null);
+            }
             if (count == 0) Rows.Add(Empty(RowWords("settings") ?? "setting"));
+        }
+
+        // The engine's settings, as the last check said
+        Dictionary<string, GraphSetting> Known => Window.Checked?.Settings ?? new Dictionary<string, GraphSetting>();
+
+        // A setting's row: which of the engine's it is (a click picks another), and its value by its type's control
+        void Setting(JValue list, JValue item)
+        {
+            var id = item.Wire("id");
+            if (Doc.Find(id) == null) return;
+            Known.TryGetValue(item.Str("name") ?? "", out var info);
+            var row = GraphLook.Row("tg-row");
+            row.name = "row" + id;
+            row.userData = id;
+            Button which = null;
+            which = GraphLook.Plain(() => PickSetting(which, item), "tg-link", "tg-setting-name");
+            which.text = item.Str("name") ?? GraphSchema.Word("setting.pick");
+            which.tooltip = info != null ? $"{item.Str("name")}: {info.Doc}" : GraphSchema.Word("setting.change");
+            which.name = "name" + id;
+            row.Add(which);
+            row.Add(new VisualElement { style = { flexGrow = 1 }, pickingMode = PickingMode.Ignore });
+            row.Add(SettingValue(item, info));
+            var more = GraphLook.IconButton("more", "Rename, copy, delete (or right-click)", null, "tg-on-hover");
+            more.clicked += () => GraphMenu.Open(Window, GraphMenu.ForRow(this, id), more);
+            row.Add(more);
+            Rows.Add(row);
+            AddProblems(Rows, id, row);
+        }
+
+        // A setting's value: a scene's name picked from the file's scenes and prefabs, the rest as a field's
+        internal VisualElement SettingValue(JValue item, GraphSetting info)
+        {
+            var id = item.Wire("id");
+            if (info?.Type == "scene")
+            {
+                var root = item.Get("value");
+                var current = GraphDocument.NodeIn(root, root?.Wire("root") ?? 0)?.Str("name") ?? "";
+                Button scene = null;
+                scene = GraphLook.Plain(() =>
+                {
+                    var list = new GraphOptionList(GraphSchema.Word("setting.scene.tip"), null, null, 240) { Window = Window };
+                    list.Set(Doc.Decls.Items.Where(x => (x.Str("kind") == "scene" || x.Str("kind") == "prefab") && !string.IsNullOrEmpty(x.Str("name"))).Select(x => new GraphOption
+                    {
+                        Title = x.Str("name"), Checked = x.Str("name") == current,
+                        Pick = () => Edit("Start scene", () => item.Set("value", SettingDefault(info, x.Str("name")), GraphSchema.Element("entry"))),
+                    }));
+                    Window.Open(list, scene);
+                }, "tg-value-enum");
+                scene.text = current.Length > 0 ? current : GraphSchema.Word("setting.scene");
+                scene.name = "value" + id;
+                return scene;
+            }
+            return GraphValues.Control(Window, new GraphSlot(id, "value"), info?.Type, false, Id, item.Str("name"));
+        }
+
+        // What a setting is set to when it's picked: a scene the file has, a bool turned on (it's set to be changed),
+        // a number or a choice as it is when it isn't set, text empty to type
+        JValue SettingDefault(GraphSetting info, string scene = null)
+        {
+            var t = info?.Type;
+            var otherwise = info?.Otherwise ?? "";
+            if (t == "scene")
+            {
+                var name = scene ?? Doc.Decls.Items.Where(x => x.Str("kind") == "scene" || x.Str("kind") == "prefab").Select(x => x.Str("name")).FirstOrDefault(n => !string.IsNullOrEmpty(n)) ?? "Main";
+                var g = JValue.NewObject();
+                var n = Doc.NewNode("name", -180, 0);
+                n.Set("name", JValue.Of(name), GraphSchema.NodeOrder("name"));
+                g.Set("root", JValue.Of(n.Wire("id")));
+                var nodes = JValue.NewArray();
+                nodes.Items.Add(n);
+                g.Set("nodes", nodes);
+                return g;
+            }
+            if (t == "bool") return Doc.ValueGraph("bool", otherwise == "true" ? "false" : "true");
+            if (t == "string") return Doc.ValueGraph("string", "");
+            var number = System.Text.RegularExpressions.Regex.IsMatch(otherwise, @"^-?\d+(\.\d+)?$");
+            if (t == "int" || t == "float") return Doc.ValueGraph(t == "int" || System.Text.RegularExpressions.Regex.IsMatch(otherwise, @"^-?\d+$") ? "int" : "float", number ? otherwise : "0");
+            var choice = System.Text.RegularExpressions.Regex.Match(otherwise, @"^([A-Za-z_]\w*)\.([A-Za-z_]\w*)$");
+            if (t != null && choice.Success)
+            {
+                var g = JValue.NewObject();
+                var type = Doc.NewNode("name", -400, 0);
+                type.Set("name", JValue.Of(t), GraphSchema.NodeOrder("name"));
+                var member = Doc.NewNode("member", -180, 0);
+                member.Set("member", JValue.Of(choice.Groups[2].Value), GraphSchema.NodeOrder("member"));
+                member.Set("object", JValue.Of(type.Wire("id")), GraphSchema.NodeOrder("member"));
+                g.Set("root", JValue.Of(member.Wire("id")));
+                var nodes = JValue.NewArray();
+                nodes.Items.Add(member);
+                nodes.Items.Add(type);
+                g.Set("nodes", nodes);
+                return g;
+            }
+            return Doc.ValueGraph("int", "0");
+        }
+
+        // The engine's settings to pick one of (all but those set already, in any settings of the file): its name,
+        // its type, what it does under it and all of it when the pointer's over it. `replacing`: a row to change to
+        // another setting, else one is added; its value is then where focus goes.
+        internal GraphPopup PickSetting(VisualElement from, JValue replacing)
+        {
+            var known = Known;
+            var taken = new HashSet<string>(Doc.Decls.Items.Where(x => x.Str("kind") == "settings").SelectMany(x => x.Arr("entries")?.Items ?? new List<JValue>()).Select(x => x.Str("name")).Where(n => n != null));
+            if (replacing != null) taken.Remove(replacing.Str("name"));
+            var list = new GraphOptionList(GraphSchema.Word("setting.pick"), null, GraphSchema.Word("setting.search"), 320) { Window = Window };
+            var options = new List<GraphOption>();
+            foreach (var pair in known)
+            {
+                if (taken.Contains(pair.Key)) continue;
+                var name = pair.Key;
+                var info = pair.Value;
+                var help = info.Otherwise.Length > 0 ? info.Doc + "\n\n" + GraphSchema.Word("setting.otherwise", "value", info.Otherwise) : info.Doc;
+                options.Add(new GraphOption
+                {
+                    Title = name, Detail = TideGraphLanguage.FirstSentence(info.Doc) ?? (info.Type == "scene" ? GraphSchema.Word("setting.scene") : info.Type), Tall = true, Help = help,
+                    Keywords = info.Type ?? "",
+                    Pick = () =>
+                    {
+                        var made = replacing;
+                        var d = Decl;
+                        Edit(replacing != null ? "Change setting" : "Add setting", () =>
+                        {
+                            if (replacing != null)
+                            {
+                                replacing.Set("name", JValue.Of(name), GraphSchema.Element("entry"));
+                                replacing.Set("value", SettingDefault(info), GraphSchema.Element("entry"));
+                                return;
+                            }
+                            var entries = d.Arr("entries");
+                            if (entries == null) d.Set("entries", entries = JValue.NewArray(), GraphSchema.DeclOrder(Kind));
+                            made = JValue.NewObject();
+                            made.Set("id", JValue.Of(Doc.NewId()), GraphSchema.Element("entry"));
+                            made.Set("name", JValue.Of(name), GraphSchema.Element("entry"));
+                            made.Set("value", SettingDefault(info), GraphSchema.Element("entry"));
+                            entries.Items.Add(made);
+                        });
+                        if (made != null) Board.FocusLater(Id, "value" + made.Wire("id"));
+                    },
+                });
+            }
+            if (options.Count == 0) options.Add(new GraphOption { Title = GraphSchema.Word("setting.all"), Off = true });
+            list.Set(options);
+            Window.Open(list, from);
+            return list;
         }
 
         void Named(JValue list, JValue item, bool last, bool optionalValue, string what, string type)

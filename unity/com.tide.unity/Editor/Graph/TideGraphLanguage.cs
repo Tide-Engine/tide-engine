@@ -145,6 +145,13 @@ namespace Tide.Editor
             result.Game = Of(names.Get("game"));
             result.Packages = Of(names.Get("packages"));
             result.Engine = Of(names.Get("engine"));
+            result.Settings = new Dictionary<string, GraphSetting>();
+            var settings = names.Get("settings");
+            for (var i = 0; settings != null && settings.IsObject && i < settings.Keys.Count; i++)
+            {
+                var s = settings.Values[i];
+                result.Settings[settings.Keys[i]] = new GraphSetting { Type = s.Str("type"), Otherwise = s.Str("otherwise") ?? "", Doc = s.Str("doc") ?? "" };
+            }
         }
 
         static void Diagnostics(GraphCheckResult result, JValue list)
@@ -785,6 +792,9 @@ namespace Tide.Editor
                             foreach (var local in GraphDocument.Locals(c.Graph))
                                 if (!string.IsNullOrEmpty(local.Str("type")))
                                     roots.Add((new List<GraphFrame.Part> { new GraphFrame.Part { Kind = "local", Ref = local.Wire("id"), Name = GraphSchema.LocalName(local), Type = local.Str("type") } }, local.Str("type")));
+                            // ...and the entity the code runs for, when it runs for one (it takes a component, or only
+                            // those with one): this.Send(event), this.Destroy()
+                            if (RunsForEntity(c)) roots.Add((new List<GraphFrame.Part> { new GraphFrame.Part { Kind = "this", Name = "this", Type = "Entity" } }, "Entity"));
                         }
                         var calls = new List<GraphSearchEntry>();
                         void Members(int at)
@@ -1155,6 +1165,13 @@ namespace Tide.Editor
                                     Group = "Types", Title = $"{label}({string.Join(", ", parts)})", Keywords = "new value type parts " + label, Detail = GraphSchema.Word("value.parts"),
                                     Make = (doc, graph, at) => NewCall(doc, graph, at, label, parts.Length),
                                 });
+                                // ...and a colour with how opaque it is worked out too (1 - spark.age * 2)
+                                if (label == "Color")
+                                    list.Add(new GraphSearchEntry
+                                    {
+                                        Group = "Types", Title = "Color(r, g, b, a)", Keywords = "new value type parts alpha Color", Detail = GraphSchema.Word("value.parts.alpha"),
+                                        Make = (doc, graph, at) => NewCall(doc, graph, at, "Color", 4),
+                                    });
                             }
                             list.Add(new GraphSearchEntry
                             {
@@ -1211,16 +1228,21 @@ namespace Tide.Editor
                     if (m.Kind != KindFunction && m.Kind != KindMethod) continue;
                     var fn = (m.Label ?? "").Split('(')[0];
                     if (fn.Length == 0) continue;
-                    var gives = ResultOf(m.Detail);
-                    // Where a step goes, what does something: what gives nothing, and GUI's, Session's and the like
-                    // as they act; not what only works a value out (Math.Abs, Scene.IsPrepared), unless it fills an
-                    // `out` variable (int.TryParse)
-                    var acts = (space != "Math" && gives == "") || Acting.Contains(space) || System.Text.RegularExpressions.Regex.IsMatch(m.Detail ?? "", @"[(,]\s*out\s");
-                    if (flowOnly && !acts) continue;
-                    // Where a value goes, what gives one (Math's all do, though those of any number don't say which)
-                    if (!statement && space != "Math" && gives == "") continue;
-                    var entry = CallEntry(space, $"{space}.{fn}", fn, m.Detail, statement && acts, fn + " " + space, m.Doc);
-                    if (entry != null) list.Add(entry);
+                    // Each of its versions, an entry of its own (Draw.WireRect(center, size, color) and
+                    // Draw.WireRect(center, size, width, color)): its others are in its doc, each in a block of code
+                    foreach (var detail in FormsOf(m.Detail, m.Doc))
+                    {
+                        var gives = ResultOf(detail);
+                        // Where a step goes, what does something: what gives nothing, and GUI's, Session's and the like
+                        // as they act; not what only works a value out (Math.Abs, Scene.IsPrepared), unless it fills an
+                        // `out` variable (int.TryParse)
+                        var acts = (space != "Math" && gives == "") || Acting.Contains(space) || System.Text.RegularExpressions.Regex.IsMatch(detail, @"[(,]\s*out\s");
+                        if (flowOnly && !acts) continue;
+                        // Where a value goes, what gives one (Math's all do, though those of any number don't say which)
+                        if (!statement && space != "Math" && gives == "") continue;
+                        var entry = CallEntry(space, $"{space}.{fn}", fn, detail, statement && acts, fn + " " + space, m.Doc);
+                        if (entry != null && !list.Any(x => x.Title == entry.Title)) list.Add(entry);
+                    }
                 }
             }
             return list;
@@ -1252,6 +1274,38 @@ namespace Tide.Editor
                 };
             else entry.Make = (doc, graph, at) => NewCall(doc, graph, at, name, names.Count);
             return entry;
+        }
+
+        // Whether a frame's code runs for an entity, which it has as `this`: it takes a component of it, or is only
+        // for those with one (a filter)
+        static bool RunsForEntity(GraphSearchContext c)
+        {
+            var r = c.Doc.RoutineOf(c.Slot);
+            var kind = c.Frame?.Owner?.Value.Str("kind");
+            if (r == null || (kind != "system" && kind != "view" && kind != "handler" && kind != "command")) return false;
+            foreach (var p in r.Arr("params")?.Items ?? new List<JValue>())
+            {
+                var mode = p.Str("mode");
+                if (mode == "with" || mode == "without") return true;
+                if (mode == "query") continue;
+                var type = p.Str("type");
+                if ((c.Frame.Window.Checked?.KindOf(type) ?? c.Doc.KindOfDeclared(type)) == "component") return true;
+            }
+            return false;
+        }
+
+        // A completion item's versions: its own signature (without "(+1 version)"), then each other one its doc has
+        // in a block of code
+        internal static List<string> FormsOf(string detail, string doc)
+        {
+            var first = System.Text.RegularExpressions.Regex.Replace(detail ?? "", @"\s*\(\+\d+ versions?\)$", "");
+            var forms = new List<string> { first };
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(doc ?? "", "```tide\n([^\n]+)\n```"))
+            {
+                var form = m.Groups[1].Value.Trim();
+                if (form.Contains("(") && !forms.Contains(form)) forms.Add(form);
+            }
+            return forms;
         }
 
         // A completion item's documentation, as plain text

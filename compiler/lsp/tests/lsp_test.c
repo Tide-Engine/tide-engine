@@ -14326,6 +14326,9 @@ TIDE_TEST(lsp_graphs)
     const char *names = request_at(uri, "tide/graphNames", 0, 0, "");
     TIDE_CHECK(has(names, "\"Score\":\"singleton\"") && has(names, "\"Scaled\":\"function\"") && has(names, "\"packages\":{}"));
     TIDE_CHECK(!has(names, "\"Random\"") && !has(names, "\"Add\""));
+    // ...and the engine's settings, with their types: what a settings card offers, and each one's control
+    TIDE_CHECK(has(names, "\"tickRate\":{\"type\":\"int\",\"otherwise\":\"60\"") && has(names, "\"title\":{\"type\":\"string\""));
+    TIDE_CHECK(has(names, "\"startScene\":{\"type\":\"scene\"") && has(names, "\"hostMigration\":{\"type\":\"bool\""));
 
     if (points) {
         char extra[64];

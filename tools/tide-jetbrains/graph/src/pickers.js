@@ -251,6 +251,10 @@
                 entries.push({ title: `${schema.modeLabel(mode)}…`, key: '\0' + mode, mode, group: w('picker.needs.filters'), summary: schema.modeHelp(mode), stay: true });
             }
         }
+        // A command takes who sent it: offered first while it doesn't
+        if (item.value.kind === 'command' && !list.some(p => p.type === 'PlayerID')) {
+            entries.unshift({ title: 'PlayerID', key: '\0sender', type: 'PlayerID', mode: 'read', name: 'sender', group: w('picker.needs.sender'), summary: w('picker.needs.sender.summary'), color: G.ui.typeColor('PlayerID') });
+        }
         // What a frag makes: its pixel's colour, or another image's value (out float depth, out float4 normal)
         if (routine.kind === 'frag') {
             const MAKES = w('picker.needs.makes');
@@ -354,6 +358,9 @@
         if (here && s.declaredLocal(here) && !locals.includes(here)) locals.push(here);
         const roots = [...frame.pins.map(p => ({ start: { name: p.name }, title: p.name, type: p.type })),
             ...locals.map(d => ({ start: { local: d.id }, title: s.declaredLocal(d), type: frame.typeOfPort({ local: d.id }) }))];
+        // ...and the entity the code runs for, when it runs for one (it takes a component, or only those with one):
+        // this.Send(event), this.Destroy()
+        if (runsForEntity(app, frame)) roots.push({ start: { word: 'this' }, title: 'this', type: 'Entity' });
         const asked = new Map();
         const membersOf = type => (asked.has(type) ? asked.get(type) : asked.set(type, lang.membersOfType(type)).get(type));
         const out = [];
@@ -377,6 +384,16 @@
         };
         await Promise.all(roots.map(r => visit(r, [], r.type, 0)));
         return out;
+    }
+
+    // Whether a frame's code runs for an entity, which it has as `this`: it takes a component of it, or is only for
+    // those with one (a filter)
+    function runsForEntity(app, frame) {
+        const v = frame.item?.value;
+        if (!v || !['system', 'view', 'handler', 'command'].includes(v.kind)) return false;
+        const s = app.editor.schema;
+        return (Array.isArray(v.params) ? v.params : []).some(p => s.modeIsFilter(p.mode)
+            || (p.mode !== 'query' && (app.lang.kindOf(p.type) || app.editor.doc.declared().find(d => d.name === p.type)?.kind) === 'component'));
     }
 
     function nodeSearch(app, frame, clientX, clientY, context) {
@@ -531,7 +548,12 @@
 
         // What a pick puts in the input
         const put = make => frame.setInput(port, make);
-        const pathOf = (b, more) => (d, graph, at) => d.makePath(graph, b.start, [...b.members, ...(more ? [more] : [])], at);
+        const pathOf = (b, more) => (d, graph, at) => {
+            // A local Set changes becomes one that can be changed (mut var), as picking it says: no going back to tick it
+            const local = place && b.start?.local !== undefined ? Doc.nodeIn(graph, b.start.local) : null;
+            if (local?.k === 'var' && !local.mut && !frame.changeable(b.start, reader).ok) G.json.set(local, 'mut', true, s.nodeOrder('var'));
+            return d.makePath(graph, b.start, [...b.members, ...(more ? [more] : [])], at);
+        };
         // A node wired in goes left of the input it's in, at its height, where nothing else is: what's worked out
         // reads from left to right into what reads it, as the code does (Math.Abs(x) > 160: x, Abs, then >)
         const under = () => frame.spotLeftOf(port, 200, [], 96);
@@ -583,11 +605,14 @@
             // Draw.SetCamera's float2 or float3): of numbers to fill in, or each part worked out, a node with an input
             // for each (Color(0.18 + stripe * 0.8, ...))
             const several = !want && !!wanted && wanted.includes('|');
-            for (const t of want ? [want] : several ? wanted.split('|') : []) {
+            // (an operator's input takes what works with the other side, whatever its guess: a vector times an int)
+            const vectors = ['float2', 'float3', 'float4', 'int2', 'int3', 'int4', 'Color'].filter(t => t !== want);
+            for (const t of want ? [want, ...(hint ? vectors : [])] : several ? wanted.split('|') : hint ? vectors : []) {
+                const found = several || (hint && t !== want); // Shown once typed, not before
                 const kind = s.control(t);
                 if (kind !== 'vector' && kind !== 'colour') continue;
                 const size = kind === 'colour' ? 3 : G.values.vectorSize(t, s);
-                own.push({ title: `${t}(…)`, summary: kind === 'colour' ? w('value.colour') : w('value.vector'), key: '\0new' + t, group: t, color: colour(t), typed: several,
+                own.push({ title: `${t}(…)`, summary: kind === 'colour' ? w('value.colour') : w('value.vector'), key: '\0new' + t, group: t, color: colour(t), typed: found,
                     make: (d, graph, at) => {
                         const call = d.newNode('call', at.x, at.y, { name: t, args: [] });
                         Doc.nodes(graph).push(call);
@@ -595,8 +620,13 @@
                         return call.id;
                     } });
                 const parts = (kind === 'colour' ? ['r', 'g', 'b'] : ['x', 'y', 'z', 'w']).slice(0, size);
-                own.push({ title: `${t}(${parts.join(', ')})`, summary: w('value.parts'), key: '\0parts' + t, group: t, color: colour(t), typed: several,
+                own.push({ title: `${t}(${parts.join(', ')})`, summary: w('value.parts'), key: '\0parts' + t, group: t, color: colour(t), typed: found,
                     make: nodeOf('call', { name: t, args: parts.map(() => null) }) });
+                // ...and a colour with how opaque it is worked out too (1 - spark.age * 2), found by typing
+                if (kind === 'colour') {
+                    own.push({ title: `${t}(r, g, b, a)`, summary: w('value.parts.alpha'), key: '\0partsa' + t, group: t, color: colour(t), typed: true,
+                        make: nodeOf('call', { name: t, args: [null, null, null, null] }) });
+                }
             }
             const has = (title, type, start) => {
                 if (!place && !fit(type) && !open(type)) { left++; return; }
@@ -619,7 +649,9 @@
                 const readOnly = [];
                 const offer = (title, type, start) => {
                     const can = frame.changeable(start, reader);
-                    if (can.ok) has(title, type, start);
+                    // (a local that can't be changed yet is offered too: picking it makes it one that can)
+                    const fixed = start.local !== undefined && Doc.nodeIn(g, start.local)?.k === 'var';
+                    if (can.ok || fixed) has(title, type, start);
                     else readOnly.push({ title, key: 'r:' + title, detail: type || undefined, summary: can.why, group: READ, color: colour(type), disabled: true, why: can.why });
                 };
                 for (const pin of frame.pins) offer(pin.name, pin.type, { name: pin.name });
@@ -672,7 +704,7 @@
                     if (gives === '' || (gives && !fit(gives) && skip())) continue;
                     const params = G.lang.paramNames(item);
                     to.push({ title: `${name}(${params.join(', ')})`, key: 'f:' + name, detail: gives || w('value.call'), group, color: colour(gives) || s.color('call'), help, keywords: name, make: nodeOf('call', { name, args: params.map(() => null) }) });
-                } else if ((item.kind === KIND.Struct || item.kind === KIND.Class) && ['struct', 'component', 'event'].includes(item.detail)) {
+                } else if (((item.kind === KIND.Struct || item.kind === KIND.Class) && ['struct', 'component', 'event'].includes(item.detail)) || item.kind === KIND.Event) {
                     // A value of the game's types, or of the engine's that's made as one (GUITheme { radius = 6 }):
                     // the one the input takes first
                     if (!fit(name) && skip()) continue;
@@ -752,6 +784,9 @@
                 const whole = base.named || !fit(base.type) ? [] : [{ title: text, key: '\0itself', detail: base.type || undefined, summary: w('value.whole'), color: colour(base.type), itself: true }];
                 const local = base.type ? localMembers(base) : [];
                 const choices = base.named ? (doc.enumMembers(base.start.name) || []).map(c => ({ title: c, key: 'm:' + c, field: c, color: colour(base.start.name) })) : [];
+                // A list's item, by its number: fx.sparks[i], to read or to change
+                const of = /^List<(.+)>$/.exec(String(base.type || ''))?.[1] || /^(.+)\[\]$/.exec(String(base.type || ''))?.[1];
+                if (of) choices.unshift({ title: `${text}[…]`, key: '\0item', detail: of, summary: w('value.item'), color: colour(of), item: true });
                 // What something has comes before all of it where a field is what's likely meant: something to change
                 const first = place || (want && base.type !== want) ? [...choices, ...local] : [...whole, ...choices, ...local];
                 const after = first.length === choices.length + local.length ? whole : [];
@@ -806,6 +841,19 @@
                 if (entry.work || entry.into) { drill(entry); return; }
                 if (entry.clear) put(null);
                 else if (entry.itself) put(pathOf(base));
+                else if (entry.item) {
+                    // An Index of the list, its number to fill next
+                    const list = base;
+                    put((d, graph) => {
+                        // (left of what reads it, where nothing is, as what's worked out goes; the list left of it)
+                        const where = under();
+                        const object = pathOf(list)(d, graph, { x: where.x - 160, y: where.y });
+                        const n = d.newNode('index', where.x, where.y, { index: [null] });
+                        s.setWire(n, ['object'], object);
+                        Doc.nodes(graph).push(n);
+                        return n.id;
+                    });
+                }
                 else if (entry.field) put(pathOf(base, entry.field));
                 else if (entry.start) put(pathOf({ start: entry.start, members: [] }));
                 else if (entry.make) put(entry.make);
@@ -869,7 +917,11 @@
                 const in_ = item.frame ? (top?.group === 'More' && !item.member && !item.accessor ? 'More' : 'Behaviour') : top?.group;
                 if (in_ !== group.name) continue;
                 out.push({
-                    title: ed.doc.titleOf(item), key: String(item.id), id: item.id, of: item.member || item.accessor ? item.type?.id : undefined, detail: item.accessor ? schema.memberSpec('property')?.title || w('details.property') : spec?.title || kind,
+                    // (what's nameless is called what it is, beside it what it has: settings, what they set)
+                    title: ed.doc.titleOf(item), key: String(item.id), id: item.id, of: item.member || item.accessor ? item.type?.id : undefined,
+                    detail: item.accessor ? schema.memberSpec('property')?.title || w('details.property')
+                        : kind === 'settings' ? (Array.isArray(item.value.entries) ? item.value.entries.map(e => e.name).filter(Boolean).join(', ') : '')
+                        : spec?.title || kind,
                     group: group.title, groupSummary: group.summary, problems: app.problemsIn(item.id), warnings: app.problemsIn(item.id, true),
                     tag: app.problemsIn(item.id) ? '!' : undefined,
                 });

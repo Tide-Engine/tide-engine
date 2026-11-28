@@ -68,10 +68,14 @@
                 this.types = types && typeof types === 'object' ? types : {};
                 this.calls = calls && typeof calls === 'object' ? calls : {};
                 this.callsKnown = !!calls && typeof calls === 'object';
-                this.names = { game: names?.game || {}, packages: names?.packages || {}, engine: names?.engine || {} };
+                this.names = { game: names?.game || {}, packages: names?.packages || {}, engine: names?.engine || {}, settings: names?.settings || {} };
                 // The choices of the game's enums, for their fields' controls on the cards: asked once each, and
                 // again when the game's names change
                 const enums = Object.entries({ ...this.names.packages, ...this.names.game }).filter(([, kind]) => kind === 'enum').map(([name]) => name);
+                // (and the engine's enums a setting takes: Prediction)
+                for (const s of Object.values(this.names.settings)) {
+                    if (s?.type && /^[A-Z]\w*$/.test(s.type) && !enums.includes(s.type)) enums.push(s.type);
+                }
                 const key = enums.join('\n');
                 if (key !== this.enumsKey) {
                     const found = await Promise.all(enums.map(name => this.membersOfName(name)));
@@ -500,6 +504,15 @@ ${other || ''}`;
     // The namespaces whose functions act though they give a value (GUI.Button, Session.Join)
     const ACTING = ['GUI', 'GUILayout', 'Session', 'Clipboard', 'Audio', 'File', 'Directory', 'Storage', 'Web', 'Visibility', 'Cursor', 'Application', 'Debug'];
 
+    // A completion item's versions: its own signature (without "(+1 version)"), then each other one its doc has in
+    // a block of code
+    function formsOf(item) {
+        const first = String(item.detail || '').replace(/\s*\(\+\d+ versions?\)$/, '');
+        const doc = typeof item.documentation === 'string' ? item.documentation : item.documentation?.value || '';
+        const others = [...doc.matchAll(/```tide\n([^\n]+)\n```/g)].map(m => m[1].trim()).filter(f => f.includes('('));
+        return [first, ...others.filter(f => f !== first)];
+    }
+
     async function namespaceCalls(lang, items, flow) {
         const engineType = i => (i.kind === KIND.Struct || i.kind === KIND.Class) && i.detail === 'built-in type';
         const spaces = items.filter(i => (i.kind === KIND.Module || engineType(i) || (!flow && i.kind === KIND.Enum)) && typeof i.label === 'string');
@@ -515,24 +528,31 @@ ${other || ''}`;
                 }
                 if (m.kind !== KIND.Function && m.kind !== KIND.Method) continue;
                 const fn = String(m.label || '').replace(/\(.*$/, '');
-                // (Math's functions all give a value, though those of any number or vector don't say which)
-                if (!fn || (!flow && space !== 'Math' && resultIn(m.detail) === '')) continue;
-                const { names: params, block } = signatureOf(m);
-                if (block && !flow) continue;
-                // Where a step goes, those that do something: what gives nothing, and what GUI, Session, Audio,
-                // files and the like give as they act; not what only works a value out (Math.Abs,
-                // Scene.IsPrepared, Json.Write), unless it fills an `out` variable (int.TryParse)
-                if (flow && (space === 'Math' || (resultIn(m.detail) !== '' && !ACTING.includes(space) && !/[(,]\s*out\s/.test(String(m.detail || ''))))) continue;
-                const name = `${space}.${fn}`;
-                // A type of its own it's called with, like Json.Read<T>'s
-                const typeParams = /^[\w.]+<([\w, ]+)>\(/.exec(String(m.detail || ''))?.[1].split(/\s*,\s*/) || null;
-                out.push({ title: `${name}(${params.join(', ')})${block ? ' { }' : ''}`, ...callRow(m.detail, m.documentation), signature: m.detail, group: space, keywords: `${fn} ${space}`, key: 'c:' + name,
-                    node: { k: 'call', fields: { name, args: params.map(() => null) } }, statement: flow, block, params, typeParams, documentation: m.documentation });
+                if (!fn) continue;
+                // Each of its versions, an entry of its own (Draw.WireRect(center, size, color) and
+                // Draw.WireRect(center, size, width, color)): its others are in its doc, each in a block of code
+                for (const detail of formsOf(m)) {
+                    // (Math's functions all give a value, though those of any number or vector don't say which)
+                    if (!flow && space !== 'Math' && resultIn(detail) === '') continue;
+                    const { names: params, block } = signatureOf({ detail, label: m.label });
+                    if (block && !flow) continue;
+                    // Where a step goes, those that do something: what gives nothing, and what GUI, Session, Audio,
+                    // files and the like give as they act; not what only works a value out (Math.Abs,
+                    // Scene.IsPrepared, Json.Write), unless it fills an `out` variable (int.TryParse)
+                    if (flow && (space === 'Math' || (resultIn(detail) !== '' && !ACTING.includes(space) && !/[(,]\s*out\s/.test(detail)))) continue;
+                    const name = `${space}.${fn}`;
+                    // A type of its own it's called with, like Json.Read<T>'s
+                    const typeParams = /^[\w.]+<([\w, ]+)>\(/.exec(detail)?.[1].split(/\s*,\s*/) || null;
+                    const title = `${name}(${params.join(', ')})${block ? ' { }' : ''}`;
+                    if (out.some(e => e.title === title)) continue;
+                    out.push({ title, ...callRow(detail, m.documentation), signature: detail, group: space, keywords: `${fn} ${space}`, key: 'c:' + name + (params.length ? '/' + params.join(',') : ''),
+                        node: { k: 'call', fields: { name, args: params.map(() => null) } }, statement: flow, block, params, typeParams, documentation: m.documentation });
+                }
             }
         }
         return out;
     }
 
     G.Lang = Lang;
-    G.lang = { entryOf, paramNames, signatureOf, hoverText, resultIn, namespaceCalls, KIND };
+    G.lang = { entryOf, paramNames, signatureOf, hoverText, resultIn, namespaceCalls, formsOf, KIND };
 })(globalThis.TideGraph = globalThis.TideGraph || {});

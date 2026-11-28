@@ -107,7 +107,14 @@ export async function launch(browser, { width = 1400, height = 900 } = {}) {
             // (its output is let go of too: a helper of Chrome's can hold it open after Chrome ends)
             child.stderr.destroy();
             child.unref();
-            fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+            // (a helper of Chrome's can hold its profile a while after it ends, on Windows: what's left of it then is
+            // a temporary folder, not a failure of what was tested)
+            try {
+                fs.rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
+            } catch (e) {
+                if (e?.code !== 'EPERM' && e?.code !== 'EBUSY') throw e;
+                console.warn(`The browser's profile is still held, left in place: ${profile}`);
+            }
         },
     };
 }

@@ -681,6 +681,14 @@
             this.board.showWith(made.id);
             const fk = spec?.keys.includes('name') ? `${made.id}:name` : spec?.keys.includes('text') ? `${made.id}:text` : null;
             if (fk) this.board.focusSoon(fk, true);
+            // Settings have no name: what to set is asked at once, beside the card
+            if (kind === 'settings' && Object.keys(this.lang.names.settings || {}).length) {
+                const item = ed.doc.items().find(i => i.id === made.id);
+                requestAnimationFrame(() => {
+                    const card = document.querySelector(`.tg-card[data-id="${made.id}"] .tg-card-add`);
+                    if (item) G.cards.pickSetting(this, item, card, null);
+                });
+            }
             return made;
         }
 

@@ -707,7 +707,13 @@ namespace Tide.Editor
             Add(new Label(string.IsNullOrEmpty(type) ? unset ?? "" : type) { pickingMode = PickingMode.Ignore });
             if (string.IsNullOrEmpty(type)) AddToClassList("tg-type--unset");
             tooltip = string.IsNullOrEmpty(type) ? unset : type;
+            this.pick = pick;
             clicked += () => pick(this);
         }
+
+        readonly Action<GraphTypeChip> pick;
+
+        // Its picker, as a click opens it
+        public void Open() => pick(this);
     }
 }

@@ -1049,7 +1049,8 @@ static void expr_node(lw *w, const graph_json *n, const int id)
         input(w, n, "object", P_POSTFIX);
         put(w, "[");
         const graph_json *index = jarr(n, "index");
-        if (!index || !index->count) gerror(w, n, "node %d has no index", id);
+        // (its number still to give: a hole, so the rest of the file is still read around it)
+        if (!index || !index->count) put_hole(w, "index", 0, "node %d has no index", id);
         for (int i = 0; index && i < index->count; i++) {
             if (i) put(w, ", ");
             const int v = item_wire(index->items[i]);
@@ -1218,7 +1219,10 @@ static void put_var(lw *w, const graph_json *n, const int id)
         put(w, " = ");
         input(w, n, "value", P_LAMBDA);
     } else if (!type.len) {
-        gerror(w, n, "node %d declares a local with 'var' and no value: give it its type, or a value", id);
+        // A local just made, its value still to pick: a hole in it, so the rest of the file is still read around
+        // it (and what goes in it can be asked for there)
+        put(w, " = ");
+        put_hole(w, "value", -1, "node %d declares a local with 'var' and no value: give it its type, or a value", id);
     }
     vec_push(w->declared.items, id);
 }
