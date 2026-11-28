@@ -161,6 +161,8 @@ describe('a game made in the editor alone', { skip }, () => {
             const arrow = name => center(`${frame(name)}.querySelector('.tg-entry-start .tg-dot')`);
             // An input's value picker: from its pick…, or from its pin's menu when something's in it
             async function picker(input) {
+                // (an input of a node just made is there once it's drawn)
+                await until(`!!${input}`, 'the input');
                 if (await p.evaluate(`!!${input}.querySelector('.tg-pick')`)) await p.evaluate(`${input}.querySelector('.tg-pick').click()`);
                 else {
                     await p.evaluate(`${input}.querySelector('.tg-dot').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 300, clientY: 300 }))`);
@@ -809,6 +811,7 @@ describe('a game made in the editor alone', { skip }, () => {
             await pickIn('.tg-value-picker', `${type} { … }`);
             const made = `(() => { const f = [...app.board.frames.values()].find(f => f.item?.value?.name === ${JSON.stringify(name)}); const n = f.graph.nodes.findLast(n => n.k === 'struct' || n.k === 'new' || n.k === 'literal'); return n && f.views.get(n.id)?.el; })()`;
             for (const [fieldName, fill] of fields) {
+                await until(`!!${made}?.querySelector('.tg-port-add')`, `the ${type}'s fields`);
                 await p.evaluate(`${made}.querySelector('.tg-port-add').click()`);
                 await until(`!!document.querySelector('.tg-popup .tg-picker-item')`, 'the fields');
                 await p.type(fieldName);
