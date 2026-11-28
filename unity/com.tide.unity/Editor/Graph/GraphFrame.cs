@@ -880,6 +880,7 @@ namespace Tide.Editor
         internal void ApplyTypes()
         {
             if (Level != GraphLevel.Near) return;
+            Entry?.ShowSentence();
             string TypeOf(int id) => id == 0 ? null : TypeAt(id);
             foreach (var view in Views.Values.Append(Result).Where(v => v != null))
                 foreach (var (leaf, chip) in view.Chips) GraphNodeView.Tint(chip, TypeOf(leaf), Board.Light);
@@ -1789,7 +1790,7 @@ namespace Tide.Editor
             {
                 return Board.PickType(new GraphTypeRequest { Title = "An input: what type?", Place = place, Generic = Doc.TypeParamsAt(e.Id) }, from, type => AddParam(list, type, "read", sample));
             }
-            var menu = new GraphOptionList(query != null ? "What does the query need?" : "What does it need?", "Each becomes a pin its code reads from.", "Search", 300);
+            var menu = new GraphOptionList(query != null ? "What does the query need?" : GraphSchema.Word(shader ? "picker.takes" : "picker.needs"), "Each becomes a pin its code reads from.", "Search", 300);
             menu.Window = Window;
             string step = null; // "with" or "without": which component, next
             var found = new List<GraphTypeInfo>();

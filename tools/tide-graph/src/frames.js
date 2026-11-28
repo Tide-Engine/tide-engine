@@ -309,7 +309,12 @@
             const edit = change => app.edit(change);
             const view = el('div.tg-node.tg-entry', { dataset: { id: ENTRY, entry: item.id }, style: { left: PAD + 'px', top: PAD + 'px', width: ENTRY_W + 'px' } });
             const record = { el: view, node: { id: ENTRY }, fixed: true, x: PAD, y: PAD };
-            const sentence = item.accessor ? s.accessorInfo[v.word]?.label || v.word || '' : spec?.sentence || (order.includes('params') ? s.keyLabel('params') : spec?.title || '');
+            let sentence = item.accessor ? s.accessorInfo[v.word]?.label || v.word || '' : spec?.sentence || (order.includes('params') ? s.keyLabel('params') : spec?.title || '');
+            // A system or a view that takes no component and no filter runs once a tick or a frame, not for each
+            // entity: it says so ("Every frame, with" its singletons)
+            if (!item.accessor && (v.kind === 'system' || v.kind === 'view') && this.runsOnce(v)) {
+                sentence = W((v.params || []).length ? `entry.once.${v.kind}` : `entry.once.${v.kind}.alone`);
+            }
             const head = el('div.tg-entry-head', null, el('span.tg-entry-sentence', { text: sentence }));
             if (g) {
                 const port = { node: ENTRY, input: false, exec: true, path: null, label: 'start' };
@@ -406,6 +411,18 @@
             G.ui.put(view, rows);
             G.ui.put(this.nodesLayer, view);
             this.views.set(ENTRY, record);
+        }
+
+        // Whether a system's or a view's code runs once (a tick, a frame) rather than for each entity: it takes no
+        // filter, no query and nothing that's a component, as far as the file and tidels say (what isn't known yet is
+        // taken to be one)
+        runsOnce(v) {
+            const s = this.schema;
+            return (v.params || []).every(p => {
+                if (s.modeIsFilter(p.mode) || p.mode === 'query') return false;
+                const kind = this.app.lang.kindOf(p.type) || this.doc.declared().find(d => d.name === p.type)?.kind;
+                return !!kind && kind !== 'component';
+            });
         }
 
         // A parameter's row: how it's taken, its type, its name, its pin; a filter's has no name and no pin. A query's
@@ -1547,6 +1564,27 @@
             if (!item) return;
             this.board.auto.set(item.id, { x: this.x + dx, y: this.y + dy });
             this.board.setPlace(doc, item, this.x + dx, this.y + dy);
+            // What it now lies on (the cards it was beside) moves as far, and what those then lie on: the board keeps
+            // its arrangement, and a frame never covers anything
+            const rects = new Map();
+            for (const [id, c] of this.board.cards) rects.set(id, { x: c.x, y: c.y, w: c.w, h: c.h });
+            for (const [id, f] of this.board.frames) if (id !== this.item.id) rects.set(id, { x: f.x, y: f.y, w: f.size.w, h: f.size.h + HEAD });
+            const over = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+            const moving = [{ x: this.x + dx, y: this.y + dy, w: this.size.w - dx, h: this.size.h + HEAD - dy }];
+            const moved = new Set([this.item.id]);
+            while (moving.length) {
+                const r = moving.pop();
+                for (const [id, other] of rects) {
+                    if (moved.has(id) || !over(r, other)) continue;
+                    const it = doc.items().find(i => i.id === id);
+                    if (!it) continue;
+                    moved.add(id);
+                    other.x += dx;
+                    other.y += dy;
+                    this.board.setPlace(doc, it, other.x, other.y);
+                    moving.push(other);
+                }
+            }
         }
 
         // Places the Gets an edit made (`fresh`: the ids of the nodes it made) left of what reads them, each where

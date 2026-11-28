@@ -274,8 +274,8 @@
             })
             : null;
         const p = picker({
-            x, y, anchor, className: 'tg-needs-picker', placeholder: called ? w('picker.takes') : w('picker.needs'),
-            title: w(called ? 'picker.takes.title' : 'picker.needs.title', { name: doc.titleOf(item) }),
+            x, y, anchor, className: 'tg-needs-picker', placeholder: called || shader ? w('picker.takes') : w('picker.needs'),
+            title: w(called || shader ? 'picker.takes.title' : 'picker.needs.title', { name: doc.titleOf(item) }),
             entries, more: asked, status: w('picker.asking.game'),
             empty: text => w('picker.needs.none', { text }),
             onPick: entry => {
@@ -684,9 +684,9 @@
             if (!place) {
                 for (const e of await G.lang.namespaceCalls(lang, items, false)) {
                     if (e.node.k !== 'call') continue; // An enum's choices are offered where one goes, above
-                    const gives = G.lang.resultIn(e.detail);
+                    const gives = G.lang.resultIn(e.signature);
                     if (gives && !fit(gives) && skip()) continue;
-                    rest.push({ title: e.title, key: 'f:' + e.node.fields.name, detail: gives || w('value.call'), group: REST, color: colour(gives) || s.color('call'), help: docOf(e), keywords: e.keywords, typed: true, make: nodeOf('call', e.node.fields) });
+                    rest.push({ title: e.title, key: 'f:' + e.node.fields.name, detail: gives || w('value.call'), group: REST, color: colour(gives) || s.color('call'), summary: e.summary, help: e.help, keywords: e.keywords, typed: true, make: nodeOf('call', e.node.fields) });
                 }
                 // ...of each it takes, where it takes one of several (GUILayout.Area's Anchor or Rect: UpperLeft finds
                 // Anchor.UpperLeft); an enum of the file's has its choices offered already

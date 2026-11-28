@@ -68,7 +68,7 @@
                 this.types = types && typeof types === 'object' ? types : {};
                 this.calls = calls && typeof calls === 'object' ? calls : {};
                 this.callsKnown = !!calls && typeof calls === 'object';
-                this.names = { game: names?.game || {}, packages: names?.packages || {} };
+                this.names = { game: names?.game || {}, packages: names?.packages || {}, engine: names?.engine || {} };
                 // The choices of the game's enums, for their fields' controls on the cards: asked once each, and
                 // again when the game's names change
                 const enums = Object.entries({ ...this.names.packages, ...this.names.game }).filter(([, kind]) => kind === 'enum').map(([name]) => name);
@@ -163,6 +163,12 @@
                 return this.callsKnown && !always ? '' : `argument ${p.index + 1}`;
             }
             return p.label;
+        }
+
+        // What kind of declaration a type is (component, singleton, struct...), the game's, a package's or the engine's,
+        // as tidels said; null when it hasn't
+        kindOf(name) {
+            return this.names.game[name] || this.names.packages[name] || this.names.engine?.[name] || null;
         }
 
         // Whether the game itself (or one of its packages) declares a name: what's offered and isn't is the engine's.
@@ -394,6 +400,17 @@ ${other || ''}`;
         return { names, block };
     }
 
+    // A call's row in a list: on its right what it gives (its type), under it the first sentence of what it does,
+    // and its whole signature and doc when the pointer's over it; not its signature again beside its title
+    function callRow(detail, documentation) {
+        const doc = typeof documentation === 'string' ? documentation : documentation?.value || '';
+        const plain = doc.replace(/```[\s\S]*?```/g, ' ').replace(/`/g, '').replace(/\s+/g, ' ').trim();
+        const first = /^(.+?[.!?])(\s|$)/.exec(plain)?.[1] || plain;
+        const gives = resultIn(detail);
+        return { detail: gives || undefined, summary: first.length > 90 ? first.slice(0, 87).replace(/\s+\S*$/, '') + '…' : first || undefined,
+            help: [detail, doc].filter(Boolean).join('\n\n') || undefined };
+    }
+
     function paramNames(item) {
         return signatureOf(item).names;
     }
@@ -418,7 +435,7 @@ ${other || ''}`;
                 if (block && !flow) return null;
                 const args = names.map(() => null);
                 const node = member ? { k: 'method', fields: { name, args } } : { k: 'call', fields: { name, args } };
-                return { title: name + '(' + names.join(', ') + ')' + (block ? ' { }' : ''), detail, group: member ? G.w('search.members') : G.w('search.functions'), node, statement: flow, block, params: names };
+                return { title: name + '(' + names.join(', ') + ')' + (block ? ' { }' : ''), ...callRow(detail, item.documentation), signature: detail, group: member ? G.w('search.members') : G.w('search.functions'), node, statement: flow, block, params: names };
             }
             case KIND.Field:
             case KIND.Property:
@@ -509,7 +526,7 @@ ${other || ''}`;
                 const name = `${space}.${fn}`;
                 // A type of its own it's called with, like Json.Read<T>'s
                 const typeParams = /^[\w.]+<([\w, ]+)>\(/.exec(String(m.detail || ''))?.[1].split(/\s*,\s*/) || null;
-                out.push({ title: `${name}(${params.join(', ')})${block ? ' { }' : ''}`, detail: m.detail, group: space, keywords: `${fn} ${space}`, key: 'c:' + name,
+                out.push({ title: `${name}(${params.join(', ')})${block ? ' { }' : ''}`, ...callRow(m.detail, m.documentation), signature: m.detail, group: space, keywords: `${fn} ${space}`, key: 'c:' + name,
                     node: { k: 'call', fields: { name, args: params.map(() => null) } }, statement: flow, block, params, typeParams, documentation: m.documentation });
             }
         }

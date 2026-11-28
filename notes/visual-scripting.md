@@ -1266,3 +1266,40 @@ there:
 
 Run: `tide_graph_editor` (325 s), `tidels_tests`; Unity 6000.6 EditMode graph tests with `-nographics` 62 of 66 (4 need
 a graphics device), and those 4 with both Unity rebuilds on a desktop of their own (6 of 6).
+
+### The UX pass (2026-11-28)
+
+Looked at as a new user would, from the rebuilds' pictures (`TIDE_GRAPH_SHOTS` now also saves each rebuilt file,
+`first-ball.tidegraph` and `shaders.tidegraph`, to open in the page):
+
+- **The search's rows** showed a call's signature twice (in its title and again beside it). `lang.callRow` (web) and
+  `CallEntry`'s `Summary`/`Doc` (Unity, `Tall` rows) give a row its doc's first sentence under its title (≤ 90
+  characters in Unity, 110 on the page, code blocks and backticks dropped), what it gives on its right, and the
+  signature and doc as its help. Entries keep the signature in `signature` (web) / `Detail` (Unity) for what reads
+  it (the value picker's namespace calls, `resultIn`).
+- **A system or view that runs once** said "Every frame, for each entity with" above singletons only. Its entry
+  says `entry.once.system`/`.view` ("Every tick, with", "Every frame, with"), or `.alone` with nothing taken, when
+  every parameter is a non-component declaration and none is a filter or query (`frames.runsOnce`,
+  `GraphEntryView.RunsOnce`). Engine singletons (`Time`, `Frame`) are known from tidels: `tide/graphNames` gains
+  `engine` (the engine's components and singletons, by keyword); `lang.kindOf` / `GraphCheckResult.KindOf` look in
+  game, packages, engine. Unity re-reads the sentence when a check arrives (`ApplyTypes`); the page's redraw key
+  includes the names.
+- **A file opened on nothing**: `home`/`FrameStart` panned to the bounds' top-left corner, often empty. It fits all
+  when that reads (≥ 0.6), else shows the first item in reading order (rows within 40, then x), whole where that's
+  ≥ 0.5 zoom.
+- **Revealing a frame** (made, picked in My game) showed its corner only; it's fitted whole where that's ≥ 0.5
+  (Unity only zooms out for it).
+- **A frame growing left or up covered a card** (the Wave frame over the Ribbon card): `holdPlace` moves what it now
+  overlaps by as much, and what those then overlap (page; after an edit Unity's frame keeps its place and its nodes
+  move right within it, so it grows right and down; only a drag moves it left or up, where the user sees it).
+- A shader's needs picker says "What does it take?" (`picker.takes`) on both.
+
+Tests: the rebuild's `step` drops its node as far on the board whatever the zoom (a revealed frame can be zoomed
+out); browser tests set zoom 1 after `reveal`; Unity's story expects "Every tick" for a new system, then "for each
+entity with" once it takes Wobble; the search test checks calls' summaries (one line, ≤ 90, not the signature).
+
+Run: `tidels_tests`, `tidec_graph_*`, the model (25) and browser (12) tests, both rebuilds; Unity 66 of 66 (62 batch
+with `-nographics`, 4 on a desktop of its own).
+
+Left: tidels offers `GUIControl` and `Sound` (under More) at a shader's inputs; a big view's statements are crowded
+until "Tidy up its nodes"; a frame growing right or down (both editors) isn't kept off what's there.

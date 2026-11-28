@@ -641,8 +641,9 @@ describe('the graph editor in a browser', { skip }, () => {
         const p = await openEditor(b, { text: SPIN, schema, scratch });
         // The board alone, at full size: a move on screen is the same on the board
         await p.evaluate(`app.open.details = app.open.mygame = false; app.showPanels(); app.renderPanels()`);
-        await p.evaluate(`app.board.zoomAt(1 / app.board.zoom)`);
         await p.evaluate(`app.reveal(5)`);
+        // (at full size, by its start: a move on screen is the same on the board)
+        await p.evaluate(`(() => { const f = app.board.frames.get(5); app.board.zoom = 1; app.board.pan = { x: 60 - f.x, y: 60 - f.y }; app.board.applyTransform(); })()`);
         await p.sleep(100);
         const rect = selector => p.evaluate(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), r: Math.round(r.right) }; })()`);
         const node = id => `.tg-frame .tg-node[data-id="${id}"]`;
@@ -733,8 +734,9 @@ describe('the graph editor in a browser', { skip }, () => {
         const p = await openEditor(b, { text: SPIN, schema, scratch });
         await p.size(2100, 760);
         await p.evaluate(`app.open.details = false; app.open.mygame = true; app.showPanels(); app.renderPanels()`);
-        await p.evaluate(`app.board.zoomAt(1 / app.board.zoom)`);
         await p.evaluate(`app.reveal(5)`);
+        // (at full size, by its start: a move on screen is the same on the board)
+        await p.evaluate(`(() => { const f = app.board.frames.get(5); app.board.zoom = 1; app.board.pan = { x: 60 - f.x, y: 60 - f.y }; app.board.applyTransform(); })()`);
         await p.sleep(100);
         const start = p.text;
         const node = id => `.tg-frame .tg-node[data-id="${id}"]`;

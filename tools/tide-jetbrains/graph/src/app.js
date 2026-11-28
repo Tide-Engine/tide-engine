@@ -376,7 +376,7 @@
             if (what === 'check') {
                 // What tidels found: the colours of pins, wires and names by their types, and what a call's
                 // arguments are called. Frames say those, so they're drawn again when any changed.
-                const found = JSON.stringify([this.lang.callsKnown, this.lang.calls, this.lang.types]);
+                const found = JSON.stringify([this.lang.callsKnown, this.lang.calls, this.lang.types, this.lang.names]);
                 if (found !== this.found) {
                     this.found = found;
                     this.board.redrawFrames();

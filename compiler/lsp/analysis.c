@@ -15944,6 +15944,20 @@ void analysis_graph_names(jbuf *out)
         }
         jb_put(out, "}");
     }
+    // ...and of the engine's own, its components and singletons (Transform, Time, Session): what code that takes them
+    // runs for, for an editor's words ("Every tick, for each entity with", or once a tick)
+    jb_put(out, ",\"engine\":{");
+    int written = 0;
+    for (int i = 0; A.prog && i < A.prog->decls.count; i++) {
+        const decl *d = A.prog->decls.items[i];
+        if (!(d->at.file < 0 || d->at.file >= A.file_count || d->at.line <= 0)) continue;
+        if ((d->kind != DECL_COMPONENT && d->kind != DECL_SINGLETON) || !d->name.len || d->generic_of) continue;
+        jb_put(out, written++ ? "," : "");
+        jb_string(out, name_for(d));
+        jb_put(out, ":");
+        jb_string(out, decl_keyword(d));
+    }
+    jb_put(out, "}");
     jb_put(out, "}");
 }
 

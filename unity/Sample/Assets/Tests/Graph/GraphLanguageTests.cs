@@ -340,6 +340,10 @@ public class GraphLanguageTests
         // value where they work one out; and an engine type's own (quaternion.Euler)
         Assert.IsFalse(popup.Entries.Any(e => e.Title == "Math"), Titles(popup));
         Assert.IsTrue(popup.Entries.Any(e => e.Title == "Math.Abs(x)" && !e.Statement), Titles(popup));
+        // A call's row says what it does under its title, in its doc's first sentence, not its signature again
+        var said = popup.Entries.Where(e => !string.IsNullOrEmpty(e.Summary)).ToList();
+        Assert.IsTrue(said.Count > 0, "the engine's calls say what they do: " + Titles(popup));
+        Assert.IsTrue(said.All(e => e.Summary.Length <= 90 && !e.Summary.Contains('\n') && e.Summary != e.Detail), string.Join("; ", said.Select(e => e.Summary)));
         Assert.IsTrue(popup.Entries.Any(e => e.Title == "Debug.Log(text)" && e.Statement), Titles(popup));
         Assert.IsTrue(popup.Entries.Any(e => e.Title == "quaternion.Euler(radians)"), Titles(popup));
         // An engine's value type is made by calling it, not a name that's no value; one with no constructor isn't
@@ -2013,7 +2017,8 @@ public class GraphLanguageTests
         var spin = window.Doc.Decls.Items.Last().Wire("id");
         var frame = board.Frame(spin);
         Assert.IsNotNull(frame);
-        Assert.AreEqual(GraphSchema.Sentence("system", false), frame.Entry.Q<Label>(className: "tg-node-title").text);
+        // Taking nothing yet, it runs once a tick, and says so; for each entity once it takes a component
+        Assert.AreEqual(GraphSchema.Word("entry.once.system.alone"), frame.Entry.Q<Label>(className: "tg-node-title").text);
         name = frame.Q<TextField>("name");
         name.SetValueWithoutNotify("Spin");
         GraphShots.Key(name, KeyCode.Return);
@@ -2029,6 +2034,7 @@ public class GraphLanguageTests
         Assert.AreEqual("read", takes.Str("mode"));
         Assert.AreEqual("wobble", takes.Str("name"));
         Assert.IsNotNull(frame.Entry.RowOf("wobble"), "what it takes has a row");
+        Assert.AreEqual(GraphSchema.Sentence("system", false), frame.Entry.Q<Label>(className: "tg-node-title").text, "for each entity with Wobble");
         // ...which it changes: how it's taken, from "reads" to "changes"
         var modes = frame.OpenModes(frame.Entry.Q<Button>("mode" + takes.Wire("id")), window.Doc.Get(spin).Arr("params"), takes);
         yield return Until(() => !modes.Shown.Any(o => (string)o.Data == "out"), "tidels says which ways a system has");

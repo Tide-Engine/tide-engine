@@ -1022,6 +1022,15 @@ namespace Tide.Editor
                     yield return e.Value.Str("name");
         }
 
+        // The keyword of the file's declaration of a name (component, singleton...); null when it declares none
+        public string KindOfDeclared(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return null;
+            foreach (var e in index.Values)
+                if (e.Role == GraphRole.Decl && e.Value.Str("name") == name) return e.Value.Str("kind");
+            return null;
+        }
+
         // The declaration or member a graph's slot is in: its routine, for its parameters
         public JValue RoutineOf(GraphSlot slot)
         {

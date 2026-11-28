@@ -755,11 +755,24 @@
             return x0 === Infinity ? null : { x0, y0, x1, y1 };
         }
 
-        // Where a file opens: its start, at a size to read
+        // Where a file opens: all of it, where that can still be read; else its first thing (the top one, of those the
+        // leftmost), at full size: never the corner of its bounds, which can be empty
         home() {
             const b = this.bounds();
-            this.zoom = 1;
-            this.pan = b ? { x: 40 - b.x0, y: 40 - b.y0 } : { x: 40, y: 40 };
+            const r = this.el.getBoundingClientRect();
+            const w = r.width || 800, h = r.height || 600;
+            if (b && Math.min((w - 80) / (b.x1 - b.x0 || 1), (h - 80) / (b.y1 - b.y0 || 1)) >= 0.6) {
+                this.fit(false);
+                return;
+            }
+            const items = [...[...this.cards.values()].map(c => ({ x: c.x, y: c.y, w: c.w, h: c.h })),
+                ...[...this.frames.values()].map(f => ({ x: f.x, y: f.y, w: f.size.w, h: f.size.h + G.frames.HEAD }))]
+                .sort((a, c) => (Math.abs(a.y - c.y) < 40 ? a.x - c.x : a.y - c.y));
+            const first = items[0];
+            // (a frame whole, where it can be read, as reveal shows one)
+            const whole = first ? Math.min(1, (w - 80) / first.w, (h - 80) / first.h) : 1;
+            this.zoom = whole >= 0.5 ? whole : 1;
+            this.pan = first ? { x: Math.round(40 - first.x * this.zoom), y: Math.round(40 - first.y * this.zoom) } : { x: 40, y: 40 };
             this.applyTransform();
         }
 
@@ -814,8 +827,15 @@
                 const at = f.analysis.byId.get(f.analysis.mergedInto.get(reader ?? id) ?? reader ?? id) || n;
                 target = { x: f.x + f.dx(at) + 80, y: f.y + G.frames.HEAD + f.dy(at) + 40 };
             } else if (f) {
-                // A frame by its start: its title and its entry at the top left
-                this.pan = { x: Math.round(Math.min(60, w * 0.08) - f.x * this.zoom), y: Math.round(Math.min(60, h * 0.1) - f.y * this.zoom) };
+                // A frame whole, where it can still be read; else by its start: its title and its entry at the top left
+                const fw = f.size.w, fh = f.size.h + G.frames.HEAD;
+                const whole = Math.min(1, (w - 80) / fw, (h - 80) / fh);
+                if (whole >= 0.5) {
+                    this.zoom = whole;
+                    this.pan = { x: Math.round((w - fw * whole) / 2 - f.x * whole), y: Math.round((h - fh * whole) / 2 - f.y * whole) };
+                } else {
+                    this.pan = { x: Math.round(Math.min(60, w * 0.08) - f.x * this.zoom), y: Math.round(Math.min(60, h * 0.1) - f.y * this.zoom) };
+                }
             } else if (c) {
                 target = { x: c.x + c.w / 2, y: c.y + Math.min(c.h, h * 0.6) / 2 };
             }

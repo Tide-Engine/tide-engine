@@ -1848,7 +1848,35 @@ namespace Tide.Editor
             var kind = e.Value.Str("kind");
             if (e.Role == GraphRole.Accessor) return GraphSchema.AccessorInfo(e.Value.Str("word")).Label;
             var member = e.Role == GraphRole.Member;
+            // A system or a view that takes no component and no filter runs once a tick or a frame, not for each
+            // entity: it says so ("Every frame, with" its singletons)
+            if (!member && (kind == "system" || kind == "view") && RunsOnce(Routine))
+                return GraphSchema.Word((Routine.Arr("params")?.Items.Count ?? 0) > 0 ? $"entry.once.{kind}" : $"entry.once.{kind}.alone");
             return GraphSchema.Sentence(kind, member) ?? (member ? GraphSchema.MemberTitle(kind) : GraphSchema.DeclTitle(kind));
+        }
+
+        // Whether everything a system or view takes is a singleton (or other value taken once), as the last check
+        // and the file say: no component, no filter, no query
+        bool RunsOnce(JValue r)
+        {
+            if (r == null) return false;
+            foreach (var p in r.Arr("params")?.Items ?? new List<JValue>())
+            {
+                var mode = p.Str("mode");
+                if (mode == "with" || mode == "without" || mode == "query") return false;
+                var type = p.Str("type");
+                var kind = Window.Checked?.KindOf(type) ?? Frame.Doc.KindOfDeclared(type);
+                if (kind == null || kind == "component") return false;
+            }
+            return true;
+        }
+
+        Label sentence;
+
+        // Its sentence again, once a check has said what the engine's types are (Time is a singleton)
+        internal void ShowSentence()
+        {
+            if (sentence != null && Owner != null) sentence.text = Sentence();
         }
 
         // The last row's words, without the plus the row draws
@@ -1881,7 +1909,8 @@ namespace Tide.Editor
             var member = e.Role != GraphRole.Decl;
             style.width = GraphLook.EntryWidth;
             Head = GraphLook.Row("tg-entry-head");
-            Head.Add(GraphLook.Text(Sentence(), "tg-entry-sentence", "tg-node-title"));
+            sentence = GraphLook.Text(Sentence(), "tg-entry-sentence", "tg-node-title");
+            Head.Add(sentence);
             if (Graph != null)
             {
                 var row = GraphLook.Row("tg-port", "tg-out", "tg-entry-start");

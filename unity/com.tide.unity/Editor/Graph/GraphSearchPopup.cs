@@ -82,7 +82,9 @@ namespace Tide.Editor
 
         GraphOption Option(GraphSearchEntry e) => new GraphOption
         {
-            Title = e.Title, Section = e.Group, Detail = GraphLook.FirstLine(e.Detail, 70), Help = e.Detail, Keywords = e.Keywords ?? "", Priority = e.Priority, Data = e,
+            // A call: what it does under its title, its signature and doc when the pointer's over it; not its signature again
+            Title = e.Title, Section = e.Group, Detail = e.Summary ?? GraphLook.FirstLine(e.Detail, 70), Tall = e.Summary != null,
+            Help = string.IsNullOrEmpty(e.Doc) ? e.Detail : e.Detail + "\n\n" + e.Doc, Keywords = e.Keywords ?? "", Priority = e.Priority, Data = e,
             Pick = () => PickEntry(e),
         };
 

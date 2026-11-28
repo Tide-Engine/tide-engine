@@ -127,7 +127,9 @@ describe('a game made in the editor alone', { skip }, () => {
             }
             // From an arrow (a dot's place) dropped in the frame, a node found by what's typed
             async function step(from, query, wanted) {
-                await p.drag(from, { x: from.x - 40, y: from.y + 70 });
+                // (as far on the board, whatever the zoom: a frame shown whole can be zoomed out)
+                const z = await p.evaluate(`app.board.zoom`);
+                await p.drag(from, { x: from.x - 40 * z, y: from.y + 70 * z });
                 await until(`!!document.querySelector('.tg-node-search')`, 'the node search');
                 await p.type(query);
                 await pickIn('.tg-node-search', wanted);
@@ -296,6 +298,8 @@ describe('a game made in the editor alone', { skip }, () => {
         fs.mkdirSync(path.join(source, 'out'), { recursive: true });
         fs.writeFileSync(path.join(source, 'main.tide'), made);
         execFileSync(tidec, [path.join(source, 'main.tide'), '-o', path.join(source, 'out')], { stdio: 'pipe', env: { ...process.env, TIDE_HIDDEN: '1' } });
+        // (the file made, beside the pictures, to look at: TIDE_GRAPH_SHOTS)
+        if (process.env.TIDE_GRAPH_SHOTS) fs.writeFileSync(path.join(process.env.TIDE_GRAPH_SHOTS, 'first-ball.tidegraph'), p.text);
         assert.deepEqual(b.errors, []);
     }));
 
@@ -683,6 +687,8 @@ describe('a game made in the editor alone', { skip }, () => {
         fs.mkdirSync(path.join(source, 'out'), { recursive: true });
         fs.writeFileSync(path.join(source, 'main.tide'), made);
         execFileSync(tidec, [path.join(source, 'main.tide'), '-o', path.join(source, 'out')], { stdio: 'pipe', env: { ...process.env, TIDE_HIDDEN: '1' } });
+        // (the file made, beside the pictures, to look at: TIDE_GRAPH_SHOTS)
+        if (process.env.TIDE_GRAPH_SHOTS) fs.writeFileSync(path.join(process.env.TIDE_GRAPH_SHOTS, 'shaders.tidegraph'), p.text);
         assert.deepEqual(b.errors, []);
     }));
 });

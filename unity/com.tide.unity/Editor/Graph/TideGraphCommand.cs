@@ -162,6 +162,16 @@ namespace Tide.Editor
         // What the game itself declares, and its packages, by name with its keyword (tidels's): null when not said,
         // and then nothing is known to be the engine's
         public Dictionary<string, string> Game, Packages;
+        public Dictionary<string, string> Engine; // The engine's own components and singletons (Transform, Time), by name with its keyword
+
+        // What kind of declaration a name is: the game's, a package's or the engine's; null when not known
+        public string KindOf(string name)
+        {
+            if (name == null) return null;
+            if (Game != null && Game.TryGetValue(name, out var g)) return g;
+            if (Packages != null && Packages.TryGetValue(name, out var p)) return p;
+            return Engine != null && Engine.TryGetValue(name, out var e) ? e : null;
+        }
 
         // Whether a name is the game's own or a package's; unknown (null) when the check didn't say
         public bool? IsGames(string name) => Game == null ? (bool?)null : Game.ContainsKey(name) || (Packages != null && Packages.ContainsKey(name));

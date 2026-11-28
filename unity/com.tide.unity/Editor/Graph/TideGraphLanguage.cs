@@ -144,6 +144,7 @@ namespace Tide.Editor
             }
             result.Game = Of(names.Get("game"));
             result.Packages = Of(names.Get("packages"));
+            result.Engine = Of(names.Get("engine"));
         }
 
         static void Diagnostics(GraphCheckResult result, JValue list)
@@ -468,7 +469,7 @@ namespace Tide.Editor
         // Something a type has: an enum's member, a struct's field
         public sealed class Member
         {
-            public string Label, Detail = "";
+            public string Label, Detail = "", Doc = "";
             public int Kind;
             public bool Call; // Completion would write it with brackets
 
@@ -514,6 +515,7 @@ namespace Tide.Editor
             public static Member Of(JValue item) => new Member
             {
                 Label = item.Str("label"), Detail = item.Str("detail") ?? "", Kind = (int)(item.Get("kind")?.Number ?? 0), Call = (item.Str("insertText") ?? "").Contains("("),
+                Doc = DocOf(item),
             };
         }
 
@@ -1086,7 +1088,7 @@ namespace Tide.Editor
                     case KindFunction:
                     case KindMethod:
                     {
-                        var entry = CallEntry("Functions", label, label, detail, statement, "call function " + detail);
+                        var entry = CallEntry("Functions", label, label, detail, statement, "call function " + detail, DocOf(item));
                         if (entry != null) list.Add(entry);
                         break;
                     }
@@ -1217,7 +1219,7 @@ namespace Tide.Editor
                     if (flowOnly && !acts) continue;
                     // Where a value goes, what gives one (Math's all do, though those of any number don't say which)
                     if (!statement && space != "Math" && gives == "") continue;
-                    var entry = CallEntry(space, $"{space}.{fn}", fn, m.Detail, statement && acts, fn + " " + space);
+                    var entry = CallEntry(space, $"{space}.{fn}", fn, m.Detail, statement && acts, fn + " " + space, m.Doc);
                     if (entry != null) list.Add(entry);
                 }
             }
@@ -1227,7 +1229,7 @@ namespace Tide.Editor
         // A call's entry: a step that calls it (one that takes code with a place for it, GUILayout.Vertical { }),
         // or a value; null for one that takes code where a value goes. Its type parameters, where it's called with
         // its own (Json.Read<T>), are asked once it's put down.
-        static GraphSearchEntry CallEntry(string group, string name, string label, string detail, bool statement, string keywords)
+        static GraphSearchEntry CallEntry(string group, string name, string label, string detail, bool statement, string keywords, string doc = null)
         {
             var (names, block) = Signature(detail, label);
             if (block && !statement) return null;
@@ -1235,6 +1237,7 @@ namespace Tide.Editor
             var entry = new GraphSearchEntry
             {
                 Group = group, Title = $"{name}({string.Join(", ", names)})" + (block ? " { }" : ""), Keywords = keywords, Detail = detail, Statement = statement,
+                Summary = FirstSentence(doc), Doc = doc,
                 TypeParams = typeParams.Success ? typeParams.Groups[1].Value.Split(',').Select(t => t.Trim()).ToArray() : null,
             };
             if (statement)
@@ -1249,6 +1252,24 @@ namespace Tide.Editor
                 };
             else entry.Make = (doc, graph, at) => NewCall(doc, graph, at, name, names.Count);
             return entry;
+        }
+
+        // A completion item's documentation, as plain text
+        internal static string DocOf(JValue item)
+        {
+            var d = item?.Get("documentation");
+            if (d == null) return "";
+            return d.Kind == JKind.String ? d.String ?? "" : d.Str("value") ?? "";
+        }
+
+        // What a call does, in the first sentence of its doc, short enough for a line under its title
+        internal static string FirstSentence(string doc)
+        {
+            if (string.IsNullOrEmpty(doc)) return null;
+            var plain = System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(doc, "```[\\s\\S]*?```", " "), "\\s+", " ").Replace("`", "").Trim();
+            var first = System.Text.RegularExpressions.Regex.Match(plain, @"^(.+?[.!?])(\s|$)");
+            var text = first.Success ? first.Groups[1].Value : plain;
+            return text.Length > 90 ? text.Substring(0, 87).TrimEnd() + "…" : text;
         }
 
         // What a function gives, by its signature: its type, "" for one that gives nothing, null when it doesn't say

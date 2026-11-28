@@ -689,8 +689,24 @@ namespace Tide.Editor
         // The whole board on screen, however small (F with nothing selected)
         public void FitAll() => FrameRect(Bounds(items.Values), true);
 
-        // A file as it opens: all of it when that reads, else its start
-        public void FrameStart() => FrameRect(Bounds(items.Values), false);
+        // A file as it opens: all of it when that reads, else its first thing (the top one, of those the leftmost),
+        // whole where it can still be read: never the corner of its bounds, which can be empty
+        public void FrameStart()
+        {
+            var all = Bounds(items.Values);
+            var size = ViewSize;
+            var first = items.Values.Select(i => i.World).OrderBy(r => Mathf.Round(r.yMin / 40)).ThenBy(r => r.xMin).FirstOrDefault();
+            if (all.width <= 0 && all.height <= 0 || Mathf.Min(size.x / (all.width + 80), size.y / (all.height + 80)) >= 0.6f || first.width <= 0)
+            {
+                FrameRect(all, false);
+                return;
+            }
+            var whole = Mathf.Min(1f, (size.x - 80) / first.width, (size.y - 80) / first.height);
+            zoom = whole >= 0.5f ? whole : 1;
+            pan = new Vector2(Mathf.Round(40 - first.xMin * zoom), Mathf.Round(40 - first.yMin * zoom));
+            ApplyTransform();
+            Cull();
+        }
 
         public void FrameSelectionOrAll()
         {
@@ -730,8 +746,14 @@ namespace Tide.Editor
             if (item == null) return;
             var size = ViewSize;
             if (zoom < 0.6f) zoom = 1;
-            // The item's start in view; all of it, when it fits
+            // The item's start in view; all of it, when it fits. A frame shown for itself is zoomed out to be whole,
+            // where it can still be read
             var world = item.World;
+            if (item is GraphFrame && e.Role != GraphRole.Node && e.Role != GraphRole.Note && world.width > 0)
+            {
+                var whole = Mathf.Min(1f, (size.x - 80) / world.width, (size.y - 80) / world.height);
+                if (whole >= 0.5f && whole < zoom) zoom = whole;
+            }
             var room = size / zoom;
             var target = new Vector2(world.width + 80 <= room.x ? world.center.x : world.xMin + room.x / 2 - 40, world.height + 80 <= room.y ? world.center.y : world.yMin + room.y / 2 - 40);
             var to = size / 2 - target * zoom;
