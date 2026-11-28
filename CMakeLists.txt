@@ -170,7 +170,7 @@ if(TIDE_NODE)
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/tide-vscode/test/graph.test.mjs")
         set_tests_properties(tide_graph_editor PROPERTIES
             ENVIRONMENT "TIDE_TIDEC=$<TARGET_FILE:tidec>;$<$<TARGET_EXISTS:tidels>:TIDE_TIDELS=$<TARGET_FILE:tidels>;>TIDE_HIDDEN=1"
-            TIMEOUT 600)
+            TIMEOUT 1500) # Two games made through the page, first-ball and shaders, take minutes
     endif()
     add_test(NAME relay COMMAND "${TIDE_NODE}" --test "${CMAKE_CURRENT_SOURCE_DIR}/relay/relay.test.mjs"
         "${CMAKE_CURRENT_SOURCE_DIR}/relay/lobbies.test.mjs")

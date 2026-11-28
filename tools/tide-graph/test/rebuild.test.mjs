@@ -1,6 +1,6 @@
-// A game made from an empty file through the editor alone, as a person makes it: docs/examples/first-ball.tide,
-// every declaration, need, node and value picked from what the page offers, with real pointer and key events. What
-// it writes is that game (in equivalent spellings) and compiles with no problems. The other browser tests try each
+// Games made from an empty file through the editor alone, as a person makes them: docs/examples/first-ball.tide and
+// docs/examples/shaders.tide, every declaration, need, node and value picked from what the page offers, with real
+// pointer and key events. What each writes is that game (in equivalent spellings) and compiles with no problems. The other browser tests try each
 // control; this one finds what nobody could make.
 //
 //   node --test tools/tide-graph/test/rebuild.test.mjs
@@ -36,10 +36,11 @@ describe('a game made in the editor alone', { skip }, () => {
         fs.rmSync(scratch, { recursive: true, force: true });
     });
 
-    test('first-ball: data, a handler, systems and a view, from an empty file to a game that compiles', async () => {
-        const game = path.join(scratch, 'game');
+    // A game made in a file of its own, `name`.tidegraph: `steps` with the page and its tools, as a person uses them
+    async function make(name, steps) {
+        const game = path.join(scratch, name);
         fs.mkdirSync(game, { recursive: true });
-        const file = path.join(game, 'ball.tidegraph');
+        const file = path.join(game, name + '.tidegraph');
         fs.writeFileSync(file, EMPTY);
         const server = startServer(tidels, game);
         const uri = fileUri(file);
@@ -161,136 +162,527 @@ describe('a game made in the editor alone', { skip }, () => {
                 await pickIn('.tg-value-picker', name);
             }
             async function number(input, n) {
+                await until(`!!${input} && !document.querySelector('.tg-popup')`, 'the input');
                 await picker(input);
                 await p.type(n);
                 await p.key('Enter');
                 await sleep(400);
             }
-
-            // component Body { float2 position; float2 velocity; float radius = 20; }: the card, Enter from field to field
-            await p.clickOn('.tg-start-choice[data-kind="component"]');
-            await focused(':name');
-            await p.type('Body');
-            await p.key('Enter');
-            await field('position', 'float2', null);
-            await field('velocity', 'float2', null);
-            await field('radius', 'float', '20', true);
-            assert.deepEqual((await p.evaluate('app.editor.doc.root.decls[0].members')).map(m => [m.type, m.name]), [['float2', 'position'], ['float2', 'velocity'], ['float', 'radius']]);
-            // component Ball { }, scene Main { }: the row Enter makes after the name goes again with Escape
-            for (const [kind, name] of [['component', 'Ball'], ['scene', 'Main']]) {
-                await add(kind, name);
-                await until(`document.activeElement?.classList.contains('tg-row-name')`, 'its first row');
-                await p.key('Escape');
-                await until(`!(app.editor.doc.root.decls.find(d => d.name === ${JSON.stringify(name)}).members?.length)`, 'the row nothing was typed in gone');
-            }
-
-            // event(Spawned) Setup(with Main) { Spawn(Body { velocity = float2(160, 120) }, Ball); }
-            await add('handler', 'Setup');
-            await until(`!!document.querySelector('.tg-popup .tg-picker-item')`, 'the events');
-            await p.type('Spawned');
-            await p.key('Enter');
-            await need('Setup', 'Main', 'only with');
-            await says(/Setup\(with Main\)/, 'the handler only with Main');
-            await step(await arrow('Setup'), 'Spawn', 'Spawn(components)');
-            await picker(`${frame('Setup')}.querySelector('.tg-node:not(.tg-entry) .tg-port.tg-in:has(.tg-pick)')`);
-            await p.type('Body');
-            await pickIn('.tg-value-picker', 'Body { … }');
-            const literal = `[...${frame('Setup')}.querySelectorAll('.tg-node')].find(n => n.textContent.includes('Value of a type'))`;
-            await p.evaluate(`${literal}.querySelector('.tg-port-add').click()`);
-            await until(`!!document.querySelector('.tg-popup .tg-picker-item')`, 'the fields');
-            assert.deepEqual(await p.evaluate(`[...document.querySelectorAll('.tg-popup .tg-picker-name')].map(n => n.textContent)`), ['position', 'velocity', 'radius']);
-            // What's typed finds the field; it makes none of its own for a type whose fields are known
-            await p.type('velo');
-            await until(`[...document.querySelectorAll('.tg-popup .tg-picker-name')].map(n => n.textContent).join() === 'velocity'`, 'only velocity');
-            await p.key('Enter');
-            await work(`${literal}.querySelector('.tg-port.tg-in:has(.tg-pick)')`, 'float2', 'float2(…)');
-            for (const [i, n] of ['160', '120'].entries()) {
-                const box = `${literal}.querySelectorAll('.tg-inline-axis')[${i}]`;
-                await p.evaluate(`${box}.focus(); ${box}.select()`);
-                await p.type(n);
-                await p.key('Enter');
-                await sleep(200);
-            }
-            const spawn = `[...${frame('Setup')}.querySelectorAll('.tg-node:not(.tg-entry)')].find(n => n.querySelector('.tg-node-name')?.textContent === 'Spawn')`;
-            await p.evaluate(`${spawn}.querySelector('.tg-port-add').click()`);
-            await sleep(300);
-            await picker(`[...${spawn}.querySelectorAll('.tg-port.tg-in:has(.tg-pick)')].at(-1)`);
-            await p.type('Ball');
-            await pickIn('.tg-value-picker', 'Ball { … }');
-            await says(/Spawn\(Body \{ velocity = float2\(160, 120\) \}, Ball \{ \}\);/, 'Spawn of a Body and a Ball');
-
-            // system Move(mut Body body, Time time) { body.position += body.velocity * time.dt; }
-            await frameOf('system', 'Move', 'Body', ['Time']);
-            await says(/system Move\(mut Body body, Time time\)/, 'Move takes the body to change and the time');
-            await step(await arrow('Move'), 'Set', 'Set');
-            await read(empty('Move', 'what'), ['body.', 'position']);
-            await p.evaluate(`${frame('Move')}.querySelector('.tg-node.tg-exec .tg-op').click()`);
-            await until(`!!document.querySelector('.tg-menu-item[data-name="op:+="]')`, 'the ways to change it');
-            await p.evaluate(`document.querySelector('.tg-menu-item[data-name="op:+="]').click()`);
-            await read(`${frame('Move')}.querySelector('.tg-node.tg-exec .tg-port.tg-in:has(.tg-op)')`, ['body.', 'velocity']);
-            await work(`${frame('Move')}.querySelector('.tg-node.tg-exec .tg-port.tg-in:has(.tg-op)')`, 'Multiply', 'Multiply');
-            await read(empty('Move', 'b'), ['time.', 'dt']);
-            await says(/body\.position \+= body\.velocity \* time\.dt;/, 'Move');
-
-            // system Bounce(mut Body body, with Ball): an If for each axis, a Set in its then
-            await frameOf('system', 'Bounce', 'Body', ['Ball', 'only with']);
-            await says(/system Bounce\(mut Body body, with Ball\)/, 'Bounce only with Ball');
-            for (const axis of ['x', 'y']) {
-                const ifs = `[...${frame('Bounce')}.querySelectorAll('.tg-node.tg-exec')].filter(n => n.querySelector('.tg-node-title, .tg-node-name')?.textContent.trim() === 'If')`;
-                await step(axis === 'x' ? await arrow('Bounce') : await center(`${ifs}[0].querySelector('.tg-port.tg-out.tg-head-port.tg-port-exec .tg-dot')`), 'If', 'If');
-                // A condition is worked out from things compared, and a namespace's function is found by its name
-                await work(empty('Bounce', 'condition'), 'Greater', 'Greater than');
-                await work(empty('Bounce', 'a'), 'Abs', 'Math.Abs(x)');
-                await read(empty('Bounce', 'x'), ['body.', 'position.', axis]);
-                await number(empty('Bounce', 'b'), '160');
-                const then = `[...${frame('Bounce')}.querySelectorAll('.tg-node.tg-exec .tg-port.tg-out')].filter(x => x.querySelector('.tg-port-label')?.textContent === 'then').at(-1).querySelector('.tg-dot')`;
-                await step(await center(then), 'Set', 'Set');
-                await read(empty('Bounce', 'what'), ['body.', 'velocity.', axis]);
-                await work(`${inputs('Bounce')}.filter(x => x.querySelector('.tg-op') && x.querySelector('.tg-pick'))[0]`, 'Negate', 'Negate');
-                await read(empty('Bounce', 'value'), ['body.', 'velocity.', axis]);
-                await says(new RegExp(`if \\(Math\\.Abs\\(body\\.position\\.${axis}\\) > 160\\) \\{\\s*body\\.velocity\\.${axis} = -body\\.velocity\\.${axis};`), `Bounce on ${axis}`);
-            }
-            // What's worked out goes left of what reads it, at its height, as the code reads: Abs then >, then the
-            // If, not a staircase down the frame
-            if (process.env.TIDE_GRAPH_SHOTS) await p.shot(path.join(process.env.TIDE_GRAPH_SHOTS, 'rebuild-bounce.png'));
-            const placed = await p.evaluate(`(() => {
-                const g = app.editor.doc.declared(['system']).map(d => app.editor.doc.get(d.id)).find(d => d.name === 'Bounce').body;
-                const at = id => g.nodes.find(n => n.id === id);
-                return g.nodes.filter(n => n.k === 'binary' && n.op === '>').map(b => ({ b, a: at(b.lhs), i: g.nodes.find(n => n.k === 'if' && n.cond === b.id) }));
-            })()`);
-            assert.equal(placed.length, 2);
-            for (const { a, b, i } of placed) {
-                assert.ok(a.x < b.x && Math.abs(a.y - b.y) < 80, `Abs at ${a.x},${a.y} is left of > at ${b.x},${b.y}, at its height`);
-                assert.ok(b.x < i.x && Math.abs(b.y - i.y) < 120, `> at ${b.x},${b.y} is left of the If at ${i.x},${i.y}, at its height`);
-            }
-
-            // view DrawBalls(Body body, with Ball) { Draw.Circle(body.position, body.radius, Color.red); }
-            await frameOf('view', 'DrawBalls', 'Body', ['Ball', 'only with']);
-            await says(/view DrawBalls\(Body body, with Ball\)/, 'the view only with Ball');
-            // A namespace's function is found by its own name where a step goes
-            await step(await arrow('DrawBalls'), 'Circle', 'Draw.Circle(center, radius, color)');
-            await read(empty('DrawBalls', 'center'), ['body.', 'position']);
-            await read(empty('DrawBalls', 'radius'), ['body.', 'radius']);
-            // A type's own constant is found by its name
-            await work(empty('DrawBalls', 'color'), 'red', 'Color.red');
-            await says(/Draw\.Circle\(body\.position, body\.radius, Color\.red\);/, 'the view');
-
-            await checked();
-            assert.equal(await p.evaluate(`document.querySelector('.tg-status').textContent`), 'Checked', 'no problems');
-            const made = await text();
-            const meant = squeeze(fs.readFileSync(path.join(repo, 'docs/examples/first-ball.tide'), 'utf8'))
-                .replace('event(Spawned)', 'event(Spawnedspawned)').replace('},Ball)', '},Ball{})')
-                .replace(/if\((Math\.Abs\(body\.position\.[xy]\)>160)\)(body\.velocity\.[xy]=-body\.velocity\.[xy];)/g, 'if($1){$2}');
-            assert.equal(squeeze(made), meant, made);
-            // ...and it compiles as a game
-            const source = path.join(scratch, 'made');
-            fs.mkdirSync(path.join(source, 'out'), { recursive: true });
-            fs.writeFileSync(path.join(source, 'main.tide'), made);
-            execFileSync(tidec, [path.join(source, 'main.tide'), '-o', path.join(source, 'out')], { stdio: 'pipe', env: { ...process.env, TIDE_HIDDEN: '1' } });
-            assert.deepEqual(b.errors, []);
+            await steps({ p, until, text, checked, says, focused, frame, inputs, empty, center, pickIn, field, add, need, frameOf, step, arrow, picker, read, work, number, game });
         } finally {
             stop?.();
             server.child.kill();
         }
-    });
+    }
+
+    test('first-ball: data, a handler, systems and a view, from an empty file to a game that compiles', () => make('ball', async ({ p, until, text, checked, says, focused, frame, inputs, empty, center, pickIn, field, add, need, frameOf, step, arrow, picker, read, work, number, game }) => {
+        // component Body { float2 position; float2 velocity; float radius = 20; }: the card, Enter from field to field
+        await p.clickOn('.tg-start-choice[data-kind="component"]');
+        await focused(':name');
+        await p.type('Body');
+        await p.key('Enter');
+        await field('position', 'float2', null);
+        await field('velocity', 'float2', null);
+        await field('radius', 'float', '20', true);
+        assert.deepEqual((await p.evaluate('app.editor.doc.root.decls[0].members')).map(m => [m.type, m.name]), [['float2', 'position'], ['float2', 'velocity'], ['float', 'radius']]);
+        // component Ball { }, scene Main { }: the row Enter makes after the name goes again with Escape
+        for (const [kind, name] of [['component', 'Ball'], ['scene', 'Main']]) {
+            await add(kind, name);
+            await until(`document.activeElement?.classList.contains('tg-row-name')`, 'its first row');
+            await p.key('Escape');
+            await until(`!(app.editor.doc.root.decls.find(d => d.name === ${JSON.stringify(name)}).members?.length)`, 'the row nothing was typed in gone');
+        }
+
+        // event(Spawned) Setup(with Main) { Spawn(Body { velocity = float2(160, 120) }, Ball); }
+        await add('handler', 'Setup');
+        await until(`!!document.querySelector('.tg-popup .tg-picker-item')`, 'the events');
+        await p.type('Spawned');
+        await p.key('Enter');
+        await need('Setup', 'Main', 'only with');
+        await says(/Setup\(with Main\)/, 'the handler only with Main');
+        await step(await arrow('Setup'), 'Spawn', 'Spawn(components)');
+        await picker(`${frame('Setup')}.querySelector('.tg-node:not(.tg-entry) .tg-port.tg-in:has(.tg-pick)')`);
+        await p.type('Body');
+        await pickIn('.tg-value-picker', 'Body { … }');
+        const literal = `[...${frame('Setup')}.querySelectorAll('.tg-node')].find(n => n.textContent.includes('Value of a type'))`;
+        await p.evaluate(`${literal}.querySelector('.tg-port-add').click()`);
+        await until(`!!document.querySelector('.tg-popup .tg-picker-item')`, 'the fields');
+        assert.deepEqual(await p.evaluate(`[...document.querySelectorAll('.tg-popup .tg-picker-name')].map(n => n.textContent)`), ['position', 'velocity', 'radius']);
+        // What's typed finds the field; it makes none of its own for a type whose fields are known
+        await p.type('velo');
+        await until(`[...document.querySelectorAll('.tg-popup .tg-picker-name')].map(n => n.textContent).join() === 'velocity'`, 'only velocity');
+        await p.key('Enter');
+        await work(`${literal}.querySelector('.tg-port.tg-in:has(.tg-pick)')`, 'float2', 'float2(…)');
+        for (const [i, n] of ['160', '120'].entries()) {
+            const box = `${literal}.querySelectorAll('.tg-inline-axis')[${i}]`;
+            await p.evaluate(`${box}.focus(); ${box}.select()`);
+            await p.type(n);
+            await p.key('Enter');
+            await sleep(200);
+        }
+        const spawn = `[...${frame('Setup')}.querySelectorAll('.tg-node:not(.tg-entry)')].find(n => n.querySelector('.tg-node-name')?.textContent === 'Spawn')`;
+        await p.evaluate(`${spawn}.querySelector('.tg-port-add').click()`);
+        await sleep(300);
+        await picker(`[...${spawn}.querySelectorAll('.tg-port.tg-in:has(.tg-pick)')].at(-1)`);
+        await p.type('Ball');
+        await pickIn('.tg-value-picker', 'Ball { … }');
+        await says(/Spawn\(Body \{ velocity = float2\(160, 120\) \}, Ball \{ \}\);/, 'Spawn of a Body and a Ball');
+
+        // system Move(mut Body body, Time time) { body.position += body.velocity * time.dt; }
+        await frameOf('system', 'Move', 'Body', ['Time']);
+        await says(/system Move\(mut Body body, Time time\)/, 'Move takes the body to change and the time');
+        await step(await arrow('Move'), 'Set', 'Set');
+        await read(empty('Move', 'what'), ['body.', 'position']);
+        await p.evaluate(`${frame('Move')}.querySelector('.tg-node.tg-exec .tg-op').click()`);
+        await until(`!!document.querySelector('.tg-menu-item[data-name="op:+="]')`, 'the ways to change it');
+        await p.evaluate(`document.querySelector('.tg-menu-item[data-name="op:+="]').click()`);
+        await read(`${frame('Move')}.querySelector('.tg-node.tg-exec .tg-port.tg-in:has(.tg-op)')`, ['body.', 'velocity']);
+        await work(`${frame('Move')}.querySelector('.tg-node.tg-exec .tg-port.tg-in:has(.tg-op)')`, 'Multiply', 'Multiply');
+        await read(empty('Move', 'b'), ['time.', 'dt']);
+        await says(/body\.position \+= body\.velocity \* time\.dt;/, 'Move');
+
+        // system Bounce(mut Body body, with Ball): an If for each axis, a Set in its then
+        await frameOf('system', 'Bounce', 'Body', ['Ball', 'only with']);
+        await says(/system Bounce\(mut Body body, with Ball\)/, 'Bounce only with Ball');
+        for (const axis of ['x', 'y']) {
+            const ifs = `[...${frame('Bounce')}.querySelectorAll('.tg-node.tg-exec')].filter(n => n.querySelector('.tg-node-title, .tg-node-name')?.textContent.trim() === 'If')`;
+            await step(axis === 'x' ? await arrow('Bounce') : await center(`${ifs}[0].querySelector('.tg-port.tg-out.tg-head-port.tg-port-exec .tg-dot')`), 'If', 'If');
+            // A condition is worked out from things compared, and a namespace's function is found by its name
+            await work(empty('Bounce', 'condition'), 'Greater', 'Greater than');
+            await work(empty('Bounce', 'a'), 'Abs', 'Math.Abs(x)');
+            await read(empty('Bounce', 'x'), ['body.', 'position.', axis]);
+            await number(empty('Bounce', 'b'), '160');
+            const then = `[...${frame('Bounce')}.querySelectorAll('.tg-node.tg-exec .tg-port.tg-out')].filter(x => x.querySelector('.tg-port-label')?.textContent === 'then').at(-1).querySelector('.tg-dot')`;
+            await step(await center(then), 'Set', 'Set');
+            await read(empty('Bounce', 'what'), ['body.', 'velocity.', axis]);
+            await work(`${inputs('Bounce')}.filter(x => x.querySelector('.tg-op') && x.querySelector('.tg-pick'))[0]`, 'Negate', 'Negate');
+            await read(empty('Bounce', 'value'), ['body.', 'velocity.', axis]);
+            await says(new RegExp(`if \\(Math\\.Abs\\(body\\.position\\.${axis}\\) > 160\\) \\{\\s*body\\.velocity\\.${axis} = -body\\.velocity\\.${axis};`), `Bounce on ${axis}`);
+        }
+        // What's worked out goes left of what reads it, at its height, as the code reads: Abs then >, then the
+        // If, not a staircase down the frame
+        if (process.env.TIDE_GRAPH_SHOTS) await p.shot(path.join(process.env.TIDE_GRAPH_SHOTS, 'rebuild-bounce.png'));
+        const placed = await p.evaluate(`(() => {
+            const g = app.editor.doc.declared(['system']).map(d => app.editor.doc.get(d.id)).find(d => d.name === 'Bounce').body;
+            const at = id => g.nodes.find(n => n.id === id);
+            return g.nodes.filter(n => n.k === 'binary' && n.op === '>').map(b => ({ b, a: at(b.lhs), i: g.nodes.find(n => n.k === 'if' && n.cond === b.id) }));
+        })()`);
+        assert.equal(placed.length, 2);
+        for (const { a, b, i } of placed) {
+            assert.ok(a.x < b.x && Math.abs(a.y - b.y) < 80, `Abs at ${a.x},${a.y} is left of > at ${b.x},${b.y}, at its height`);
+            assert.ok(b.x < i.x && Math.abs(b.y - i.y) < 120, `> at ${b.x},${b.y} is left of the If at ${i.x},${i.y}, at its height`);
+        }
+
+        // view DrawBalls(Body body, with Ball) { Draw.Circle(body.position, body.radius, Color.red); }
+        await frameOf('view', 'DrawBalls', 'Body', ['Ball', 'only with']);
+        await says(/view DrawBalls\(Body body, with Ball\)/, 'the view only with Ball');
+        // A namespace's function is found by its own name where a step goes
+        await step(await arrow('DrawBalls'), 'Circle', 'Draw.Circle(center, radius, color)');
+        await read(empty('DrawBalls', 'center'), ['body.', 'position']);
+        await read(empty('DrawBalls', 'radius'), ['body.', 'radius']);
+        // A type's own constant is found by its name
+        await work(empty('DrawBalls', 'color'), 'red', 'Color.red');
+        await says(/Draw\.Circle\(body\.position, body\.radius, Color\.red\);/, 'the view');
+
+        await checked();
+        assert.equal(await p.evaluate(`document.querySelector('.tg-status').textContent`), 'Checked', 'no problems');
+        const made = await text();
+        const meant = squeeze(fs.readFileSync(path.join(repo, 'docs/examples/first-ball.tide'), 'utf8'))
+            .replace('event(Spawned)', 'event(Spawnedspawned)').replace('},Ball)', '},Ball{})')
+            .replace(/if\((Math\.Abs\(body\.position\.[xy]\)>160)\)(body\.velocity\.[xy]=-body\.velocity\.[xy];)/g, 'if($1){$2}');
+        assert.equal(squeeze(made), meant, made);
+        // ...and it compiles as a game
+        const source = path.join(scratch, 'made');
+        fs.mkdirSync(path.join(source, 'out'), { recursive: true });
+        fs.writeFileSync(path.join(source, 'main.tide'), made);
+        execFileSync(tidec, [path.join(source, 'main.tide'), '-o', path.join(source, 'out')], { stdio: 'pipe', env: { ...process.env, TIDE_HIDDEN: '1' } });
+        assert.deepEqual(b.errors, []);
+    }));
+
+    // docs/examples/shaders.tide: a struct of vertices, a local singleton with lists and sliders' values, a vert that
+    // bends each vertex and a frag that colours each pixel, and a view that fills the lists in a loop, has GUILayout's
+    // sliders in an area, and draws the mesh with the two shaders
+    test('shaders: a vert, a frag and the view that draws with them, from an empty file to a game that compiles', () => make('ribbon', async ({ p, until, text, checked, says, focused, frame, inputs, empty, center, pickIn, field, add, need, step, arrow, picker, read, work, number }) => {
+        const shot = name => process.env.TIDE_GRAPH_SHOTS && p.shot(path.join(process.env.TIDE_GRAPH_SHOTS, `shaders-${name}.png`));
+        // A card's type picked from the picker, `chain` of picks (List of…, then what it holds)
+        async function typed(chain) {
+            for (const t of chain) {
+                await until(`!!document.querySelector('.tg-type-picker')`, 'the type picker');
+                await p.type(t);
+                await sleep(300);
+                await p.key('Enter');
+                await sleep(300);
+            }
+        }
+        // What code takes, by its "+ input…" (a shader's) and how it's taken
+        async function param(name, type, mode) {
+            // (a frame just named opens it by itself; else its "+ input…")
+            const named = await p.evaluate(`!(${frame(name)}?.querySelectorAll('.tg-entry-row').length)`);
+            if (named) await until(`!!document.querySelector('.tg-needs-picker')`, 'what it takes, by itself');
+            else await p.evaluate(`[...${frame(name)}.querySelectorAll('.tg-entry .tg-add-row')].at(-1).click()`);
+            await until(`!!document.querySelector('.tg-needs-picker .tg-picker-input')`, 'what it takes');
+            await p.evaluate(`document.querySelector('.tg-needs-picker .tg-picker-input').focus()`);
+            await p.type(type);
+            await until(`document.querySelector('.tg-needs-picker .tg-chosen .tg-picker-name')?.textContent === ${JSON.stringify(type)}`, `${type} offered`);
+            await p.key('Enter');
+            // Its name, as it's given
+            await until(`!document.querySelector('.tg-needs-picker') && document.activeElement?.dataset?.fk?.endsWith(':name')`, 'its name to keep');
+            await p.key('Enter');
+            await sleep(300);
+            if (!mode) return;
+            await p.evaluate(`[...${frame(name)}.querySelectorAll('.tg-entry-row')].filter(r => r.textContent.includes(${JSON.stringify(type)})).at(-1).querySelector('.tg-mode').click()`);
+            await until(`!!document.querySelector('.tg-menu')`, 'the ways to take it');
+            await p.evaluate(`[...document.querySelectorAll('.tg-menu-item')].find(i => i.textContent.startsWith(${JSON.stringify(mode)})).click()`);
+            await sleep(300);
+        }
+
+        await add('scene', 'Main');
+        await until(`document.activeElement?.classList.contains('tg-row-name')`, 'its first row');
+        await p.key('Escape');
+        // struct RibbonVertex { float2 position; float2 uv; }
+        await add('struct', 'RibbonVertex');
+        await field('position', 'float2', null);
+        await field('uv', 'float2', null, true);
+        // local singleton Ribbon { List<RibbonVertex> vertices; List<int> indices; float amplitude = 0.3; ... }
+        await add('singleton', 'Ribbon');
+        await until(`document.activeElement?.classList.contains('tg-row-name')`, 'a field name to type');
+        await p.type('vertices');
+        await p.key('Tab');
+        await focused(':type');
+        await p.key('L');
+        await typed(['ist', 'RibbonVertex']);
+        await shot('01-list');
+        await says(/List<RibbonVertex> vertices;/, 'a list of the struct');
+        await p.evaluate(`[...document.querySelectorAll('.tg-card')].find(c => c.textContent.includes('vertices')).querySelector('.tg-card-add').click()`); // The card's +
+        await until(`document.activeElement?.classList.contains('tg-row-name')`, 'a field name to type');
+        await p.type('indices');
+        await p.key('Tab');
+        await focused(':type');
+        await p.key('L');
+        await typed(['ist', 'int']);
+        await says(/List<int> indices;/, 'a list of ints');
+        await p.evaluate(`[...document.querySelectorAll('.tg-card')].find(c => c.textContent.includes('vertices')).querySelector('.tg-card-add').click()`); // The card's +
+        await field('amplitude', 'float', '0.3');
+        await field('speed', 'float', '1.5');
+        await field('bands', 'float', '6');
+        await field('phase', 'float', null);
+        // A bool's tick box, ticked from the keyboard
+        await until(`document.activeElement?.classList.contains('tg-row-name')`, 'a field name to type');
+        await p.type('animate');
+        await p.key('Tab');
+        await focused(':type');
+        await p.key('b');
+        await typed(['ool']);
+        await focused(':type');
+        await p.key('Tab');
+        await until(`document.activeElement?.type === 'checkbox'`, 'its tick box');
+        await p.key(' ');
+        await shot('02-ribbon');
+        await says(/float amplitude = 0\.3;\s*float speed = 1\.5;\s*float bands = 6;\s*float phase;\s*bool animate = true;/, 'the sliders\' values');
+        // ...on this machine only: local, in its Details
+        const head = await p.evaluate(`(() => { const r = [...document.querySelectorAll('.tg-card')].find(c => c.textContent.includes('vertices')).getBoundingClientRect(); return { x: r.left + 30, y: r.top + 12 }; })()`);
+        await p.click(head.x, head.y);
+        await until(`!!document.querySelector('.tg-details [data-option="mod-local"] input')`, 'its Details');
+        await p.evaluate(`document.querySelector('.tg-details [data-option="mod-local"] input').click()`);
+        await says(/local singleton Ribbon/, 'a local singleton');
+
+        // vert Wave(mut RibbonVertex vertex, Ribbon ribbon) { vertex.position.y += Math.Sin(vertex.uv.x * 6.283185 + ribbon.phase) * ribbon.amplitude; }
+        await add('vert', 'Wave');
+        await param('Wave', 'RibbonVertex');
+        await param('Wave', 'Ribbon');
+        await shot('03-vert');
+        await says(/vert Wave\(mut RibbonVertex vertex, Ribbon ribbon\)/, 'the vertex it changes, then what it reads');
+        await step(await arrow('Wave'), 'Set', 'Set');
+        await read(empty('Wave', 'what'), ['vertex.', 'position.', 'y']);
+        await p.evaluate(`${frame('Wave')}.querySelector('.tg-node.tg-exec .tg-op').click()`);
+        await until(`!!document.querySelector('.tg-menu-item[data-name="op:+="]')`, 'the ways to change it');
+        await p.evaluate(`document.querySelector('.tg-menu-item[data-name="op:+="]').click()`);
+        const value = `${frame('Wave')}.querySelector('.tg-node.tg-exec .tg-port.tg-in:has(.tg-op)')`;
+        await work(value, 'Multiply', 'Multiply');
+        await read(empty('Wave', 'b'), ['ribbon.', 'amplitude']);
+        await work(empty('Wave', 'a'), 'Sin', 'Math.Sin(x)');
+        await work(empty('Wave', 'x'), 'Add', 'Add');
+        await read(empty('Wave', 'b'), ['ribbon.', 'phase']);
+        await work(empty('Wave', 'a'), 'Multiply', 'Multiply');
+        await read(empty('Wave', 'a'), ['vertex.', 'uv.', 'x']);
+        await number(empty('Wave', 'b'), '6.283185');
+        await shot('04-wave');
+        await says(/vertex\.position\.y \+= Math\.Sin\(vertex\.uv\.x \* 6\.283185 \+ ribbon\.phase\) \* ribbon\.amplitude;/, 'the wave');
+
+        // frag Stripes(RibbonVertex vertex, out Color color, Ribbon ribbon)
+        await add('frag', 'Stripes');
+        await param('Stripes', 'RibbonVertex');
+        await param('Stripes', 'Color');
+        await param('Stripes', 'Ribbon');
+        await shot('05-frag');
+        await says(/frag Stripes\(RibbonVertex vertex, out Color color, Ribbon ribbon\)/, 'the vertex, the colour it gives, what it reads');
+        await checked();
+
+        // float stripe = 0.5 + 0.5 * Math.Sin(vertex.uv.x * ribbon.bands * 6.283185);
+        // The nth input of a frame's called `label`, whatever's in it
+        const port = (name, label, test = '') => `${inputs(name)}.filter(x => x.querySelector('.tg-port-label')?.textContent === ${JSON.stringify(label)}${test})[0]`;
+        const holding = (name, label, text) => port(name, label, ` && [...x.querySelectorAll('input')].some(i => i.value === ${JSON.stringify(text)})`);
+        await step(await arrow('Stripes'), 'Local', 'Local');
+        await focused(':name');
+        await p.type('stripe');
+        await p.key('Enter');
+        const local = empty('Stripes', 'value');
+        await work(local, 'Add', 'Add');
+        await number(empty('Stripes', 'a'), '0.5');
+        await work(empty('Stripes', 'b'), 'Multiply', 'Multiply');
+        await number(empty('Stripes', 'a'), '0.5');
+        await work(empty('Stripes', 'b'), 'Sin', 'Math.Sin(x)');
+        await work(empty('Stripes', 'x'), 'Multiply', 'Multiply');
+        await number(empty('Stripes', 'b'), '6.283185');
+        await work(empty('Stripes', 'a'), 'Multiply', 'Multiply');
+        await read(empty('Stripes', 'a'), ['vertex.', 'uv.', 'x']);
+        await read(empty('Stripes', 'b'), ['ribbon.', 'bands']);
+        await says(/var stripe = 0\.5 \+ 0\.5 \* Math\.Sin\(vertex\.uv\.x \* ribbon\.bands \* 6\.283185\);/, 'the stripe');
+
+        // color = Color(0.18 + stripe * 0.8, 0.83 - stripe * 0.08, 0.75 - stripe * 0.61);
+        const statements = `[...${frame('Stripes')}.querySelectorAll('.tg-node.tg-exec')]`;
+        // What's on screen is what was worked out last, to the left: the Local brought back into view, as Find does
+        await p.evaluate(`(() => { const b = app.board; const f = [...b.frames.values()].find(f => f.item?.value?.name === 'Stripes'); b.showNode(f, f.graph.nodes.find(n => n.k === 'var').id); })()`);
+        await sleep(500);
+        await step(await center(`${statements}.at(-1).querySelector('.tg-port.tg-out.tg-port-exec .tg-dot')`), 'Set', 'Set');
+        await read(empty('Stripes', 'what'), ['color']);
+        const colour = `${frame('Stripes')}.querySelector('.tg-node.tg-exec .tg-port.tg-in:has(.tg-op)')`;
+        await work(colour, 'Color', 'Color(r, g, b)');
+        await shot('06-colour');
+        // Each channel worked out (b first: what works one out has an input called b too)
+        for (const [channel, op, start, by] of [['b', 'Subtract', '0.75', '0.61'], ['g', 'Subtract', '0.83', '0.08'], ['r', 'Add', '0.18', '0.8']]) {
+            await work(empty('Stripes', channel), op, op);
+            await number(empty('Stripes', 'a'), start);
+            await work(empty('Stripes', 'b'), 'Multiply', 'Multiply');
+            await read(empty('Stripes', 'a'), ['stripe']);
+            await number(empty('Stripes', 'b'), by);
+        }
+        await shot('07-stripes');
+        await says(/color = Color\(0\.18 \+ stripe \* 0\.8, 0\.83 - stripe \* 0\.08, 0\.75 - stripe \* 0\.61\);/, 'the colour');
+        await checked();
+
+        // view Preview(mut Ribbon ribbon)
+        await add('view', 'Preview');
+        await param('Preview', 'Ribbon', 'changes');
+        await says(/view Preview\(mut Ribbon ribbon\)/, 'the view that changes the ribbon');
+        // if (ribbon.vertices.count == 0) { for (int i = 0; i <= 48; i++) { ... } }
+        await step(await arrow('Preview'), 'If', 'If');
+        await work(empty('Preview', 'condition'), 'Equal', 'Equal');
+        await read(empty('Preview', 'a'), ['ribbon.', 'vertices.', 'count']);
+        await number(empty('Preview', 'b'), '0');
+        await says(/if \(ribbon\.vertices\.count == 0\)/, 'only once');
+        const way = (label, nth = 0) => center(`[...${frame('Preview')}.querySelectorAll('.tg-node.tg-exec .tg-port.tg-out.tg-port-exec')].filter(x => x.querySelector('.tg-port-label')?.textContent === ${JSON.stringify(label)})[${nth}].querySelector('.tg-dot')`);
+        await step(await way('then'), 'For', 'For');
+        await shot('08-for');
+        await checked();
+
+        // for (var i = 0; i <= 48; i++)
+        await step(await way('first'), 'Local', 'Local');
+        await focused(':name');
+        await p.type('i');
+        await p.key('Enter');
+        await number(empty('Preview', 'value'), '0');
+        await work(empty('Preview', 'condition'), 'Less or equal', 'Less or equal');
+        await read(empty('Preview', 'a'), ['i']);
+        await number(empty('Preview', 'b'), '48');
+        await step(await way('after each'), 'Set', 'Set');
+        await read(empty('Preview', 'what'), ['i']);
+        await p.evaluate(`[...${frame('Preview')}.querySelectorAll('.tg-node.tg-exec')].at(-1).querySelector('.tg-op').click()`);
+        await until(`!!document.querySelector('.tg-menu-item[data-name="op:++"]')`, 'the ways to change it');
+        await p.evaluate(`document.querySelector('.tg-menu-item[data-name="op:++"]').click()`);
+        await says(/for \(var i = 0; i <= 48; i\+\+\)/, 'the loop');
+        // var u = i / 48.0; var x = (u - 0.5) * 3;
+        await step(await way('do'), 'Local', 'Local');
+        await focused(':name');
+        await p.type('u');
+        await p.key('Enter');
+        await work(empty('Preview', 'value'), 'Divide', 'Divide');
+        await read(empty('Preview', 'a'), ['i']);
+        await number(empty('Preview', 'b'), '48.0');
+        // A node of the view's, the last of those `test` takes, where it's drawn; and its way on
+        const view = test => `(() => { const f = [...app.board.frames.values()].find(f => f.item?.value?.name === 'Preview'); return f.views.get(f.graph.nodes.findLast(${test}).id).el; })()`;
+        const after = test => center(`${view(test)}.querySelector('.tg-port.tg-out.tg-port-exec .tg-dot')`);
+        const declares = name => `n => n.k === 'var' && n.name === ${JSON.stringify(name)}`;
+        const call = name => `n => n.k === 'eval' && f.graph.nodes.find(m => m.id === n.value)?.name?.split('.').pop() === ${JSON.stringify(name)}`;
+        await step(await after(declares('u')), 'Local', 'Local');
+        await focused(':name');
+        await p.type('x');
+        await p.key('Enter');
+        await work(empty('Preview', 'value'), 'Multiply', 'Multiply');
+        await number(empty('Preview', 'b'), '3');
+        await work(empty('Preview', 'a'), 'Subtract', 'Subtract');
+        await read(empty('Preview', 'a'), ['u']);
+        await number(empty('Preview', 'b'), '0.5');
+        await says(/var u = i \/ 48\.0;\s*var x = \(u - 0\.5\) \* 3;/, 'u and x');
+
+        // ribbon.vertices.Add(RibbonVertex { position = float2(x, -0.2), uv = float2(u, 0) }); and (x, -0.9), (u, 1)
+        // A method of what the code has is found by its name where a step goes
+        let last = declares('x');
+        for (const [y, v] of [['-0.2', '0'], ['-0.9', '1']]) {
+            await step(await after(last), 'Add', 'ribbon.vertices.Add(item)');
+            last = call('Add');
+            await work(empty('Preview', 'item'), 'RibbonVertex', 'RibbonVertex { … }');
+            for (const [field, a, b] of [['position', 'x', y], ['uv', 'u', v]]) {
+                await p.evaluate(`${view(`n => n.k === 'literal'`)}.querySelector('.tg-port-add').click()`);
+                await until(`!!document.querySelector('.tg-popup .tg-picker-item')`, 'the fields');
+                await p.type(field);
+                await until(`[...document.querySelectorAll('.tg-popup .tg-picker-name')].map(n => n.textContent).join() === ${JSON.stringify(field)}`, `only ${field}`);
+                await p.key('Enter');
+                // Its parts each worked out: float2(x, y)
+                await work(empty('Preview', field), 'float2', 'float2(x, y)');
+                await read(empty('Preview', 'x'), [a]);
+                await number(empty('Preview', 'y'), b);
+            }
+        }
+        await shot('09-vertices');
+        await says(/ribbon\.vertices\.Add\(RibbonVertex \{ position = float2\(x, -0\.2\), uv = float2\(u, 0\) \}\);\s*ribbon\.vertices\.Add\(RibbonVertex \{ position = float2\(x, -0\.9\), uv = float2\(u, 1\) \}\);/, 'two vertices');
+
+        // if (i < 48) { var start = i * 2; ribbon.indices.Add(start); ...(start + 1, + 2, + 2, + 1, + 3) }
+        await step(await after(last), 'If', 'If');
+        last = `n => n.k === 'if'`;
+        await work(empty('Preview', 'condition'), 'Less than', 'Less than');
+        await read(empty('Preview', 'a'), ['i']);
+        await number(empty('Preview', 'b'), '48');
+        const then = await center(`[...${view(last)}.querySelectorAll('.tg-port.tg-out.tg-port-exec')].find(x => x.querySelector('.tg-port-label')?.textContent === 'then').querySelector('.tg-dot')`);
+        await step(then, 'Local', 'Local');
+        await focused(':name');
+        await p.type('start');
+        await p.key('Enter');
+        await work(empty('Preview', 'value'), 'Multiply', 'Multiply');
+        await read(empty('Preview', 'a'), ['i']);
+        await number(empty('Preview', 'b'), '2');
+        last = declares('start');
+        for (const k of ['0', '1', '2', '2', '1', '3']) {
+            await step(await after(last), 'Add', 'ribbon.indices.Add(item)');
+            last = call('Add');
+            if (k === '0') await read(empty('Preview', 'item'), ['start']);
+            else {
+                await work(empty('Preview', 'item'), 'Add', 'Add');
+                await read(empty('Preview', 'a'), ['start']);
+                await number(empty('Preview', 'b'), k);
+            }
+        }
+        await shot('10-indices');
+        await says(/if \(i < 48\) \{\s*var start = i \* 2;\s*ribbon\.indices\.Add\(start\);\s*ribbon\.indices\.Add\(start \+ 1\);\s*ribbon\.indices\.Add\(start \+ 2\);\s*ribbon\.indices\.Add\(start \+ 2\);\s*ribbon\.indices\.Add\(start \+ 1\);\s*ribbon\.indices\.Add\(start \+ 3\);/, 'six indices');
+        await checked();
+
+        // GUI.SetTheme(GUITheme { radius = 6 }); after the first If
+        const outer = `n => n.k === 'if' && f.graph.nodes.find(c => c.id === n.cond)?.op === '=='`;
+        // A node brought into view first, as Find does: what's on screen is what was made last
+        const see = async test => {
+            await p.evaluate(`(() => { const b = app.board; const f = [...b.frames.values()].find(f => f.item?.value?.name === 'Preview'); b.showNode(f, f.graph.nodes.findLast(${test}).id); })()`);
+            await sleep(400);
+        };
+        const headOf = async test => { await see(test); return center(`${view(test)}.querySelector('.tg-port.tg-out.tg-head-port.tg-port-exec .tg-dot')`); };
+        const setField = async (literal, name) => {
+            await p.evaluate(`${view(literal)}.querySelector('.tg-port-add').click()`);
+            await until(`!!document.querySelector('.tg-popup .tg-picker-item')`, 'the fields');
+            await p.type(name);
+            await until(`[...document.querySelectorAll('.tg-popup .tg-picker-name')].map(n => n.textContent).join() === ${JSON.stringify(name)}`, `only ${name}`);
+            await p.key('Enter');
+        };
+        await step(await headOf(outer), 'SetTheme', 'GUI.SetTheme(theme)');
+        await work(empty('Preview', 'theme'), 'GUITheme', 'GUITheme { … }');
+        await setField(`n => n.k === 'literal' && n.type === 'GUITheme'`, 'radius');
+        await number(empty('Preview', 'radius'), '6');
+        await says(/GUI\.SetTheme\(GUITheme \{ radius = 6 \}\);/, 'the theme');
+        // GUILayout.Area(Anchor.UpperLeft) { ... }
+        await step(await after(call('SetTheme')), 'Area', 'GUILayout.Area(anchor) { }');
+        await shot('11-area');
+        await work(empty('Preview', 'anchor'), 'UpperLeft', 'Anchor.UpperLeft');
+        await says(/GUILayout\.Area\(Anchor\.UpperLeft\)/, 'the area');
+        await checked();
+
+        // Inside it: GUILayout.Slider("Wave height", ribbon.amplitude, 0, 0.6); ... GUILayout.Toggle("Animate", ribbon.animate);
+        const area = call('Area');
+        await see(area);
+        const inside = await center(`[...${view(area)}.querySelectorAll('.tg-port.tg-out.tg-port-exec')].find(x => x.querySelector('.tg-port-label')?.textContent === 'inside').querySelector('.tg-dot')`);
+        let control = null;
+        for (const [title, label, field, min, max] of [['Slider', 'Wave height', 'amplitude', '0', '0.6'], ['Slider', 'Speed', 'speed', '0', '4'], ['Slider', 'Stripes', 'bands', '1', '12'], ['Toggle', 'Animate', 'animate']]) {
+            const named = title === 'Slider' ? 'GUILayout.Slider(label, value, min, max)' : 'GUILayout.Toggle(text, value)';
+            await step(control ? await after(control) : inside, title, named);
+            control = `n => n.k === 'eval' && n.id === Math.max(...f.graph.nodes.filter(e => e.k === 'eval').map(e => e.id))`;
+            await number(empty('Preview', title === 'Slider' ? 'label' : 'text'), label);
+            await read(empty('Preview', 'value'), ['ribbon.', field]);
+            if (min) {
+                await number(empty('Preview', 'min'), min);
+                await number(empty('Preview', 'max'), max);
+            }
+        }
+        await says(/GUILayout\.Area\(Anchor\.UpperLeft\)\s*\{\s*GUILayout\.Slider\("Wave height", ribbon\.amplitude, 0, 0\.6\);\s*GUILayout\.Slider\("Speed", ribbon\.speed, 0, 4\);\s*GUILayout\.Slider\("Stripes", ribbon\.bands, 1, 12\);\s*GUILayout\.Toggle\("Animate", ribbon\.animate\);\s*\}/, 'the sliders');
+        await shot('12-sliders');
+
+        // if (ribbon.animate) { ribbon.phase += Math.Min(Frame.dt, 0.05) * ribbon.speed; if (ribbon.phase > 6.283185) ribbon.phase -= 6.283185; }
+        await step(await headOf(area), 'If', 'If');
+        const animate = `n => n.k === 'if' && f.graph.nodes.find(c => c.id === n.cond)?.k === 'member'`;
+        await read(empty('Preview', 'condition'), ['ribbon.', 'animate']);
+        await see(animate);
+        const thenOf = async test => center(`[...${view(test)}.querySelectorAll('.tg-port.tg-out.tg-port-exec')].find(x => x.querySelector('.tg-port-label')?.textContent === 'then').querySelector('.tg-dot')`);
+        const setOp = async op => {
+            await p.evaluate(`${view(`n => n.k === 'assign' && n.id === Math.max(...f.graph.nodes.filter(e => e.k === 'assign').map(e => e.id))`)}.querySelector('.tg-op').click()`);
+            await until(`!!document.querySelector('.tg-menu-item[data-name="op:${op}"]')`, 'the ways to change it');
+            await p.evaluate(`document.querySelector('.tg-menu-item[data-name="op:${op}"]').click()`);
+        };
+        await step(await thenOf(animate), 'Set', 'Set');
+        await read(empty('Preview', 'what'), ['ribbon.', 'phase']);
+        await setOp('+=');
+        const lastSet = `n => n.k === 'assign' && n.id === Math.max(...f.graph.nodes.filter(e => e.k === 'assign').map(e => e.id))`;
+        await work(`${view(lastSet)}.querySelector('.tg-port.tg-in:has(.tg-op)')`, 'Multiply', 'Multiply');
+        await read(empty('Preview', 'b'), ['ribbon.', 'speed']);
+        await work(empty('Preview', 'a'), 'Min', 'Math.Min(a, b)');
+        await read(empty('Preview', 'a'), ['Frame.', 'dt']);
+        await number(empty('Preview', 'b'), '0.05');
+        await step(await after(lastSet), 'If', 'If');
+        const wrap = `n => n.k === 'if' && f.graph.nodes.find(c => c.id === n.cond)?.op === '>'`;
+        await work(empty('Preview', 'condition'), 'Greater', 'Greater than');
+        await read(empty('Preview', 'a'), ['ribbon.', 'phase']);
+        await number(empty('Preview', 'b'), '6.283185');
+        await see(wrap);
+        await step(await thenOf(wrap), 'Set', 'Set');
+        await read(empty('Preview', 'what'), ['ribbon.', 'phase']);
+        await setOp('-=');
+        await number(`${view(lastSet)}.querySelector('.tg-port.tg-in:has(.tg-op)')`, '6.283185');
+        await shot('13-animate');
+        await says(/if \(ribbon\.animate\)\s*\{\s*ribbon\.phase \+= Math\.Min\(Frame\.dt, 0\.05\) \* ribbon\.speed;\s*if \(ribbon\.phase > 6\.283185\)\s*\{?\s*ribbon\.phase -= 6\.283185;/, 'the animation');
+        await checked();
+
+        // Draw.Clear(Color(0.086, 0.086, 0.094)); Draw.SetCamera(float2(0, 0.3), 2.2);
+        await step(await headOf(animate), 'Clear', 'Draw.Clear(color)');
+        await work(empty('Preview', 'color'), 'Color', 'Color(r, g, b)');
+        for (const [part, n] of [['r', '0.086'], ['g', '0.086'], ['b', '0.094']]) await number(empty('Preview', part), n);
+        await step(await after(call('Clear')), 'SetCamera', 'Draw.SetCamera(center, size)');
+        await work(empty('Preview', 'center'), 'float2', 'float2(x, y)');
+        await number(empty('Preview', 'x'), '0');
+        await number(empty('Preview', 'y'), '0.3');
+        await number(empty('Preview', 'size'), '2.2');
+        // Draw.Mesh(ribbon.vertices, ribbon.indices, Wave, Stripes): the shaders by name, each in an input + adds
+        await step(await after(call('SetCamera')), 'Mesh', 'Draw.Mesh(vertices, indices)');
+        await read(empty('Preview', 'vertices'), ['ribbon.', 'vertices']);
+        await read(empty('Preview', 'indices'), ['ribbon.', 'indices']);
+        const mesh = call('Mesh');
+        for (const shader of ['Wave', 'Stripes']) {
+            await see(mesh);
+            await p.evaluate(`[...${view(mesh)}.querySelectorAll('.tg-port-add')].at(-1).click()`);
+            await sleep(400);
+            await shot('14-mesh-' + shader);
+            await work(`${view(mesh)}.querySelector('.tg-port.tg-in:has(.tg-pick)')`, shader, shader);
+        }
+        await shot('15-drawn');
+        await says(/Draw\.Clear\(Color\(0\.086, 0\.086, 0\.094\)\);\s*Draw\.SetCamera\(float2\(0, 0\.3\), 2\.2\);\s*Draw\.Mesh\(ribbon\.vertices, ribbon\.indices, Wave, Stripes\);/, 'the drawing');
+
+        // That game, with no problems, in equivalent spellings (var for a local's type, braces round an if's
+        // statement); and it compiles
+        await checked();
+        assert.equal(await p.evaluate(`document.querySelector('.tg-status').textContent`), 'Checked', 'no problems');
+        const made = await text();
+        const meant = squeeze(fs.readFileSync(path.join(repo, 'docs/examples/shaders.tide'), 'utf8').replace(/\/\/[^\n]*/g, ''))
+            .replace(/(float|int)(stripe|i|u|x|start)=/g, 'var$2=')
+            .replace('if(ribbon.phase>6.283185)ribbon.phase-=6.283185;', 'if(ribbon.phase>6.283185){ribbon.phase-=6.283185;}');
+        assert.equal(squeeze(made), meant, made);
+        const source = path.join(scratch, 'made-shaders');
+        fs.mkdirSync(path.join(source, 'out'), { recursive: true });
+        fs.writeFileSync(path.join(source, 'main.tide'), made);
+        execFileSync(tidec, [path.join(source, 'main.tide'), '-o', path.join(source, 'out')], { stdio: 'pipe', env: { ...process.env, TIDE_HIDDEN: '1' } });
+        assert.deepEqual(b.errors, []);
+    }));
 });

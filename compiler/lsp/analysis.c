@@ -2205,7 +2205,21 @@ static void write_diagnostic(jbuf *out, const diagnostic *d)
     else write_token_range(out, at);
     jb_printf(out, ",\"severity\":%d,\"source\":\"tidec\",\"message\":",
               d->severity == DIAG_ERROR ? 1 : d->severity == DIAG_INFO ? 3 : 2);
-    jb_string(out, d->message.data ? d->message.data : "");
+    const char *message = d->message.data ? d->message.data : "";
+    // A graph's lowering names the node a problem is about, "node 41 declares...", for tidec's output; an editor
+    // shows it on that node, where its id says nothing: "This node declares..."
+    const bool graph = at.file >= 0 && at.file < A.file_count && A.files[at.file].graph;
+    size_t digits = 0;
+    if (graph && strncmp(message, "node ", 5) == 0) {
+        while (message[5 + digits] >= '0' && message[5 + digits] <= '9') digits++;
+    }
+    if (digits && (message[5 + digits] == ' ' || message[5 + digits] == '\'')) {
+        sb plain = {0};
+        sb_printf(&plain, "This node%s", message + 5 + digits); // ...and "node 12's 'target'": "This node's 'target'"
+        jb_string(out, plain.data);
+    } else {
+        jb_string(out, message);
+    }
     if (unused_access(d) || unused_local(d)) jb_put(out, ",\"tags\":[1]"); // Unnecessary
     if (d->related.count > 0) {
         jb_put(out, ",\"relatedInformation\":[");
@@ -15893,7 +15907,10 @@ void analysis_graph_calls(jbuf *out)
         }
         jb_put(out, "],\"args\":[");
         for (int n = 0; n < written_count(call); n++) jb_printf(out, "%s%d", n ? "," : "", written_param(call, n));
-        jb_put(out, "]}");
+        jb_put(out, "]");
+        // A mesh draw takes more after what it has (a transform, a texture, a vert, a frag, values), as it says
+        if (call->call == CALL_DRAW && call->object && is_mesh_draw(call->object->name, call->name)) jb_put(out, ",\"rest\":\"more\"");
+        jb_put(out, "}");
     }
     // Calls the checker couldn't take, as one with an input not wired yet: what the engine's signatures say
     graph_types t = {map, A.doc, {0}, out, written, unresolved_call};

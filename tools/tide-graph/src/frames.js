@@ -1080,10 +1080,14 @@
             };
             const mine = statements(id);
             if (!mine.size) return all;
+            // A loop's start (for's "first": var i = 0) declares what its condition, its step and its body read
+            const loops = Doc.nodes(g).filter(n => n.k === 'for' && n.init);
+            const inLoop = (from, to) => loops.some(f => doc.goesTo(g, f.init, from)
+                && (to === f.id || (f.step && doc.goesTo(g, f.step, to)) || (f.body && doc.goesTo(g, f.body, to))));
             return all.filter(d => {
                 if (d.id === id) return false;
                 for (const from of statements(d.id)) {
-                    for (const to of mine) if (from !== to ? doc.goesTo(g, from, to) : !s.isExec(d.k)) return true;
+                    for (const to of mine) if (from !== to ? doc.goesTo(g, from, to) || inLoop(from, to) : !s.isExec(d.k)) return true;
                 }
                 return false;
             });
@@ -1173,13 +1177,22 @@
                     key: item.key, word, label: W(named ? 'add.oneMore' : 'add.one', { what: an(word) }), title: named ? W('add.field.tip') : W('add.another', { what: item.label }),
                     run: anchor => {
                         if (!named) { make(); return; }
-                        // A field of its type, by name: those the file knows; a name typed only for a type it doesn't
-                        // declare (what's typed would come before the field it starts, and Enter would take it)
+                        // A field of its type, by name: those the file knows, or those tidels says the rest of the game's
+                        // or the engine's type has (GUITheme's); a name typed only for a type neither knows (what's
+                        // typed would come before the field it starts, and Enter would take it)
                         const all = this.doc.membersOf(n.type).filter(m => !m.method);
-                        const known = all.filter(m => !(n.inits || []).some(i => i.name === m.name));
+                        const set = new Set((n.inits || []).map(i => i.name));
+                        const known = all.filter(m => !set.has(m.name));
+                        const lang = app.lang;
+                        const others = all.length || lang.status === 'unavailable' ? null
+                            : lang.membersOfType(n.type).then(items => items.filter(i => [G.lang.KIND.Field, G.lang.KIND.Property].includes(i.kind) && !set.has(i.label))
+                                .map(i => ({ title: i.label, detail: i.detail, color: typeColor(i.detail) })));
+                        let asked = [];
+                        others?.then(found => { asked = found; });
                         G.ui.picker({
                             anchor, x: this.board.lastPointer.x, y: this.board.lastPointer.y, placeholder: W('add.field.which'), entries: known.map(m => ({ title: m.name, detail: m.type, color: typeColor(m.type) })),
-                            free: text => (!all.length && /^[A-Za-z_][A-Za-z0-9_]*$/.test(text) ? { title: text, detail: W('add.field.named') } : null),
+                            more: others, status: W('picker.asking.game'),
+                            free: text => (!all.length && !asked.length && /^[A-Za-z_][A-Za-z0-9_]*$/.test(text) ? { title: text, detail: W('add.field.named') } : null),
                             empty: W('add.field.type'), onPick: entry => make(entry.title),
                         });
                     },
@@ -1360,13 +1373,17 @@
         // Whether what a path starts at can be changed here: what the code takes as "changes" (or makes), a local
         // declared to be changed; not what it only reads (a "reads" parameter, an event, a command's values).
         // { ok, why }
-        changeable(start) {
+        changeable(start, at = 0) {
             const s = this.schema;
             if (!start) return { ok: false, why: W('why.nothingToChange') };
             if (start.local !== undefined) {
                 const d = Doc.nodeIn(this.graph, start.local);
                 const name = s.declaredLocal(d || {}) || 'it';
                 if (d?.mut || d?.k === 'outVar' && d.mut) return { ok: true };
+                // What a for declares in its start changes in its step (i++), as Tide has it
+                const g = this.graph;
+                const statement = at > 0 ? this.statementOf(at) : 0;
+                if (d && statement && Doc.nodes(g).some(f => f.k === 'for' && f.init && f.step && this.doc.goesTo(g, f.init, d.id) && this.doc.goesTo(g, f.step, statement))) return { ok: true };
                 return { ok: false, why: W('why.localFixed', { name, flag: s.flagLabel('mut') }) };
             }
             if (start.name !== undefined) {
@@ -1408,7 +1425,7 @@
         fitsPort(from, to) {
             if (from.exec || to.exec) return true;
             const out = from.input ? to : from, inp = from.input ? from : to;
-            if (this.isPlace(inp) && !this.changeable(this.startOf(out)).ok) return false;
+            if (this.isPlace(inp) && !this.changeable(this.startOf(out), inp.node).ok) return false;
             const have = this.typeOfPort(out);
             const want = inp.node === RESULT ? this.value?.type : this.expectedType(inp);
             if (!have || !want) return true;
@@ -1492,10 +1509,11 @@
             const free = (x, y) => (this.isValue || left || x >= -10 || x + size.w + margin < -ENTRY_W - 60) && !boxes.some(b => x < b.x + b.w + margin && x + size.w + margin > b.x && y < b.y + b.h + margin && y + size.h + margin > b.y);
             const x0 = Math.round(at.x), y0 = Math.round(at.y);
             if (free(x0, y0)) return { x: x0, y: y0 };
-            // Rings around it, nearest first: below and to the right before above and to the left
+            // Rings around it, nearest first: below and to the right before above and to the left; for what goes left
+            // of what reads it, never right of where it was asked for, where its wire would run backwards
             for (let ring = 1; ring < 80; ring++) {
                 const d = ring * 28;
-                const tries = [[0, d], [d, 0], [d, d], [0, -d], [-d, 0], [-d, d], [d, -d], [-d, -d]];
+                const tries = left ? [[0, d], [0, -d], [-d, 0], [-d, d], [-d, -d]] : [[0, d], [d, 0], [d, d], [0, -d], [-d, 0], [-d, d], [d, -d], [-d, -d]];
                 for (const [dx, dy] of tries) if (free(x0 + dx, y0 + dy)) return { x: x0 + dx, y: y0 + dy };
             }
             return { x: x0, y: y0 };
@@ -1848,7 +1866,7 @@
             }
             // What a Set changes is something this code can change
             if (this.isPlace(inp)) {
-                const can = this.changeable(this.startOf(out));
+                const can = this.changeable(this.startOf(out), inp.node);
                 if (!can.ok) return can.why;
             }
             const target = inp.node === RESULT ? null : Doc.nodeIn(g, inp.node);

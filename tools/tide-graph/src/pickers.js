@@ -101,17 +101,26 @@
             }
             // What the game itself declares elsewhere (tide/graphNames); what the engine gives goes with the rest
             const engine = [];
+            const made = []; // Builders of generic types the schema has none for (Asset of…, Task of…)
             if (offered) {
                 const known = Object.keys(lang.names.game).length + Object.keys(lang.names.packages).length > 0;
                 for (const [name, item] of offered) {
                     if (item.detail === 'built-in type' || schema.types.includes(name)) continue;
+                    // A generic type is no type until it's given its own (List alone: "unknown type 'List'"): it's
+                    // made by a builder, the schema's or one of its parameters, unless it can be written bare too
+                    const generic = genericOf(name, item.detail);
+                    if (generic && !generic.bare) {
+                        if (generic.slots && !(schema.typePicker.builders || []).some(b => b.type.startsWith(name + '<')))
+                            made.push({ title: w('picker.type.generic', { name }), type: `${name}<${generic.slots.map((_, i) => `{${i}}`).join(', ')}>`, slots: generic.slots });
+                        continue;
+                    }
                     if (details && !details.includes(item.detail)) continue;
                     if (known && !lang.declares(name)) { engine.push([name, item]); continue; }
                     add(name, { group: group('game'), detail: item.detail, color: G.ui.typeColor(name), help: docOf(item) });
                 }
             }
             if (!kinds && !plain) {
-                for (const b of schema.typePicker.builders || []) {
+                for (const b of [...(schema.typePicker.builders || []), ...made]) {
                     out.push({ title: b.title, key: '\0' + b.type, builder: b, group: group('builders'), summary: b.type.replace(/\{(\d)\}/g, (_, i) => b.slots[i].replace(/ \(.*\)$/, '')), stay: true });
                 }
             }
@@ -158,6 +167,16 @@
         return p;
     }
 
+    // A generic type by its completion item's detail ("List<T>", "Task<T fails E> or Task", "SkinnedMesh<V[,
+    // Contract]>"): the names of the types it's given (null for one of any number, Func's), and whether it can be
+    // written without them; null for a type that isn't generic
+    function genericOf(name, detail) {
+        const m = /^([A-Za-z_]\w*)<([^>]*)>(.*)$/.exec(String(detail || ''));
+        if (!m || m[1] !== name) return null;
+        const params = m[2].replace(/\[[^\]]*\]/g, '').replace(/\s+fails\s+\w+/g, '').split(',').map(t => t.trim()).filter(Boolean);
+        return { slots: params.some(t => t.includes('...')) ? null : params, bare: /\bor\s+[A-Za-z_]\w*\s*$/.test(m[3]) };
+    }
+
     function docOf(item) {
         const d = item?.documentation;
         return typeof d === 'string' ? d : d?.value || undefined;
@@ -198,7 +217,15 @@
         // A routine with a result is called with values of any type; the rest run for entities, and take what
         // those have
         const called = !!(item.spec?.keys.includes('returnType') || item.value.kind === 'sample' || item.value.kind === 'audio');
+        // A shader runs for each vertex or pixel, not for entities: it takes its vertex, the values it reads (the
+        // file's structs and singletons) and what it gives, and has no filters. A vert changes the vertex it's given
+        // first ("vert Name(mut Vertex vertex, ...)").
+        const shader = ['frag', 'vert', 'compute'].includes(routine.kind);
+        const modeFor = (type, mode) => (routine.kind === 'vert' && !list.length && mode === 'read' && doc.declared(['struct']).some(d => d.name === type) ? 'mut' : mode);
         const add = (type, mode, name) => {
+            // (the vertex a vert or a frag runs on is `vertex`, as Tide's own are written)
+            if (shader && routine.kind !== 'compute' && !list.length && !name && doc.declared(['struct']).some(d => d.name === type)) name = 'vertex';
+            mode = modeFor(type, mode);
             let made;
             app.edit(d => {
                 if (!Array.isArray(routine.params)) G.json.set(routine, 'params', [], item.spec?.keys);
@@ -211,7 +238,7 @@
             if (made) app.board.focusSoon(`${made.id}:name`);
         };
         const entries = [];
-        const fromFile = called ? [] : doc.declared(['component', 'singleton']);
+        const fromFile = called ? [] : doc.declared(shader ? ['struct', 'singleton'] : ['component', 'singleton']);
         const FILE = schema.typeGroup('file'), COMMON = schema.typeGroup('common'), GAME = schema.typeGroup('game'), REST = schema.typeGroup('rest');
         for (const d of fromFile) {
             entries.push({ title: d.name, key: d.name, type: d.name, group: FILE, detail: schema.declSpec(d.kind)?.title, color: G.ui.typeColor(d.name) });
@@ -219,10 +246,16 @@
         if (called) {
             for (const t of schema.typePicker.common || []) entries.push({ title: t, key: t, type: t, group: COMMON, color: G.ui.typeColor(t) });
             for (const d of doc.declared(['struct', 'enum', 'alias'])) entries.push({ title: d.name, key: d.name, type: d.name, group: FILE, detail: schema.declSpec(d.kind)?.title, color: G.ui.typeColor(d.name) });
-        } else {
+        } else if (!shader) {
             for (const mode of schema.paramModes.filter(m => schema.modeIsFilter(m))) {
                 entries.push({ title: `${schema.modeLabel(mode)}…`, key: '\0' + mode, mode, group: w('picker.needs.filters'), summary: schema.modeHelp(mode), stay: true });
             }
+        }
+        // What a frag makes: its pixel's colour, or another image's value (out float depth, out float4 normal)
+        if (routine.kind === 'frag') {
+            const MAKES = w('picker.needs.makes');
+            entries.push({ title: 'Color', key: '\0color', type: 'Color', mode: 'out', name: 'color', group: MAKES, summary: w('picker.needs.pixel'), color: G.ui.typeColor('Color') });
+            entries.push({ title: w('picker.needs.makesOther'), key: '\0makes', makes: true, group: MAKES, summary: w('picker.needs.makesOther.summary'), stay: true });
         }
         entries.push({ title: w('picker.needs.other'), key: '\0more', other: true, group: REST, summary: w('picker.needs.other.summary'), stay: true });
         const lang = app.lang;
@@ -249,6 +282,10 @@
                 const r = p.el.getBoundingClientRect();
                 if (entry.other) {
                     typePicker(app, { x: r.left, y: r.top, onPick: type => add(type, 'read') });
+                } else if (entry.makes) {
+                    typePicker(app, { x: r.left, y: r.top, title: w('picker.needs.makesOther'), onPick: type => add(type, 'out') });
+                } else if (entry.mode && entry.type) {
+                    add(entry.type, entry.mode, entry.name);
                 } else if (entry.mode) {
                     typePicker(app, { x: r.left, y: r.top, kinds: ['component'], details: ['component'], ask: () => lang.completionInParams(routine),
                         title: `${schema.modeLabel(entry.mode)}…`, onPick: type => add(type, entry.mode) });
@@ -304,6 +341,44 @@
             : { title: m.name, key: 'm:' + m.name, detail: m.type, group: w('search.of', { type }), color: G.ui.typeColor(m.type) || s.color('member'), node: { k: 'member', fields: { member: m.name } }, first: true }));
     }
 
+    // The methods of what this code has that do something, as steps found by their names (Add finds
+    // ribbon.vertices.Add): of what it takes and the locals there, and of their fields, a level down. What gives a
+    // value isn't one (Contains); a call that holds code neither.
+    async function variableCalls(app, frame, from) {
+        const lang = app.lang;
+        const s = app.editor.schema;
+        const KIND = G.lang.KIND;
+        const at = from?.node > 0 ? from.node : 0;
+        const locals = at ? frame.localsBefore(at) : [];
+        const here = at ? Doc.nodeIn(frame.graph, at) : null;
+        if (here && s.declaredLocal(here) && !locals.includes(here)) locals.push(here);
+        const roots = [...frame.pins.map(p => ({ start: { name: p.name }, title: p.name, type: p.type })),
+            ...locals.map(d => ({ start: { local: d.id }, title: s.declaredLocal(d), type: frame.typeOfPort({ local: d.id }) }))];
+        const asked = new Map();
+        const membersOf = type => (asked.has(type) ? asked.get(type) : asked.set(type, lang.membersOfType(type)).get(type));
+        const out = [];
+        const visit = async (root, members, type, depth) => {
+            if (!type || ['whole', 'decimal', 'tick', 'text', 'char'].includes(s.control(type))) return;
+            const items = await membersOf(type);
+            await Promise.all(items.map(async m => {
+                const name = String(m.label || '').replace(/\(.*$/, '');
+                if (!name) return;
+                const path = [root.title, ...members].join('.');
+                if (m.kind === KIND.Method || m.kind === KIND.Function) {
+                    if (G.lang.resultIn(m.detail) !== '') return;
+                    const { names, block } = G.lang.signatureOf(m);
+                    if (block) return;
+                    out.push({ title: `${path}.${name}(${names.join(', ')})`, detail: m.detail, group: path, keywords: `${name} ${path}`, key: `v:${path}.${name}`,
+                        typed: true, statement: true, node: { k: 'method', fields: { name, args: names.map(() => null) } }, path: { start: root.start, members } });
+                } else if (depth < 1 && (m.kind === KIND.Field || m.kind === KIND.Property)) {
+                    await visit(root, [...members, name], typeIn(m.detail), depth + 1);
+                }
+            }));
+        };
+        await Promise.all(roots.map(r => visit(r, [], r.type, 0)));
+        return out;
+    }
+
     function nodeSearch(app, frame, clientX, clientY, context) {
         const ed = app.editor;
         const g = frame.graph;
@@ -330,7 +405,7 @@
                     const have = new Set(entries.map(e => e.title));
                     const own = items.map(i => G.lang.entryOf(i, { flow })).filter(e => e && !have.has(e.title) && (!flow || e.node.k === 'call'))
                         .map(e => ({ ...e, key: 'c:' + e.title, summary: undefined }));
-                    return [...own, ...await G.lang.namespaceCalls(lang, items, flow)];
+                    return [...own, ...await G.lang.namespaceCalls(lang, items, flow), ...(flow ? await variableCalls(app, frame, from) : [])];
                 });
             }
         }
@@ -436,6 +511,10 @@
         const skip = () => { left++; return true; };
         // (An enum has choices, not fields: it opens to nothing)
         const open = type => opens(s, type) && lang.declares(type) !== 'enum' && !doc.enumMembers(type);
+        // Whether picking something opens it to its fields rather than taking it: where what's taken is known, when
+        // it isn't that (a Ball where a float goes); where it isn't, when it's no value of its own (a component, a
+        // struct) but not a vector or a colour, which is one (Set's "what": color, as it is). A dot opens it anyway.
+        const opensWhenPicked = type => open(type) && !!type && (wanted ? !fit(type) : !s.control(type));
         const current = frame.wireOf(port);
         const path = current && frame.analysis.folded.has(current) ? doc.pathNodes(g, current) : [];
         const key = G.frames.portKey(port);
@@ -500,30 +579,46 @@
                 own.push({ title: w('value.yes'), detail: 'true', key: '\0yes', group: want, make: (d, graph, at) => d.makeLiteral(graph, 'bool', true, at) },
                     { title: w('value.no'), detail: 'false', key: '\0no', group: want, make: (d, graph, at) => d.makeLiteral(graph, 'bool', false, at) });
             }
-            if (control === 'vector' || control === 'colour') {
-                const size = control === 'colour' ? 3 : G.values.vectorSize(want, s);
-                own.push({ title: `${want}(…)`, summary: control === 'colour' ? w('value.colour') : w('value.vector'), key: '\0new', group: want, color: colour(want),
+            // A vector or a colour of the type it takes (of each, found by typing, where it takes one of several:
+            // Draw.SetCamera's float2 or float3): of numbers to fill in, or each part worked out, a node with an input
+            // for each (Color(0.18 + stripe * 0.8, ...))
+            const several = !want && !!wanted && wanted.includes('|');
+            for (const t of want ? [want] : several ? wanted.split('|') : []) {
+                const kind = s.control(t);
+                if (kind !== 'vector' && kind !== 'colour') continue;
+                const size = kind === 'colour' ? 3 : G.values.vectorSize(t, s);
+                own.push({ title: `${t}(…)`, summary: kind === 'colour' ? w('value.colour') : w('value.vector'), key: '\0new' + t, group: t, color: colour(t), typed: several,
                     make: (d, graph, at) => {
-                        const call = d.newNode('call', at.x, at.y, { name: want, args: [] });
+                        const call = d.newNode('call', at.x, at.y, { name: t, args: [] });
                         Doc.nodes(graph).push(call);
-                        for (let i = 0; i < size; i++) call.args.push(d.makeLiteral(graph, control === 'colour' ? 'float' : /^int/.test(want) ? 'int' : 'float', control === 'colour' ? '1.0' : '0', at));
+                        for (let i = 0; i < size; i++) call.args.push(d.makeLiteral(graph, kind === 'colour' ? 'float' : /^int/.test(t) ? 'int' : 'float', kind === 'colour' ? '1.0' : '0', at));
                         return call.id;
                     } });
+                const parts = (kind === 'colour' ? ['r', 'g', 'b'] : ['x', 'y', 'z', 'w']).slice(0, size);
+                own.push({ title: `${t}(${parts.join(', ')})`, summary: w('value.parts'), key: '\0parts' + t, group: t, color: colour(t), typed: several,
+                    make: nodeOf('call', { name: t, args: parts.map(() => null) }) });
             }
             const has = (title, type, start) => {
                 if (!place && !fit(type) && !open(type)) { left++; return; }
                 // Something with fields, where its whole isn't what's wanted, opens to them when it's picked
-                const into = open(type) && !!type && type !== want;
+                const into = opensWhenPicked(type);
                 out.push({ title, key: 'h:' + title, detail: type || undefined, group: HAS, color: colour(type), start, type, drill: open(type), stay: into, into });
             };
             for (const pin of frame.pins) has(pin.name, pin.type, { name: pin.name });
             for (const d of frame.localsBefore(reader)) has(s.declaredLocal(d), frame.typeOfPort({ local: d.id }), { local: d.id });
+            // The file's shaders, where a draw takes them by name (Draw.Mesh(vertices, indices, Wave, Stripes),
+            // Draw.Blit(source, target, Blur)), or GPU.Run its kernel
+            const callee = readerNode && (readerNode.k === 'call' || readerNode.k === 'method') ? String(readerNode.name || '') : '';
+            const shaders = /(^|\.)(Mesh|Instanced|SkinnedMesh|Blit)$/.test(callee) ? ['vert', 'frag'] : /(^|\.)Run$/.test(callee) ? ['compute'] : [];
+            for (const d of shaders.length ? doc.declared(shaders) : []) {
+                out.push({ title: d.name, key: 'sh:' + d.name, detail: s.declSpec(d.kind)?.title, group: w('value.shaders'), color: s.color('call'), start: { name: d.name } });
+            }
             if (variablesFirst) out.push(...own); else out.unshift(...own);
             if (place) {
                 out.length = 0;
                 const readOnly = [];
                 const offer = (title, type, start) => {
-                    const can = frame.changeable(start);
+                    const can = frame.changeable(start, reader);
                     if (can.ok) has(title, type, start);
                     else readOnly.push({ title, key: 'r:' + title, detail: type || undefined, summary: can.why, group: READ, color: colour(type), disabled: true, why: can.why });
                 };
@@ -565,7 +660,7 @@
                     const type = item.kind === KIND.Keyword ? typeIn(item.detail) : typeIn(item.detail);
                     if (!fit(type) && !open(type) && skip()) continue;
                     (item.kind === KIND.Keyword ? mine : to).push({ title: name, key: 'n:' + name, detail: type || item.detail, group: item.kind === KIND.Keyword ? HAS : group, color: colour(type), help,
-                        start: item.kind === KIND.Keyword ? { word: 'this' } : { name }, type, drill: open(type), stay: open(type) && type !== want, into: open(type) && type !== want });
+                        start: item.kind === KIND.Keyword ? { word: 'this' } : { name }, type, drill: open(type), stay: opensWhenPicked(type), into: opensWhenPicked(type) });
                 } else if (item.kind === KIND.Enum && item.detail === 'enum') {
                     if (!fit(name) && skip()) continue;
                     to.push({ title: name, key: 'n:' + name, detail: w('value.choices'), group, color: colour(name), help, start: { name }, named: true, drill: true, stay: true, into: true });
@@ -577,9 +672,11 @@
                     if (gives === '' || (gives && !fit(gives) && skip())) continue;
                     const params = G.lang.paramNames(item);
                     to.push({ title: `${name}(${params.join(', ')})`, key: 'f:' + name, detail: gives || w('value.call'), group, color: colour(gives) || s.color('call'), help, keywords: name, make: nodeOf('call', { name, args: params.map(() => null) }) });
-                } else if ((item.kind === KIND.Struct || item.kind === KIND.Class) && own && ['struct', 'component', 'event'].includes(item.detail)) {
+                } else if ((item.kind === KIND.Struct || item.kind === KIND.Class) && ['struct', 'component', 'event'].includes(item.detail)) {
+                    // A value of the game's types, or of the engine's that's made as one (GUITheme { radius = 6 }):
+                    // the one the input takes first
                     if (!fit(name) && skip()) continue;
-                    to.push({ title: `${name} { … }`, key: 't:' + name, detail: w('value.new', { kind: item.detail }), group, color: colour(name), help, keywords: name, make: nodeOf('literal', { type: name, inits: [] }) });
+                    (name === want ? mine : to).push({ title: `${name} { … }`, key: 't:' + name, detail: w('value.new', { kind: item.detail }), group: name === want ? want : group, color: colour(name), help, keywords: name, make: nodeOf('literal', { type: name, inits: [] }) });
                 }
             }
             // Found by what's typed: the namespaces' functions that give what fits (Abs finds Math.Abs), and the
@@ -591,12 +688,15 @@
                     if (gives && !fit(gives) && skip()) continue;
                     rest.push({ title: e.title, key: 'f:' + e.node.fields.name, detail: gives || w('value.call'), group: REST, color: colour(gives) || s.color('call'), help: docOf(e), keywords: e.keywords, typed: true, make: nodeOf('call', e.node.fields) });
                 }
-                if (want && !doc.enumMembers(want)) {
-                    for (const item of await lang.membersOfName(want)) {
+                // ...of each it takes, where it takes one of several (GUILayout.Area's Anchor or Rect: UpperLeft finds
+                // Anchor.UpperLeft); an enum of the file's has its choices offered already
+                for (const t of wanted && !wanted.includes('<') ? wanted.split('|') : []) {
+                    if (doc.enumMembers(t) || s.control(t) === 'whole' || s.control(t) === 'decimal' || s.control(t) === 'tick') continue;
+                    for (const item of await lang.membersOfName(t)) {
                         if (![KIND.Constant, KIND.Field, KIND.Property, KIND.Value, KIND.EnumMember].includes(item.kind)) continue;
                         const c = String(item.label || '');
                         if (!/^[A-Za-z_]\w*$/.test(c) || (typeIn(item.detail) && !fit(typeIn(item.detail)))) continue;
-                        rest.push({ title: `${want}.${c}`, key: 'k:' + c, detail: typeIn(item.detail) || want, group: want, color: colour(want), help: docOf(item), keywords: c, typed: true, make: pathOf({ start: { name: want }, members: [c] }) });
+                        rest.push({ title: `${t}.${c}`, key: `k:${t}.${c}`, detail: typeIn(item.detail) || t, group: t, color: colour(t), help: docOf(item), keywords: c, typed: true, make: pathOf({ start: { name: t }, members: [c] }) });
                     }
                 }
             }

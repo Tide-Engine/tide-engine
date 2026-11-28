@@ -14382,7 +14382,7 @@ TIDE_TEST(lsp_graphs)
     for (int i = 0; i < sent_count; i++) {
         if (has(sent[i], "lsp_holes") && has(sent[i], "publishDiagnostics")) said = sent[i];
     }
-    TIDE_CHECK(said && has(said, "node 12's 'target' isn't connected") && has(said, "\"data\":{\"node\":12,\"port\":\"target\"}"));
+    TIDE_CHECK(said && has(said, "This node's 'target' isn't connected") && has(said, "\"data\":{\"node\":12,\"port\":\"target\"}"));
     TIDE_CHECK(said && has(said, "\"data\":{\"node\":15,\"port\":\"args\",\"index\":1}"));
     TIDE_CHECK(said && has(said, "Bonus") && has(said, "\"data\":{\"node\":19}"));
     TIDE_CHECK(said && !has(said, "_graphHole"));

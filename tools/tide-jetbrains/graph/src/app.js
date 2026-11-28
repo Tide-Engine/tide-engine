@@ -836,6 +836,11 @@
                 if (!g) return;
                 const node = doc.newNode(entry.node.k, at.x, at.y, entry.node.fields);
                 Doc.nodes(g).push(node);
+                // A method of what this code has (ribbon.vertices.Add): Gets of it, wired in as what it's of
+                if (entry.path) {
+                    const object = doc.makePath(g, entry.path.start, entry.path.members, { x: at.x - 160, y: at.y + 60 });
+                    if (object) s.setWire(node, ['object'], object);
+                }
                 // A member of a name (an enum's choice): the name, wired in as what it's a member of
                 if (entry.object) {
                     const object = doc.newNode('name', at.x - 120, at.y, { name: entry.object });

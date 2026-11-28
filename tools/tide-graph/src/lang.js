@@ -469,6 +469,9 @@ ${other || ''}`;
         const text = String(detail || '').trim();
         const gives = /->\s*(.+)$/.exec(text);
         if (gives) return gives[1].trim();
+        // A method of a type with its own ("List<RibbonVertex>.Add(RibbonVertex item)"), saying no result: nothing
+        const open = text.indexOf('(');
+        if (open > 0 && /^[A-Za-z_][\w.]*$/.test(text.slice(0, open).replace(/<[^<>]*>/g, '').trim())) return '';
         const typed = /^(.+?)\s+[A-Za-z_][\w.]*\s*\(.*\)$/.exec(text);
         if (typed) return typed[1].split(/\s+/).pop() === 'void' ? '' : typed[1].split(/\s+/).pop();
         return /^[A-Za-z_][\w.]*\s*\(.*\)$/.test(text) ? '' : null;

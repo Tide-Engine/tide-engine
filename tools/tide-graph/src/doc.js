@@ -781,7 +781,8 @@
                 else if (kind === 5) yes = inputs.length === 0 && capital(n.name);
                 else if (kind === 3) yes = n.op === '-' && !!of && (of.k === 'int' || of.k === 'float') && folds(of);
                 else if (kind === 4 && s.numbersOf.has(n.name)) { // float2(16, -14): each argument a number shown there
-                    yes = inputs.length > 0;
+                    // ...and none still to pick: a part with nothing in it is an input of a node of its own
+                    yes = inputs.length > 0 && Array.isArray(n.args) && n.args.every(Boolean);
                     for (let i = 0; yes && i < inputs.length; i++) {
                         const arg = byId.get(inputs[i]);
                         yes = !!arg && (arg.k === 'int' || arg.k === 'float' || s.inlineKind(arg.k) === 3) && folds(arg);

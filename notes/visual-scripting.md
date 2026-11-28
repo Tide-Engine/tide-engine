@@ -1189,3 +1189,57 @@ tests, `tidec_graph_*`, the e2e games the changed checks touch (image clears, re
 directives); Unity 6000.6 EditMode `GraphLanguageTests`, `GraphTests`, `GraphSchemaTests` with `-nographics` (61 of
 65, the 4 that need a graphics device skipped), and those 4 with the rebuild on a desktop of their own with one (5 of
 5). Not run: the docs build (a linked `node_modules` couldn't resolve monaco-editor here; CI's Docs job builds it).
+
+## A second game made in the page: shaders (2026-11-28, later)
+
+The owner: "try making another game in it; also does it support shaders?". `docs/examples/shaders.tide` made from
+an empty file through the page alone (`rebuild.test.mjs`, "shaders"): a struct of vertices, a local singleton with
+two lists and the sliders' values, a `vert` that bends each vertex, a `frag` that colours each pixel, and a view that
+fills the lists in a `for` loop, has `GUILayout.Area`'s sliders and toggle, animates the phase and draws the mesh with
+the two shaders. What it writes is that file (in equivalent spellings: `var` for a local's type, braces round an if's
+statement), with no problems, and tidec compiles it. About 4.5 minutes; `tide_graph_editor`'s timeout is 1500 s.
+
+What it found, all fixed (the page, its JetBrains copy, tidels):
+
+- **The type picker offered a generic type bare**: `List`, Enter, and the field was `List` ("unknown type 'List'").
+  A generic type tidels offers (`List<T>`, `Asset<T>`, `SkinnedMesh<V[, Contract]>`) is made only by a builder, the
+  schema's or one of its parameters (`genericOf`, `picker.type.generic`: **Asset of…**); one that can be written bare
+  too (`Task<T fails E> or Task`) stays; one of any number (`Func`) isn't offered.
+- **A shader's inputs**: its needs picker offered **only with…** and **without…** (a shader runs for no entities)
+  and the file's structs under "this game"; a vert's first input, the vertex it changes, was taken as **reads**
+  ("a vert takes the vertex it runs on first: 'vert Name(mut BoxVertex vertex, ...)'"), and named after its type.
+  Now no filters, the file's structs and singletons first, a vert's first struct taken as **changes** and a
+  shader's first called `vertex`; and a frag's picker has **What it makes**: `Color` (`out Color color`) and
+  "Something else it makes…" (`out` of a type picked). It had no `Color` at all.
+- **A colour or a vector whose parts are worked out** couldn't be made: `Color(…)` is three numbers shown as a swatch,
+  with no input for `0.18 + stripe * 0.8`. A wanted vector or colour type also offers `Color(r, g, b)`,
+  `float2(x, y)`..., a node with an input for each (`value.parts`); and a call of numbers with a part still to pick
+  isn't folded into a swatch (`doc.js` `folds`, kind 4), which had hidden its empty parts.
+- **Set's "what" opened `color` instead of taking it**: at the top of the list a colour or vector opened to its
+  fields where nothing said what's wanted; inside something, a field is taken. Both now take what fits, open what
+  doesn't (a component, a struct), and a dot opens anything (`opensWhenPicked`).
+- **A for's variable**: `i`, declared in the For's **first**, wasn't offered in its condition (only locals declared
+  before the For were), and `i++` in **after each** was refused ("can't be changed"), though Tide's rule is that a
+  for's variable changes in its step. `localsBefore` takes a loop's start into its condition, step and body;
+  `changeable(start, at)` takes its step.
+- **A method of what the code has couldn't be a step**: after an arrow, `Add` found nothing; `ribbon.vertices.Add`
+  could only be made from a Get's pin. The step search finds the methods that give nothing of what the code takes and
+  its locals, and of their fields a level down (`variableCalls`: `ribbon.vertices.Add(item)`, made with Gets of the
+  path, `entry.path` in `addFromSearch`); `resultIn` reads `List<RibbonVertex>.Add(RibbonVertex item)` as giving
+  nothing.
+- **An engine struct's value couldn't be made**: an input of a `GUITheme` offered no `GUITheme { … }` (literals were
+  the game's own only), and its "Which field?" had no fields (the file's types only); both are offered now, the
+  fields from `tide/graphMembers` of the type.
+- **One of several types**: `GUILayout.Area`'s anchor takes "an Anchor or Rect", `Draw.SetCamera`'s center "a float2
+  or float3"; the choices, constants and vector makers of each are found by typing (`Anchor.UpperLeft`, `float2(x,
+  y)`).
+- **Shaders by name**: `Draw.Mesh(vertices, indices)`, once checked, had no **+** (its checked form names only what
+  it has; tidels now says `"rest": "more"` for a mesh draw), and an input of a draw offered no shader: the file's
+  verts and frags are offered to `Draw.Mesh`, `Draw.Instanced`, `Draw.SkinnedMesh` and `Draw.Blit`, and its kernels
+  to `GPU.Run` (`value.shaders`).
+- **"node 41 declares a local with 'var' and no value"**: the lowering names the node for tidec's output; on the
+  node, in an editor, its id says nothing. tidels says "This node declares..." (and "This node's 'target'...") for
+  a graph's diagnostic.
+- **Layout**: a node placed for an input looked right of where it was asked for when the left was taken, so its wire
+  ran backwards (the red channel's Add right of the Color it feeds); `freeSpot` with `left` looks below, above and
+  further left only.
