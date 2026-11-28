@@ -1448,10 +1448,10 @@ namespace Tide.Editor
             var k = owner?.Str("k");
             if (k == "assign" && input.Port.Path.Parts.Length == 1 && input.Port.Path.Key == "target")
             {
-                if (output.Port.IsRead) return frame.Changeable(output.Port);
+                if (output.Port.IsRead) return frame.Changeable(output.Port, input.Port.Node);
                 // A Get of what's only read, or of a field of it, can't be changed either
                 var (name, local) = frame.RootOf(output.Port.Node);
-                if (name != null || local != 0) return frame.Changeable(name, local);
+                if (name != null || local != 0) return frame.Changeable(name, local, input.Port.Node);
             }
             var wanted = frame.Wanted(owner, input.Port.Path);
             return GraphValues.Fits(output.Type, wanted);
@@ -1681,6 +1681,17 @@ namespace Tide.Editor
             // What works out a Set's value: its operator is looked at once it's checked
             if (made != null && pending != null && pending.Input && !pending.Exec && frame.ById.TryGetValue(pending.Node, out var reader)) WatchOperator(reader, pending.Path);
             if (made != null && made.Has("k")) SelectNode(frame, made.Wire("id"), false);
+            // A Local made here has its name typed next, as anything new's is
+            if (made != null && made.Str("k") == "var")
+            {
+                var id = made.Wire("id");
+                var frameId = frame.Id;
+                schedule.Execute(() =>
+                {
+                    var f = Frame(frameId);
+                    if (f != null && f.ViewOf(id) != null) RenameNode(f, id);
+                });
+            }
             return made;
         }
 
@@ -2481,7 +2492,7 @@ namespace Tide.Editor
                 }
                 var owner = input.Port.Node == GraphFrame.ResultId ? null : frame.ById.TryGetValue(input.Port.Node, out var n) ? n : null;
                 if (owner == null && input.Port.Node != GraphFrame.ResultId) return null;
-                if (owner?.Str("k") == "assign" && input.Port.Path.Parts.Length == 1 && input.Port.Path.Key == "target" && !frame.Changeable(parts))
+                if (owner?.Str("k") == "assign" && input.Port.Path.Parts.Length == 1 && input.Port.Path.Key == "target" && !frame.Changeable(parts, input.Port.Node))
                 {
                     Window.Say(frame.WhyNotChangeable(parts), true);
                     return null;

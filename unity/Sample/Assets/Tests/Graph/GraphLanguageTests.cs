@@ -1086,6 +1086,247 @@ public class GraphLanguageTests
         File.Delete(path);
     }
 
+    // A shader game made in the window from an empty file (the page's makes docs/examples/shaders.tide whole):
+    // a vert whose first input is the vertex it changes and a frag that makes a colour, both from "+ input…" with no
+    // filters; Color(r, g, b) worked out part by part; a for whose i its condition reads and its step changes;
+    // ribbon.vertices.Add found by its name as a step; Draw.Mesh with the shaders picked by name in what its + adds.
+    // What it writes has no problems, and tidec compiles it.
+    [UnityTest]
+    public IEnumerator ShadersAreMadeInTheWindowAlone()
+    {
+        NeedTidels();
+        var game = GameIn("GraphShaders");
+        foreach (var old in Directory.GetFiles(game, "*.tidegraph").Concat(Directory.GetFiles(game, "*.tide"))) File.Delete(old);
+        var path = Path.Combine(game, "Ribbon.tidegraph");
+        File.WriteAllText(path, TideGraphImporter.EmptyText, new UTF8Encoding(false));
+        using var logged = new Logged();
+        var window = TideGraphWindow.Open(path);
+        GraphShots.Size(window);
+        yield return Checked(window);
+        var board = window.Board;
+        string Problems() => string.Join("; ", window.Checked.Diagnostics.Select(d => $"@{d.Id} {d.Message}"));
+        JValue Newest(int code, string k) => GraphDocument.Nodes(board.Frame(code).Graph).Items.Last(n => n.Str("k") == k);
+        int Card(string kind, string name)
+        {
+            var id = board.AddDeclaration(kind);
+            GraphShots.Enter(board.Card(id).Q<TextField>("name"), name);
+            return id;
+        }
+        int Field(int card, string name, params string[] type)
+        {
+            var id = board.Card(card).AddField();
+            GraphShots.Enter(board.Card(card).Q<TextField>("name" + id), name);
+            GraphShots.Click(board.Card(card).Q<GraphTypeChip>("type" + id));
+            foreach (var t in type) Assert.IsTrue(((GraphTypePicker)window.Popup).Choose(t), t);
+            return id;
+        }
+        int Code(string kind, string name)
+        {
+            var id = board.AddDeclaration(kind);
+            GraphShots.Enter(board.Frame(id).Q<GraphName>("name").Field, name);
+            return id;
+        }
+        // What a frame takes, from what its "+ input…" offers
+        IEnumerator Need(int code, string title)
+        {
+            var frame = board.Frame(code);
+            var needs = (GraphOptionList)frame.OpenNeeds(frame.Entry.Q<Button>("needs"), window.Doc.Get(code).Arr("params"), false);
+            yield return Until(() => string.IsNullOrEmpty(needs.Status), "what it can take");
+            Assert.IsFalse(needs.Shown.Any(o => o.Title.StartsWith(GraphLook.UpperFirst(GraphSchema.ParamModeInfo("with").Label))), "a shader has no filters: " + Titles(needs));
+            Assert.IsTrue(needs.Pick(title), $"'{title}': " + Titles(needs));
+        }
+        IEnumerator Step(int code, int after, string way, string typed, string title)
+        {
+            var frame = board.Frame(code);
+            var from = after == 0 ? frame.Entry.Ports.First(p => p.Port.Exec).Port
+                : frame.ViewOf(after).Ports.First(p => p.Port.Exec && !p.Port.Input && p.Port.Path?.Key == way).Port;
+            var search = board.OpenSearch(frame, frame.FreePlace(new Vector2(300, 60), new Vector2(200, 80)), from);
+            yield return Answered(search);
+            search.Type(typed);
+            var entry = search.Entries.FirstOrDefault(e => e.Title == title) ?? search.Entries.FirstOrDefault(e => e.Title.StartsWith(title + " "));
+            Assert.IsTrue(entry != null && search.Pick(entry.Title), $"'{title}' for '{typed}': " + Titles(search));
+        }
+        GraphValuePicker Values(int code, int owner, WirePath at)
+        {
+            var frame = board.Frame(code);
+            return board.PickValue(frame, GraphDocument.NodeIn(frame.Graph, owner), at, at.ToString(), (VisualElement)frame.ReaderOf(owner) ?? frame);
+        }
+        IEnumerator Put(int code, int owner, WirePath at, string[] opens, string typed, string title)
+        {
+            var values = Values(code, owner, at);
+            yield return Until(() => !values.Asking, "what can go in " + at);
+            foreach (var part in opens)
+            {
+                Assert.IsTrue(values.Choose(part), $"'{part}' in {at}: " + Titles(values));
+                yield return Until(() => !values.Asking, "what " + part + " has");
+            }
+            if (typed != null) values.Type(typed);
+            yield return Until(() => !values.Asking, "what's found by " + typed);
+            Assert.IsTrue(values.Choose(title), $"'{title}' in {at}: " + Titles(values));
+        }
+        IEnumerator Work(int code, int owner, WirePath at, string typed, string title)
+        {
+            var values = Values(code, owner, at);
+            yield return Until(() => !values.Asking, "what can go in " + at);
+            Assert.IsTrue(values.Choose(GraphSchema.Word("menu.work")), Titles(values));
+            var search = (GraphSearchPopup)window.Popup;
+            yield return Answered(search);
+            search.Type(typed);
+            var entry = search.Entries.FirstOrDefault(e => e.Title == title) ?? search.Entries.FirstOrDefault(e => e.Title.StartsWith(title + " "));
+            Assert.IsTrue(entry != null && search.Pick(entry.Title), $"'{title}' for '{typed}': " + Titles(search));
+        }
+        void Type(int code, int owner, WirePath at, string text)
+        {
+            var frame = board.Frame(code);
+            frame.TypeInto(GraphDocument.NodeIn(frame.Graph, owner), at, text, frame);
+        }
+        IEnumerator Op(int code, int set, string op)
+        {
+            GraphShots.Click(board.Frame(code).ViewOf(set).Q("in:value").Q<Button>("op"));
+            var ops = (GraphOptionList)window.Popup;
+            yield return Until(() => string.IsNullOrEmpty(ops.Status), "which operators work");
+            Assert.IsTrue(ops.Shown.Any(o => (string)o.Data == op), Titles(ops));
+            ops.Pick(ops.Shown.First(o => (string)o.Data == op));
+        }
+
+        // struct RibbonVertex { float2 position; float2 uv; } local singleton Ribbon { List<RibbonVertex> vertices; List<int> indices; float phase; }
+        var vertexType = Card("struct", "RibbonVertex");
+        Field(vertexType, "position", "float2");
+        Field(vertexType, "uv", "float2");
+        var ribbon = Card("singleton", "Ribbon");
+        Field(ribbon, "vertices", "List of…", "RibbonVertex");
+        Field(ribbon, "indices", "List of…", "int");
+        Field(ribbon, "phase", "float");
+        window.Edit("This machine only", () => window.Doc.Get(ribbon).Set("modifiers", JValue.Strings(new[] { "local" }), GraphDocument.OrderOf(window.Doc.Find(ribbon))), ribbon);
+        Card("scene", "Main");
+        yield return CheckedAgain(window);
+        StringAssert.Contains("List<RibbonVertex> vertices;", window.Checked.Text);
+
+        // vert Wave(mut RibbonVertex vertex, Ribbon ribbon) { vertex.position.y += ribbon.phase; }
+        var wave = Code("vert", "Wave");
+        yield return Need(wave, "RibbonVertex");
+        yield return Need(wave, "Ribbon");
+        yield return CheckedAgain(window);
+        StringAssert.Contains("vert Wave(mut RibbonVertex vertex, Ribbon ribbon)", window.Checked.Text, "the vertex it changes, then what it reads");
+        yield return Step(wave, 0, null, "Set", "Set");
+        var bend = Newest(wave, "assign");
+        yield return Put(wave, bend.Wire("id"), new WirePath("target"), new[] { "vertex" }, "y", "vertex.position.y");
+        yield return CheckedAgain(window);
+        yield return Op(wave, bend.Wire("id"), "+=");
+        yield return Put(wave, bend.Wire("id"), new WirePath("value"), new string[0], "phase", "ribbon.phase");
+        yield return CheckedAgain(window);
+        StringAssert.Contains("vertex.position.y += ribbon.phase;", window.Checked.Text, Problems());
+
+        // frag Stripes(RibbonVertex vertex, out Color color, Ribbon ribbon) { color = Color(vertex.uv.x, 0.5, ribbon.phase); }
+        var stripes = Code("frag", "Stripes");
+        yield return Need(stripes, "RibbonVertex");
+        yield return Need(stripes, "Color");
+        yield return Need(stripes, "Ribbon");
+        yield return CheckedAgain(window);
+        StringAssert.Contains("frag Stripes(RibbonVertex vertex, out Color color, Ribbon ribbon)", window.Checked.Text, "the vertex, the colour it makes, what it reads");
+        yield return Step(stripes, 0, null, "Set", "Set");
+        var paint = Newest(stripes, "assign");
+        yield return Put(stripes, paint.Wire("id"), new WirePath("target"), new string[0], null, "color");
+        yield return CheckedAgain(window);
+        yield return Work(stripes, paint.Wire("id"), new WirePath("value"), "Color", "Color(r, g, b)");
+        var colour = Newest(stripes, "call");
+        yield return CheckedAgain(window);
+        yield return Put(stripes, colour.Wire("id"), new WirePath("args", 0), new[] { "vertex" }, "x", "vertex.uv.x");
+        Type(stripes, colour.Wire("id"), new WirePath("args", 1), "0.5");
+        yield return Put(stripes, colour.Wire("id"), new WirePath("args", 2), new string[0], "phase", "ribbon.phase");
+        yield return CheckedAgain(window);
+        StringAssert.Contains("color = Color(vertex.uv.x, 0.5, ribbon.phase);", window.Checked.Text, Problems());
+
+        // view Preview(mut Ribbon ribbon) { if (ribbon.vertices.count == 0) { for (var i = 0; i < 4; i++) { ribbon.vertices.Add(RibbonVertex { position = float2(i, 0) }); ribbon.indices.Add(i); } } Draw.Mesh(...); }
+        var preview = Code("view", "Preview");
+        board.Frame(preview).AddParam(window.Doc.Get(preview).Arr("params"), "Ribbon", "mut");
+        yield return Step(preview, 0, null, "If", "If");
+        var once = Newest(preview, "if");
+        yield return Work(preview, once.Wire("id"), new WirePath("cond"), "Equal", "Equal");
+        var equal = Newest(preview, "binary");
+        yield return Put(preview, equal.Wire("id"), new WirePath("lhs"), new[] { "ribbon" }, "count", "ribbon.vertices.count");
+        Type(preview, equal.Wire("id"), new WirePath("rhs"), "0");
+        yield return Step(preview, once.Wire("id"), "then", "For", "For");
+        var loop = Newest(preview, "for");
+        yield return Step(preview, loop.Wire("id"), "init", "Local", "Local");
+        var i = Newest(preview, "var");
+        GraphName Named() => board.Frame(preview).ViewOf(i.Wire("id"))?.Q<GraphName>("local");
+        yield return Until(() => Named()?.Editing == true, "its name is being typed, as anything new's is");
+        Named().Commit("i");
+        Type(preview, i.Wire("id"), new WirePath("value"), "0");
+        yield return CheckedAgain(window);
+        yield return Work(preview, loop.Wire("id"), new WirePath("cond"), "Less", "Less than");
+        var less = Newest(preview, "binary");
+        yield return Put(preview, less.Wire("id"), new WirePath("lhs"), new string[0], "i", "i");
+        Type(preview, less.Wire("id"), new WirePath("rhs"), "4");
+        // i++ in its step: what a for declares changes there
+        yield return Step(preview, loop.Wire("id"), "step", "Set", "Set");
+        var count = Newest(preview, "assign");
+        yield return Put(preview, count.Wire("id"), new WirePath("target"), new string[0], null, "i");
+        yield return CheckedAgain(window);
+        yield return Op(preview, count.Wire("id"), "++");
+        yield return CheckedAgain(window);
+        StringAssert.Contains("for (var i = 0; i < 4; i++)", window.Checked.Text, Problems());
+        // A method of what the code has, found by its name where a step goes
+        yield return Step(preview, loop.Wire("id"), "body", "Add", "ribbon.vertices.Add(item)");
+        var addVertex = Newest(preview, "eval");
+        var added = GraphDocument.NodeIn(board.Frame(preview).Graph, addVertex.Wire("value"));
+        yield return Work(preview, added.Wire("id"), new WirePath("args", 0), "RibbonVertex", "RibbonVertex { }");
+        var literal = Newest(preview, "literal");
+        GraphShots.Click(board.Frame(preview).ViewOf(literal.Wire("id")).Q<Button>("add:" + GraphSchema.Word("add.field")));
+        var fields = (GraphOptionList)window.Popup;
+        yield return Until(() => string.IsNullOrEmpty(fields.Status), "what it has");
+        Assert.IsTrue(fields.Pick("position"), Titles(fields));
+        yield return CheckedAgain(window);
+        yield return Work(preview, literal.Wire("id"), new WirePath("inits", 0, "value"), "float2", "float2(x, y)");
+        var place = Newest(preview, "call");
+        yield return CheckedAgain(window);
+        yield return Put(preview, place.Wire("id"), new WirePath("args", 0), new string[0], "i", "i");
+        Type(preview, place.Wire("id"), new WirePath("args", 1), "0");
+        yield return Step(preview, addVertex.Wire("id"), "next", "Add", "ribbon.indices.Add(item)");
+        var addIndex = GraphDocument.NodeIn(board.Frame(preview).Graph, Newest(preview, "eval").Wire("value"));
+        yield return Put(preview, addIndex.Wire("id"), new WirePath("args", 0), new string[0], "i", "i");
+        yield return CheckedAgain(window);
+        StringAssert.Contains("ribbon.vertices.Add(RibbonVertex { position = float2(i, 0) });", window.Checked.Text, Problems());
+        StringAssert.Contains("ribbon.indices.Add(i);", window.Checked.Text, Problems());
+        // Draw.Mesh(ribbon.vertices, ribbon.indices, Wave, Stripes): the shaders by name, in what its + adds
+        yield return Step(preview, once.Wire("id"), "next", "Mesh", "Draw.Mesh(vertices, indices)");
+        var draw = Newest(preview, "eval");
+        var mesh = GraphDocument.NodeIn(board.Frame(preview).Graph, draw.Wire("value"));
+        yield return Put(preview, mesh.Wire("id"), new WirePath("args", 0), new string[0], "vertices", "ribbon.vertices");
+        yield return Put(preview, mesh.Wire("id"), new WirePath("args", 1), new string[0], "indices", "ribbon.indices");
+        yield return CheckedAgain(window);
+        foreach (var (index, shader) in new[] { (2, "Wave"), (3, "Stripes") })
+        {
+            GraphShots.Click(board.Frame(preview).ViewOf(draw.Wire("id")).Q<Button>("add:argument"));
+            yield return CheckedAgain(window);
+            yield return Put(preview, mesh.Wire("id"), new WirePath("args", index), new string[0], null, shader);
+            yield return CheckedAgain(window);
+        }
+        StringAssert.Contains("Draw.Mesh(ribbon.vertices, ribbon.indices, Wave, Stripes);", window.Checked.Text, Problems());
+
+        // No problems, and it compiles
+        Assert.IsFalse(window.Checked.Diagnostics.Any(d => d.Severity == "error"), Problems());
+        if (tidec == null) Assert.Ignore("No tidec: build this checkout's (cmake --build --preset sanitize --target tidec) or set TIDE_TIDEC");
+        var made = window.Checked.Text.Replace("\r\n", "\n");
+        var source = Path.Combine(game, "made");
+        Directory.CreateDirectory(Path.Combine(source, "out"));
+        File.WriteAllText(Path.Combine(source, "main.tide"), made);
+        var run = new System.Diagnostics.ProcessStartInfo(tidec, $"\"{Path.Combine(source, "main.tide")}\" -o \"{Path.Combine(source, "out")}\"")
+        {
+            UseShellExecute = false, RedirectStandardError = true, RedirectStandardOutput = true, CreateNoWindow = true,
+        };
+        run.EnvironmentVariables["TIDE_HIDDEN"] = "1";
+        using (var compiled = System.Diagnostics.Process.Start(run))
+        {
+            var said = compiled.StandardError.ReadToEnd() + compiled.StandardOutput.ReadToEnd();
+            compiled.WaitForExit();
+            Assert.AreEqual(0, compiled.ExitCode, "tidec compiles it: " + said + "\n" + made);
+        }
+        window.Close();
+        File.Delete(path);
+    }
+
     // ---------------------------------------------------------------------------------------------------------
     // The story: what a first-time user does, through what the board's own clicks and keys call. With
     // TIDE_GRAPH_SHOTS set, and a graphics device, each step is a picture too.

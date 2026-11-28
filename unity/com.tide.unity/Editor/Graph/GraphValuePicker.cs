@@ -236,7 +236,7 @@ namespace Tide.Editor
                 if (frame.Reads.ContainsKey(name)) continue;
                 var type = local.Str("type");
                 AskType(type, false);
-                if (frame.Changeable(null, local.Wire("id")))
+                if (frame.Changeable(null, local.Wire("id"), owner?.Wire("id") ?? 0))
                 {
                     var hiddenNone = 0;
                     Offer(options, ref hiddenNone, new GraphFrame.Part { Kind = "local", Ref = local.Wire("id"), Name = name, Type = type }, has, 3);
@@ -301,6 +301,17 @@ namespace Tide.Editor
                     options.Add(new GraphOption { Title = "." + choice, Section = named, Priority = 4, Dot = TideGraphTypes.ColorOf(wanted, Light), Pick = () => Take(new List<GraphFrame.Part> { part }) });
                 }
 
+            // The file's shaders, where a draw takes them by name (Draw.Mesh(vertices, indices, Wave, Stripes),
+            // Draw.Blit(source, target, Blur)), or GPU.Run its kernel
+            var callee = owner != null && (owner.Str("k") == "call" || owner.Str("k") == "method") ? owner.Str("name") ?? "" : "";
+            var shaders = System.Text.RegularExpressions.Regex.IsMatch(callee, @"(^|\.)(Mesh|Instanced|SkinnedMesh|Blit)$") ? new[] { "vert", "frag" }
+                : System.Text.RegularExpressions.Regex.IsMatch(callee, @"(^|\.)Run$") ? new[] { "compute" } : new string[0];
+            foreach (var d in Doc.Elements.Where(x => x.Role == GraphRole.Decl && shaders.Contains(x.Value.Str("kind")) && !string.IsNullOrEmpty(x.Value.Str("name"))))
+            {
+                var part = new GraphFrame.Part { Kind = "name", Name = d.Value.Str("name") };
+                options.Add(new GraphOption { Title = part.Name, Detail = GraphSchema.DeclTitle(d.Value.Str("kind")), Section = GraphSchema.Word("value.shaders"), Priority = 3, Pick = () => Take(new List<GraphFrame.Part> { part }) });
+            }
+
             // What the code takes, and the locals declared before the node: completion's variables there are the
             // ones in scope; until it answers (and without it), every local of the code
             foreach (var read in frame.Reads.Values) Offer(options, ref hidden, new GraphFrame.Part { Kind = "name", Name = read.Name, Type = read.Type }, has, 3);
@@ -311,7 +322,8 @@ namespace Tide.Editor
                 var name = GraphSchema.LocalName(local);
                 if (frame.Reads.ContainsKey(name)) continue;
                 TideGraphLanguage.Member known = null;
-                if (inScope != null && !inScope.TryGetValue(name, out known)) continue;
+                // (what a for declares in its start is read in its condition, step and body, where the for starts after it)
+                if (inScope != null && !inScope.TryGetValue(name, out known) && !(owner != null && frame.InLoopOf(local.Wire("id"), owner.Wire("id")))) continue;
                 var type = !string.IsNullOrEmpty(local.Str("type")) ? local.Str("type") : known != null && !known.Detail.EndsWith(" " + name) ? known.Detail : null;
                 if (options.Any(o => o.Data is GraphFrame.Part p && p.Kind == "local" && p.Name == name)) continue;
                 AskType(type, false);

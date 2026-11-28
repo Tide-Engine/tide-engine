@@ -181,9 +181,10 @@ namespace Tide.Editor
                 else if (how == GraphSchema.InlineNamed) yes = inputs.Count == 0 && GraphSchema.IsNamed(n.Str("name"));
                 else if (how == GraphSchema.InlinePath) yes = inputs.Count == 0 || (of != null && GraphSchema.Inline(of.Str("k")) != GraphSchema.InlineNegative && Folds(of, depth + 1));
                 else if (how == GraphSchema.InlineNegative) yes = n.Str("op") == "-" && of != null && (of.Str("k") == "int" || of.Str("k") == "float") && Folds(of, depth + 1);
-                // float2(16, -14): a vector or a colour whose arguments are all numbers shown there
+                // float2(16, -14): a vector or a colour whose arguments are all numbers shown there, none still to pick
+                // (a part with nothing in it is an input of a node of its own)
                 else
-                    yes = GraphSchema.InlineNumbersOf(n.Str("name")) && inputs.Count > 0 && inputs.All(w => ById.TryGetValue(w, out var arg)
+                    yes = GraphSchema.InlineNumbersOf(n.Str("name")) && inputs.Count > 0 && (n.Arr("args")?.Items.All(a => JValue.AsId(a) != 0) ?? false) && inputs.All(w => ById.TryGetValue(w, out var arg)
                         && (arg.Str("k") == "int" || arg.Str("k") == "float" || GraphSchema.Inline(arg.Str("k")) == GraphSchema.InlineNegative) && Folds(arg, depth + 1));
                 state[id] = yes;
                 return yes;
@@ -273,15 +274,56 @@ namespace Tide.Editor
 
         // Whether a Set can change what a name or a local is: a parameter taken as "changes" (or "makes"), a local
         // made to be changed; a field of one of those too. What's only read can't be.
-        internal bool Changeable(string name, int local)
+        internal bool Changeable(string name, int local, int at = 0)
         {
-            if (local != 0) return ById.TryGetValue(local, out var d) && d.Flag("mut");
+            if (local != 0) return ById.TryGetValue(local, out var d) && (d.Flag("mut") || (at != 0 && ChangesInItsStep(local, at)));
             if (name == null || !Reads.TryGetValue(name, out var read) || read.Source == null) return false;
             var mode = read.Source.Str("mode");
             return mode == "mut" || mode == "out";
         }
 
-        internal bool Changeable(GraphPort read) => Changeable(read.Local ? null : read.Name, read.Local ? read.Node : 0);
+        internal bool Changeable(GraphPort read, int at = 0) => Changeable(read.Local ? null : read.Name, read.Local ? read.Node : 0, at);
+
+        // Whether what runs from a statement reaches another: after it, and in the code it holds
+        internal bool GoesTo(int from, int to)
+        {
+            var seen = new HashSet<int>();
+            var stack = new Stack<int>();
+            stack.Push(from);
+            while (stack.Count > 0)
+            {
+                var id = stack.Pop();
+                if (id == 0 || !seen.Add(id)) continue;
+                if (id == to) return true;
+                if (ById.TryGetValue(id, out var n) && GraphSchema.IsExec(n.Str("k"))) foreach (var w in GraphPorts.ExecWires(n)) stack.Push(w);
+            }
+            return false;
+        }
+
+        // What a for declares in its start (var i = 0) changes in its step (i++), as Tide has it: whether `local` is,
+        // for the statement of node `at`
+        internal bool ChangesInItsStep(int local, int at)
+        {
+            var statement = StatementOfNode(at);
+            return ById.Values.Any(f => f.Str("k") == "for" && f.Wire("init") != 0 && f.Wire("step") != 0 && GoesTo(f.Wire("init"), local) && GoesTo(f.Wire("step"), statement));
+        }
+
+        // Whether a local a for declares in its start (var i = 0) is what node `at` can read: in the for's condition,
+        // its step, or its body
+        internal bool InLoopOf(int local, int at)
+        {
+            var statement = StatementOfNode(at);
+            return ById.Values.Any(f => f.Str("k") == "for" && f.Wire("init") != 0 && GoesTo(f.Wire("init"), local)
+                && (statement == f.Wire("id") || (f.Wire("step") != 0 && GoesTo(f.Wire("step"), statement)) || (f.Wire("body") != 0 && GoesTo(f.Wire("body"), statement))));
+        }
+
+        // The statement a node is part of: itself, or what reads it, through any number of values
+        int StatementOfNode(int at)
+        {
+            var statement = at;
+            for (var i = 0; i < 64 && Readers.TryGetValue(statement, out var rs) && rs.Count > 0 && !(ById.TryGetValue(statement, out var s) && GraphSchema.IsExec(s.Str("k"))); i++) statement = rs[0].node;
+            return statement;
+        }
 
         // What a Get reads at its start, through its fields and reroutes: a name (ball in ball.position), or the
         // node that declares a local; neither for what's worked out
@@ -1056,7 +1098,7 @@ namespace Tide.Editor
             if (reader?.Str("k") == "assign" && input.Path.Parts.Length == 1 && input.Path.Key == "target")
             {
                 var (name, local) = output.IsRead ? (output.Local ? ((string)null, output.Node) : (output.Name, 0)) : RootOf(output.Node);
-                if ((name != null || local != 0) && !Changeable(name, local))
+                if ((name != null || local != 0) && !Changeable(name, local, input.Node))
                 {
                     var part = local != 0 ? new Part { Kind = "local", Ref = local, Name = ById.TryGetValue(local, out var d) ? GraphSchema.LocalName(d) : "it" } : new Part { Kind = "name", Name = name };
                     why = WhyNotChangeable(new[] { part });
@@ -1423,7 +1465,7 @@ namespace Tide.Editor
         internal static string PathText(IList<Part> parts) => string.Join("", parts.Select((p, i) => i == 0 && p.Kind != "shorthand" ? p.Name : "." + p.Name));
 
         // Whether a Set can change what parts read: what they start from can be changed
-        internal bool Changeable(IList<Part> parts) => parts.Count > 0 && Changeable(parts[0].Kind == "local" ? null : parts[0].Name, parts[0].Kind == "local" ? parts[0].Ref : 0);
+        internal bool Changeable(IList<Part> parts, int at = 0) => parts.Count > 0 && Changeable(parts[0].Kind == "local" ? null : parts[0].Name, parts[0].Kind == "local" ? parts[0].Ref : 0, at);
 
         // Why a Set can't change what parts read, in words that say how it could
         internal string WhyNotChangeable(IList<Part> parts)
@@ -1681,7 +1723,7 @@ namespace Tide.Editor
         }
 
         // Adds something the code takes, as the entry's last row does: its id
-        internal int AddParam(JValue list, string type, string mode, bool sample = false, JValue query = null)
+        internal int AddParam(JValue list, string type, string mode, bool sample = false, JValue query = null, string named = null)
         {
             var e = Owner;
             var r = Routine;
@@ -1702,7 +1744,7 @@ namespace Tide.Editor
                 if (mode != "with" && mode != "without")
                 {
                     var taken = GraphDocument.ReadsOf(r).Select(x => x.Name).ToList();
-                    var name = NameFor(type);
+                    var name = named ?? NameFor(type);
                     if (taken.Contains(name))
                         for (var i = 2; ; i++)
                             if (!taken.Contains(name + i))
@@ -1740,7 +1782,10 @@ namespace Tide.Editor
             var kind = r.Str("kind");
             var member = e.Role != GraphRole.Decl;
             var place = new GraphTypePlace { Element = e.Id, After = (r.Str("name") ?? kind) + "(" };
-            if (query == null && TakesInputs)
+            // A shader runs for each vertex or pixel, not for entities: it takes its vertex (a vert changes the one it's
+            // given first, "vert Name(mut Vertex vertex, ...)"), the values it reads, and a frag what it makes; no filters
+            var shader = kind == "frag" || kind == "vert" || kind == "compute";
+            if (query == null && TakesInputs && !shader)
             {
                 return Board.PickType(new GraphTypeRequest { Title = "An input: what type?", Place = place, Generic = Doc.TypeParamsAt(e.Id) }, from, type => AddParam(list, type, "read", sample));
             }
@@ -1748,6 +1793,8 @@ namespace Tide.Editor
             menu.Window = Window;
             string step = null; // "with" or "without": which component, next
             var found = new List<GraphTypeInfo>();
+            var first = (r.Arr("params")?.Items.Count ?? 0) == 0;
+            bool IsStruct(string name) => Doc.Elements.Any(x => x.Role == GraphRole.Decl && x.Value.Str("kind") == "struct" && x.Value.Str("name") == name);
             void Fill()
             {
                 var options = new List<GraphOption>();
@@ -1760,6 +1807,23 @@ namespace Tide.Editor
                     if (step != null && (!component || t.Declared == "scene")) continue;
                     if (taken.Contains(t.Name)) continue;
                     var mode = step ?? "read";
+                    string named = null;
+                    if (shader && first && kind != "compute" && IsStruct(t.Name))
+                    {
+                        named = "vertex";
+                        if (kind == "vert") mode = "mut";
+                    }
+                    if (shader)
+                    {
+                        var vertex = named != null;
+                        options.Add(new GraphOption
+                        {
+                            Title = t.Name, Detail = t.BuiltIn ? null : GraphLook.FirstLine(t.Detail, 60), Help = t.Doc, Dot = TideGraphTypes.ColorOf(t.Name, light), Data = t,
+                            Section = vertex ? "What it runs on" : "What it reads", Priority = vertex ? 4 : Doc.Elements.Any(x => x.Role == GraphRole.Decl && x.Value.Str("name") == t.Name) ? 3 : 1,
+                            Pick = () => AddParam(list, type.Name, mode, false, query, named),
+                        });
+                        continue;
+                    }
                     options.Add(new GraphOption
                     {
                         Title = t.Name, Detail = step != null ? null : t.BuiltIn ? null : GraphLook.FirstLine(t.Detail, 60), Help = t.Doc, Dot = TideGraphTypes.ColorOf(t.Name, light),
@@ -1767,9 +1831,22 @@ namespace Tide.Editor
                         Priority = t.Declared == "scene" ? 0 : Doc.Elements.Any(x => x.Role == GraphRole.Decl && x.Value.Str("name") == t.Name) ? 3 : component ? 2 : 1, Pick = () => AddParam(list, type.Name, mode, false, query),
                     });
                 }
+                // What a frag makes: the pixel's colour, or another image's value
+                if (kind == "frag" && !taken.Contains("Color"))
+                    options.Add(new GraphOption
+                    {
+                        Title = "Color", Detail = GraphSchema.Word("picker.needs.pixel"), Section = GraphSchema.Word("picker.needs.makes"), Priority = 2, Dot = TideGraphTypes.ColorOf("Color", light),
+                        Pick = () => AddParam(list, "Color", "out", false, query, "color"),
+                    });
+                if (kind == "frag")
+                    options.Add(new GraphOption
+                    {
+                        Title = GraphSchema.Word("picker.needs.makesOther"), Detail = GraphSchema.Word("picker.needs.makesOther.summary"), Section = GraphSchema.Word("picker.needs.makes"), Priority = 2,
+                        Pick = () => Board.PickType(new GraphTypeRequest { Title = GraphSchema.Word("picker.needs.makesOther"), Place = place }, from, type => AddParam(list, type, "out")),
+                    });
                 // This file's own first, then the other components, then what there's one of
                 options = options.OrderByDescending(o => o.Priority).ToList();
-                if (step == null)
+                if (step == null && !shader)
                     foreach (var filter in new[] { "with", "without" })
                     {
                         var f = filter;
@@ -1792,7 +1869,7 @@ namespace Tide.Editor
             foreach (var d in Doc.Elements.Where(x => x.Role == GraphRole.Decl))
             {
                 var k = d.Value.Str("kind");
-                if ((k == "component" || k == "singleton") && !string.IsNullOrEmpty(d.Value.Str("name"))) found.Add(new GraphTypeInfo { Name = d.Value.Str("name"), Detail = k });
+                if ((shader ? k == "struct" || k == "singleton" : k == "component" || k == "singleton") && !string.IsNullOrEmpty(d.Value.Str("name"))) found.Add(new GraphTypeInfo { Name = d.Value.Str("name"), Detail = k });
             }
             Fill();
             Window.Open(menu, from);
@@ -1802,7 +1879,10 @@ namespace Tide.Editor
                 if (menu.WasClosed) return;
                 menu.Status = null;
                 if (types == null || types.Count == 0) return;
+                // (a shader keeps the file's own structs and singletons, which are what it reads)
+                var own = shader ? found.Where(t => !types.Any(x => x.Name == t.Name)).ToList() : new List<GraphTypeInfo>();
                 found.Clear();
+                found.AddRange(own);
                 found.AddRange(types.Where(t => !t.BuiltIn && t.Params.Count == 0));
                 Fill();
             });

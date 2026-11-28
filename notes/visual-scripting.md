@@ -1243,3 +1243,26 @@ What it found, all fixed (the page, its JetBrains copy, tidels):
 - **Layout**: a node placed for an input looked right of where it was asked for when the left was taken, so its wire
   ran backwards (the red channel's Add right of the Color it feeds); `freeSpot` with `left` looks below, above and
   further left only.
+
+Unity's window, the same game's ways (`GraphLanguageTests.ShadersAreMadeInTheWindowAlone`: a struct, a local
+singleton of two lists, a vert and a frag from their "+ input…", `color = Color(vertex.uv.x, 0.5, ribbon.phase)`, a
+view whose `for (var i = 0; i < 4; i++)` adds vertices and indices, and `Draw.Mesh(..., Wave, Stripes)`; no
+problems, and tidec compiles it). Its type picker already made generic types with their own; what it lacked, now
+there:
+
+- `OpenNeeds` for a shader: a shader's "+ input…" has a function's words, so it opened a type picker; it lists the
+  file's structs and singletons (kept beside what tidels lists, which has no local singleton there), no filters,
+  a vert's first struct as `mut vertex`, a frag's "What it makes" (`Color`, `out Color color`; another type).
+  `AddParam` takes a name.
+- A for's variable: `GraphFrame.InLoopOf` (read in the for's condition, step and body, where tidels's completion at
+  the for has no `i`) and `ChangesInItsStep` (`Changeable(name, local, at)`, from the Set's input).
+- The search: `Color(r, g, b)`, `float2(x, y)`... beside `Color(…)`; the methods of what the code takes and its typed
+  locals, and of their fields, as steps by name (`ribbon.vertices.Add(item)`, Gets made with `MakePath`); `ResultOf`
+  reads a generic owner's method as giving nothing.
+- The value picker offers the file's shaders to a draw's inputs (and kernels to `GPU.Run`); `MembersOfType` asks of
+  a generic type too (`List<RibbonVertex>`: its `count`), which it refused.
+- A vector or colour with a part still to pick isn't folded into the input; a Local made from the search has its
+  name to type next (`GraphBoard.Insert`).
+
+Run: `tide_graph_editor` (325 s), `tidels_tests`; Unity 6000.6 EditMode graph tests with `-nographics` 62 of 66 (4 need
+a graphics device), and those 4 with both Unity rebuilds on a desktop of their own (6 of 6).

@@ -598,12 +598,13 @@ namespace Tide.Editor
             });
         }
 
-        // What a value of a type has (a struct's fields, a vector's parts), by the type's name: asked with {"type"}
+        // What a value of a type has (a struct's fields, a vector's parts, a list's count and Add), by the type's
+        // name: asked with {"type"}
         public static void MembersOfType(TideGraphWindow window, string type, Action<List<Member>, string> done)
         {
             var client = ClientOf(window);
             var name = (type ?? "").TrimEnd('?');
-            if (client == null || name.Length == 0 || name.IndexOfAny(new[] { '<', '[' }) >= 0)
+            if (client == null || name.Length == 0)
             {
                 done(null, "the language server isn't checking this file");
                 return;
@@ -771,12 +772,75 @@ namespace Tide.Editor
                                 || ((kind == KindStruct || kind == KindClass) && i.Str("detail") == "built-in type");
                         }).Select(i => i.Str("label")).Where(l => !string.IsNullOrEmpty(l)).Distinct().ToList();
                         var spaces = new List<(string, List<Member>)>();
+                        // Where a step goes, what the code has (what it takes, its typed locals), and a level down
+                        // what those have: their methods that act are steps found by their names
+                        // (ribbon.vertices.Add)
+                        var roots = new List<(List<GraphFrame.Part> parts, string type)>();
+                        if (c.Body && (c.Pending == null || c.Pending.Exec) && c.Frame != null)
+                        {
+                            foreach (var read in GraphDocument.ReadsOf(c.Doc.RoutineOf(c.Slot)))
+                                if (!string.IsNullOrEmpty(read.Type)) roots.Add((new List<GraphFrame.Part> { new GraphFrame.Part { Kind = "name", Name = read.Name, Type = read.Type } }, read.Type));
+                            foreach (var local in GraphDocument.Locals(c.Graph))
+                                if (!string.IsNullOrEmpty(local.Str("type")))
+                                    roots.Add((new List<GraphFrame.Part> { new GraphFrame.Part { Kind = "local", Ref = local.Wire("id"), Name = GraphSchema.LocalName(local), Type = local.Str("type") } }, local.Str("type")));
+                        }
+                        var calls = new List<GraphSearchEntry>();
+                        void Members(int at)
+                        {
+                            if (at >= roots.Count)
+                            {
+                                finish();
+                                found(Names(c, items, spaces).Concat(calls).ToList(), why2);
+                                return;
+                            }
+                            var (parts, type) = roots[at];
+                            var simple = GraphSchema.ValueControl(type);
+                            if (simple == "whole" || simple == "decimal" || simple == "tick" || simple == "text" || simple == "char")
+                            {
+                                Members(at + 1);
+                                return;
+                            }
+                            var parameters = JValue.NewObject();
+                            parameters.Set("type", JValue.Of(type));
+                            client.Ask("tide/graphMembers", uri, parameters, (has, why3) =>
+                            {
+                                foreach (var m in Items(has).Select(Member.Of))
+                                {
+                                    if (string.IsNullOrEmpty(m.Label)) continue;
+                                    if (m.Callable)
+                                    {
+                                        if (ResultOf(m.Detail) != "") continue;
+                                        var (names2, block) = Signature(m.Detail, m.Label);
+                                        if (block) continue;
+                                        var path = parts.ToList();
+                                        var label = m.Label.Split('(')[0];
+                                        var count = names2.Count;
+                                        var text = string.Join(".", path.Select(p => p.Name));
+                                        calls.Add(new GraphSearchEntry
+                                        {
+                                            Group = text, Title = $"{text}.{label}({string.Join(", ", names2)})", Keywords = label + " " + text, Detail = m.Detail, Statement = true,
+                                            Make = (doc, graph, place) =>
+                                            {
+                                                var method = NewMethod(doc, graph, place - new Vector2(220, -60), label, count);
+                                                var target = c.Frame.MakePath(graph, path, place - new Vector2(400, -60));
+                                                if (target != null && target.Count > 0) method.Set("object", JValue.Of(target.Last()), GraphSchema.NodeOrder("method"));
+                                                var eval = doc.AddNode(graph, "eval", place.x, place.y);
+                                                eval.Set("value", JValue.Of(method.Wire("id")), GraphSchema.NodeOrder("eval"));
+                                                return eval;
+                                            },
+                                        });
+                                    }
+                                    else if (parts.Count == 1 && (m.Kind == KindField || m.Kind == KindProperty) && !string.IsNullOrEmpty(m.Type))
+                                        roots.Add((parts.Append(new GraphFrame.Part { Kind = "member", Name = m.Label, Type = m.Type }).ToList(), m.Type));
+                                }
+                                Members(at + 1);
+                            });
+                        }
                         void Next(int at)
                         {
                             if (at >= names.Count)
                             {
-                                finish();
-                                found(Names(c, items, spaces), why2);
+                                Members(0);
                                 return;
                             }
                             var parameters = JValue.NewObject();
@@ -1080,6 +1144,16 @@ namespace Tide.Editor
                             var size = System.Text.RegularExpressions.Regex.Match(label, @"^(?:float|int|double)([234])$");
                             var fill = size.Success ? Enumerable.Repeat("0", size.Groups[1].Value[0] - '0').ToArray()
                                      : label == "Color" ? new[] { "1.0", "1.0", "1.0" } : null;
+                            if (fill != null)
+                            {
+                                // ...or each of its parts worked out: a node with an input for each
+                                var parts = (label == "Color" ? new[] { "r", "g", "b" } : new[] { "x", "y", "z", "w" }).Take(fill.Length).ToArray();
+                                list.Add(new GraphSearchEntry
+                                {
+                                    Group = "Types", Title = $"{label}({string.Join(", ", parts)})", Keywords = "new value type parts " + label, Detail = GraphSchema.Word("value.parts"),
+                                    Make = (doc, graph, at) => NewCall(doc, graph, at, label, parts.Length),
+                                });
+                            }
                             list.Add(new GraphSearchEntry
                             {
                                 Group = "Types", Title = label + "(…)", Keywords = "new value type " + label, Detail = detail,
@@ -1184,6 +1258,9 @@ namespace Tide.Editor
             var text = (detail ?? "").Split('\n')[0].Trim();
             var arrow = System.Text.RegularExpressions.Regex.Match(text, @"->\s*(.+)$");
             if (arrow.Success) return arrow.Groups[1].Value.Split(new[] { " (" }, StringSplitOptions.None)[0].Trim();
+            // A method of a type with its own ("List<RibbonVertex>.Add(RibbonVertex item)"), saying no result
+            var open = text.IndexOf('(');
+            if (open > 0 && System.Text.RegularExpressions.Regex.IsMatch(System.Text.RegularExpressions.Regex.Replace(text.Substring(0, open), "<[^<>]*>", "").Trim(), @"^[A-Za-z_][\w.]*$")) return "";
             var typed = System.Text.RegularExpressions.Regex.Match(text, @"^(.+?)\s+[A-Za-z_][\w.]*\s*\(.*\)$");
             if (typed.Success)
             {
