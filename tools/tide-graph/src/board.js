@@ -177,6 +177,73 @@
             }
         }
 
+        // Each frame of code on the board before an edit: its size as drawn, and as its nodes estimate it, so that
+        // keepClear sees after the edit by how much it grows
+        framesBefore(doc) {
+            const out = new Map();
+            for (const item of doc.items()) {
+                const f = item.region ? null : this.frames.get(item.id);
+                if (!f || f.value) continue;
+                const probe = new FrameView(this, item);
+                probe.refresh(item);
+                out.set(item.id, { w: f.size.w, h: f.size.h + G.frames.HEAD, ew: probe.size.w, eh: probe.size.h });
+            }
+            return out;
+        }
+
+        // After an edit: a frame that grows right or down onto a card or a frame it didn't lie on pushes it out of
+        // the way (right when it's beside the frame, else down), and what that then lies on moves as far, as a frame
+        // growing left or up does (FrameView.holdPlace). A frame never covers anything.
+        keepClear(doc, before) {
+            if (!before?.size) return;
+            doc.reindex();
+            const grown = [];
+            for (const item of doc.items()) {
+                const b = item.region ? null : before.get(item.id);
+                if (!b) continue;
+                const probe = new FrameView(this, item);
+                probe.refresh(item);
+                const gw = Math.max(0, probe.size.w - b.ew), gh = Math.max(0, probe.size.h - b.eh);
+                if (gw || gh) grown.push({ id: item.id, gw, gh, w: b.w, h: b.h });
+            }
+            if (!grown.length) return;
+            this.persistPlaces(doc);
+            const GAP = 40;
+            const items = new Map(doc.items().filter(i => !i.region).map(i => [i.id, i]));
+            const placeOf = (id, x, y) => {
+                const v = items.get(id)?.value;
+                return typeof v?.x === 'number' && typeof v?.y === 'number' ? { x: v.x, y: v.y } : { x, y };
+            };
+            const rects = new Map();
+            for (const [id, c] of this.cards) if (items.has(id)) rects.set(id, { ...placeOf(id, c.x, c.y), w: c.w || G.frames.CARD_W, h: c.h });
+            for (const [id, f] of this.frames) if (items.has(id) && !f.value) rects.set(id, { ...placeOf(id, f.x, f.y), w: f.size.w, h: f.size.h + G.frames.HEAD });
+            const over = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+            for (const g of grown) {
+                const r = rects.get(g.id);
+                if (!r) continue;
+                const was = { x: r.x, y: r.y, w: g.w, h: g.h };
+                r.w = g.w + g.gw;
+                r.h = g.h + g.gh;
+                const moved = new Set([g.id]);
+                const queue = [];
+                for (const [id, other] of rects) {
+                    if (id === g.id || !over(r, other) || over(was, other)) continue;
+                    const beside = other.x >= was.x + was.w;
+                    queue.push({ id, dx: beside ? r.x + r.w + GAP - other.x : 0, dy: beside ? 0 : r.y + r.h + GAP - other.y });
+                }
+                while (queue.length) {
+                    const { id, dx, dy } = queue.shift();
+                    if (moved.has(id)) continue;
+                    moved.add(id);
+                    const other = rects.get(id);
+                    other.x += dx;
+                    other.y += dy;
+                    this.setPlace(doc, items.get(id), other.x, other.y);
+                    for (const [next, q] of rects) if (!moved.has(next) && over(other, q)) queue.push({ id: next, dx, dy });
+                }
+            }
+        }
+
         // Writes the places the board gave to declarations that had none: once one is moved, all stay where they
         // are seen
         persistPlaces(doc) {
@@ -1439,10 +1506,16 @@
                     return;
                 }
                 f.drawWires();
+                // Dropped right of or below its frame, on nothing: what it goes to is added there, and the frame grows
+                // to it (a wire is its frame's, whatever it's dropped beside); on another frame or a card, or left of
+                // or above its frame, it can't go
                 if (moved && !inFrame) {
                     const other = this.frameAt(over);
-                    toast(other ? w('toast.wireLeavesFrame') : w('toast.wireStaysInFrame'));
-                    return;
+                    const r = f.body.getBoundingClientRect();
+                    if (other || over?.closest?.('.tg-card') || e.clientX < r.left || e.clientY < r.top) {
+                        toast(other ? w('toast.wireLeavesFrame') : w('toast.wireStaysInFrame'));
+                        return;
+                    }
                 }
                 // A click on a pin, or a wire dropped on empty space: what can go there, as Blueprint's actions for
                 // a pin. An input's is the value picker (what fits it); an output's the node search.

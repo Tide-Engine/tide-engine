@@ -1555,6 +1555,8 @@ TIDE_TEST(lsp_shaders_complete)
     const char *vertex = complete(SHADER_TYPES "struct Stats { float health; }\nfrag Shade($)\n{\n}\n");
     TIDE_CHECK(offers(vertex, "BoxVertex") && offers(vertex, "Vertex3") && !offers(vertex, "Stats"));
     TIDE_CHECK(!offers(vertex, "mut") && !offers(vertex, "Box") && !offers(vertex, "Pixel"));
+    // The engine's structs with a position that aren't vertices: a GUI control's flags, a sound's clip
+    TIDE_CHECK(!offers(vertex, "GUIControl") && !offers(vertex, "Sound"));
     const char *changed = complete(SHADER_TYPES "vert Wave($)\n{\n}\n");
     TIDE_CHECK(offers(changed, "mut") && offers(changed, "BoxVertex"));
     TIDE_CHECK(offers(complete(SHADER_TYPES "vert Wave(mut $)\n{\n}\n"), "BoxVertex"));
@@ -1575,6 +1577,7 @@ TIDE_TEST(lsp_shaders_complete)
     TIDE_CHECK(offers(vert, "out"));
     const char *hands = complete(SHADER_TYPES "struct FromLamp { float glow; }\nvert Wave(mut BoxVertex vertex, out $)\n{\n}\n");
     TIDE_CHECK(offers(hands, "FromLamp") && !offers(hands, "Color") && !offers(hands, "Box") && !offers(hands, "Time"));
+    TIDE_CHECK(!offers(hands, "GUIControl") && !offers(hands, "Sound") && !offers(hands, "GUITheme"));
     TIDE_CHECK(offers(complete(SHADER_TYPES "component Pixel { float x; }\n"
                                          "frag Shade(BoxVertex vertex, out Color color, Pixel $)\n{\n}\n"), "pixel"));
     const char *own = complete(SHADER_TYPES "component Pixel { float x; }\nfrag Shade(BoxVertex vertex, $)\n{\n}\n");

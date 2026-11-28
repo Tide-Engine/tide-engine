@@ -386,7 +386,7 @@
     "why.somethingElse": "something else",
     "it": "it",
     "toast.wireLeavesFrame": "A wire can't leave its frame. To use a value in other code, keep it in a component or send it with an event.",
-    "toast.wireStaysInFrame": "A wire stays inside its frame: drop it on a pin, or inside the frame to add what it goes to.",
+    "toast.wireStaysInFrame": "A wire stays with its frame: drop it on a pin, or in the frame (or right of it or under it) to add what it goes to.",
     "a.lower": "a",
     "an.lower": "an",
     "it.upper": "It",

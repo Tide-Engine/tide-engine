@@ -127,9 +127,18 @@ describe('a game made in the editor alone', { skip }, () => {
             }
             // From an arrow (a dot's place) dropped in the frame, a node found by what's typed
             async function step(from, query, wanted) {
-                // (as far on the board, whatever the zoom: a frame shown whole can be zoomed out)
-                const z = await p.evaluate(`app.board.zoom`);
-                await p.drag(from, { x: from.x - 40 * z, y: from.y + 70 * z });
+                // Right of the arrow and a little down, as code reads, where nothing is in its frame (as a person
+                // drops it), as far on the board whatever the zoom (a frame shown whole can be zoomed out)
+                const to = await p.evaluate(`(() => {
+                    const x = ${from.x}, y = ${from.y}, b = app.board, z = b.zoom;
+                    const f = [...b.frames.values()].find(f => { const r = f.body.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; });
+                    if (!f) return { x: x + 60 * z, y: y + 40 * z };
+                    const at = f.toLocal(x + 60 * z, y + 30 * z);
+                    const spot = f.freeSpot(at, { w: 240, h: 96 });
+                    const r = f.body.getBoundingClientRect();
+                    return { x: r.left + (spot.x + f.nodeX - f.origin.x + 20) * z, y: r.top + (spot.y + 16 - f.origin.y + 14) * z };
+                })()`);
+                await p.drag(from, to);
                 await until(`!!document.querySelector('.tg-node-search')`, 'the node search');
                 await p.type(query);
                 await pickIn('.tg-node-search', wanted);

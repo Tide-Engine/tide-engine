@@ -1301,5 +1301,22 @@ entity with" once it takes Wobble; the search test checks calls' summaries (one 
 Run: `tidels_tests`, `tidec_graph_*`, the model (25) and browser (12) tests, both rebuilds; Unity 66 of 66 (62 batch
 with `-nographics`, 4 on a desktop of its own).
 
-Left: tidels offers `GUIControl` and `Sound` (under More) at a shader's inputs; a big view's statements are crowded
-until "Tidy up its nodes"; a frame growing right or down (both editors) isn't kept off what's there.
+Then the three left over:
+
+- **A shader's first input offered `GUIControl` and `Sound`**: `complete_shader_header` offered every struct with a
+  field called `position`. `gpu_struct` (tidels) takes only what `vertex_dims` (check.c) accepts: fields of numbers
+  and colours, a float2 or float3 `position`, 12 fields at most; what a vert hands its frag, numbers and colours. The
+  engine's GUIControl, Sound and GUITheme are none of these (`tidels_tests`).
+- **A frame growing right or down covered what was there**: `app.edit` (page) and `TideGraphWindow.Edit` (Unity) take
+  each code frame's size before the change (as drawn, and as its nodes estimate it) and, after it, push a card or
+  frame the grown frame newly lies on: right of it when it was beside it, else under it, and what that then lies on
+  as far (`Board.keepClear` / `GraphBoard.KeepClear`), in the same edit, so one undo puts all back. Browser test "a
+  frame growing right or down pushes..." and Unity `GraphTests.AFrameGrowingPushesWhatItWouldCover`.
+- **Crowded views**: the rebuild test dropped each step 40 px left of the arrow it came from, so code went down and
+  left into what was there, which no one does. Its `step` drops right of the arrow where nothing is in the frame
+  (`freeSpot`), as a person would; the view now reads left to right. Dropping there showed a gap: a wire dropped just
+  under or right of its frame, on nothing, was refused ("A wire stays inside its frame"). It now opens the search
+  there and the frame grows to what's added (page and Unity); left of or above its frame, or on another frame or a
+  card, it's still refused (`toast.wireStaysInFrame` says where it can go).
+
+Run: `tidels_tests`, browser (13), both rebuilds; Unity 67 of 67 (63 batch, 4 on a desktop of its own).

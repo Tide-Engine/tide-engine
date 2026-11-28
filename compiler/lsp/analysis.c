@@ -10363,6 +10363,23 @@ static bool game_type_named(const char *name)
     return false;
 }
 
+// Whether a struct's fields are what the GPU reads as they are (floats, ints,
+// their vectors and colors), as a vertex's and what a vert hands its frag have
+// to be; with `vertex`, also a `position` that's a float2 or a float3, and no
+// more than a vertex's 12 fields. The engine's GUIControl and Sound have a
+// position too, and aren't one.
+static bool gpu_struct(const decl *d, const bool vertex)
+{
+    if (d->kind != DECL_STRUCT || !has_name(d) || d->fields.count == 0) return false;
+    bool placed = false;
+    for (int k = 0; k < d->fields.count; k++) {
+        const type t = d->fields.items[k].type;
+        if (!((type_is_numeric(t) && t.kind != TY_BYTE) || t.kind == TY_COLOR)) return false;
+        if (str_eq_c(d->fields.items[k].name, "position")) placed = t.kind == TY_FLOAT2 || t.kind == TY_FLOAT3;
+    }
+    return !vertex || (placed && d->fields.count <= 12);
+}
+
 // A frag's or vert's parameters, in the parentheses opened at token `open`,
 // after token `last`. The vertex comes first, a struct with a position, which
 // a vert takes mut; what each writes is `out`, a frag's pixel, its `out Color`,
@@ -10386,10 +10403,7 @@ static void complete_shader_header(completion *c, const int open, const int last
         if (!frag && !after_mut) item(c, "mut", CK_KEYWORD, "A vert changes its vertex in place", NULL, NULL);
         for (int i = 0; i < A.prog->decls.count; i++) { // What a mesh's list can hold: a struct with a position
             const decl *d = A.prog->decls.items[i];
-            for (int k = 0; d->kind == DECL_STRUCT && k < d->fields.count; k++) {
-                if (!str_eq_c(d->fields.items[k].name, "position")) continue;
-                item(c, name_for(d), CK_STRUCT, "struct", "A mesh's vertex: it has a `position`.", NULL);
-            }
+            if (gpu_struct(d, true)) item(c, name_for(d), CK_STRUCT, "struct", "A mesh's vertex: it has a `position`.", NULL);
         }
         complete_namespaces(c, false);
         return;
@@ -10417,7 +10431,7 @@ static void complete_shader_header(completion *c, const int open, const int last
         }
         for (int i = 0; i < A.prog->decls.count; i++) { // What a vert can hand its frag: a struct
             const decl *d = A.prog->decls.items[i];
-            if (d->kind == DECL_STRUCT && has_name(d)) {
+            if (gpu_struct(d, false)) {
                 item(c, name_for(d), CK_STRUCT, "struct", "What the vert writes for its frag, which reads it blended.", NULL);
             }
         }

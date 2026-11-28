@@ -1451,11 +1451,24 @@ public class GraphTests
         Assert.IsTrue(search.Entries.All(e => e.Statement));
         GraphShots.Press(window, KeyCode.Escape);
         Assert.IsNull(window.Popup);
-        // ...and one dropped outside its frame, or on another frame's pin, is told why not
+        // ...one dropped right of or under its frame, on nothing, too: the frame grows to what's added there
+        var besideIt = new Vector2(frame.worldBound.xMax + 40, frame.worldBound.center.y);
+        if (besideIt.x < board.worldBound.xMax - 20)
+        {
+            GraphShots.Drag(window, GraphShots.Middle(next), besideIt);
+            Assert.IsInstanceOf<GraphSearchPopup>(window.Popup, "a wire dropped beside its frame opens the search for it");
+            GraphShots.Press(window, KeyCode.Escape);
+            Assert.IsNull(window.Popup);
+        }
+        // ...and one dropped left of its frame, or on another frame's pin, is told why not
         text = window.Doc.Text;
-        GraphShots.Drag(window, GraphShots.Middle(next), empty);
-        Assert.IsNull(window.Popup);
-        StringAssert.Contains("stays inside its frame", window.LastSaid);
+        var left = new Vector2(frame.worldBound.xMin - 20, frame.worldBound.center.y);
+        if (left.x > board.worldBound.xMin + 20)
+        {
+            GraphShots.Drag(window, GraphShots.Middle(next), left);
+            Assert.IsNull(window.Popup);
+            StringAssert.Contains("stays inside its frame", window.LastSaid);
+        }
         window.Reveal(other.Wire("id"));
         yield return GraphShots.Settle(4);
         frame = board.Frame(f);
@@ -1744,6 +1757,42 @@ public class GraphTests
     // An input is emptied by its ×, by Delete or Backspace on it, and by Empty it in its pin's menu: what was shown in
     // it goes with it (a path's names, a literal), a node wired into it stays where it was, unwired; each is one
     // edit, undone
+    // A frame that grows right or down onto a card pushes the card out of its way (right when it's beside it, else
+    // down), in the same edit: one undo puts both back
+    [Test]
+    public void AFrameGrowingPushesWhatItWouldCover()
+    {
+        var path = Write("Clear.tidegraph", SpinFile);
+        using var logged = new Logged();
+        var window = TideGraphWindow.Open(path);
+        var board = window.Board;
+        JValue Node(int id) => GraphDocument.NodeIn(board.Frame(5).Graph, id);
+        void Put(Vector2 at) => window.Edit("Move Wobble", () => GraphDocument.SetPlace(window.Doc.Find(1), at), 1);
+
+        // Wobble's card just right of Spin's frame: a node put further right grows the frame onto it
+        var frame = board.Frame(5).World;
+        Put(new Vector2(frame.xMax + 20, frame.yMin + 40));
+        var beside = board.Card(1).World;
+        window.Edit("Move", () => Node(18).Set("x", JValue.Of(Node(18).Get("x").Number + 700)), 5);
+        frame = board.Frame(5).World;
+        var card = board.Card(1).World;
+        Assert.IsTrue(frame.xMax > beside.xMin, $"the frame grew past where the card was: {frame} {beside}");
+        Assert.IsFalse(frame.Overlaps(card), $"the card out of its way: {frame} {card}");
+        Assert.IsTrue(card.xMin > beside.xMin && card.yMin == beside.yMin, $"pushed right, at its height: {card}");
+
+        // ...and under it: a node put further down pushes it down
+        Put(new Vector2(frame.xMin + 40, frame.yMax + 20));
+        var under = board.Card(1).World;
+        window.Edit("Move", () => Node(18).Set("y", JValue.Of(Node(18).Get("y").Number + 600)), 5);
+        frame = board.Frame(5).World;
+        card = board.Card(1).World;
+        Assert.IsFalse(frame.Overlaps(card), $"the card out of its way: {frame} {card}");
+        Assert.IsTrue(card.yMin > under.yMin && card.xMin == under.xMin, $"pushed down: {card}");
+        Undo.PerformUndo();
+        Assert.AreEqual(under.position, board.Card(1).World.position, "undone with the edit that grew the frame");
+        window.Close();
+    }
+
     [Test]
     public void AnInputIsEmptiedByItsXByDeleteAndFromItsMenu()
     {

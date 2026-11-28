@@ -556,6 +556,63 @@ namespace Tide.Editor
             }
         }
 
+        // Each frame of code before an edit: where it is and its size as drawn, and its size as its nodes estimate
+        // it, so that KeepClear sees after the edit by how much it grows
+        internal Dictionary<int, (Rect drawn, Vector2 estimate)> FramesBefore()
+        {
+            var before = new Dictionary<int, (Rect, Vector2)>();
+            foreach (var pair in items)
+                if (pair.Value is GraphFrame frame && !frame.IsValue && frame.Element != null) before[pair.Key] = (frame.World, frame.Estimate());
+            return before;
+        }
+
+        // After an edit: a frame that grows right or down onto a card or a frame it didn't lie on pushes it out of
+        // the way (right when it's beside the frame, else down), and what that then lies on moves as far. Its nodes
+        // move right within it when they go left, so it grows only right and down. A frame never covers anything.
+        internal void KeepClear(Dictionary<int, (Rect drawn, Vector2 estimate)> before)
+        {
+            if (before == null || before.Count == 0) return;
+            var grown = new List<(int id, Rect was, Rect now)>();
+            foreach (var pair in before)
+            {
+                if (!items.TryGetValue(pair.Key, out var item) || !(item is GraphFrame frame) || frame.Element == null) continue;
+                var growth = Vector2.Max(Vector2.zero, frame.Estimate() - pair.Value.estimate);
+                if (growth.x <= 0 && growth.y <= 0) continue;
+                var was = pair.Value.drawn;
+                grown.Add((pair.Key, was, new Rect(was.position, was.size + growth)));
+            }
+            if (grown.Count == 0) return;
+            KeepPlaces();
+            const float gap = 40;
+            var rects = new Dictionary<int, Rect>();
+            foreach (var pair in items)
+                if (!(pair.Value is GraphFrame f && f.IsValue) && pair.Value.Element != null) rects[pair.Key] = pair.Value.World;
+            foreach (var (id, was, now) in grown)
+            {
+                rects[id] = now;
+                var moved = new HashSet<int> { id };
+                var queue = new Queue<(int id, Vector2 by)>();
+                foreach (var pair in rects)
+                {
+                    if (pair.Key == id || !now.Overlaps(pair.Value) || was.Overlaps(pair.Value)) continue;
+                    var beside = pair.Value.xMin >= was.xMax;
+                    queue.Enqueue((pair.Key, beside ? new Vector2(now.xMax + gap - pair.Value.xMin, 0) : new Vector2(0, now.yMax + gap - pair.Value.yMin)));
+                }
+                while (queue.Count > 0)
+                {
+                    var (other, by) = queue.Dequeue();
+                    if (!moved.Add(other)) continue;
+                    var r = rects[other];
+                    r.position += by;
+                    rects[other] = r;
+                    var e = items[other].Element;
+                    if (e != null) GraphDocument.SetPlace(e, r.position);
+                    foreach (var pair in rects)
+                        if (!moved.Contains(pair.Key) && r.Overlaps(pair.Value)) queue.Enqueue((pair.Key, by));
+                }
+            }
+        }
+
         // Writes where each item is into a file that didn't say: once something's moved or added, what the board
         // worked out stays put
         void KeepPlaces()
@@ -1560,8 +1617,14 @@ namespace Tide.Editor
                 return;
             }
             if (target == from) return;
-            var local = FrameLocal(frame, this.WorldToLocal(panelPosition));
-            if (local.x < 0 || local.y < 0 || local.x > frame.Size.x || local.y > frame.Size.y)
+            var boardPoint = this.WorldToLocal(panelPosition);
+            var local = FrameLocal(frame, boardPoint);
+            // Dropped right of or below its frame, on nothing: what it goes to is added there, and the frame grows to
+            // it (a wire is its frame's, whatever it's dropped beside); on another frame or a card, or left of or
+            // above its frame, it can't go
+            var world = ToWorld(boardPoint);
+            var onOther = items.Values.Any(i => i != frame && i.World.Contains(world));
+            if (local.x < 0 || local.y < 0 || onOther)
             {
                 Window.Say(WhyNotAcross(frame, null), true);
                 return;

@@ -358,14 +358,20 @@ describe('the graph editor in a browser', { skip }, () => {
         await p.key('Escape');
         await p.evaluate(`TideGraph.receive({ type: 'diagnostics', diagnostics: [] })`);
 
-        // A wire can't leave its frame, and says why
+        // A wire can't leave its frame (left of it, above it), and says why
         const before = p.text;
         const out = await dot(p, `document.querySelector('.tg-frame .tg-node.tg-data .tg-port.tg-out .tg-dot')`);
-        const frame = await p.evaluate(`(() => { const r = document.querySelector('.tg-frame').getBoundingClientRect(); return { right: r.right, bottom: r.bottom }; })()`);
-        await p.drag(out, { x: out.x, y: frame.bottom + 60 });
-        await p.until(`document.querySelector('.tg-toast.tg-toast-shown')?.textContent.includes('stays inside its frame')`, 'why the wire went nowhere');
+        const frame = await p.evaluate(`(() => { const r = document.querySelector('.tg-frame .tg-frame-body').getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; })()`);
+        await p.drag(out, { x: out.x, y: frame.top - 70 });
+        await p.until(`document.querySelector('.tg-toast.tg-toast-shown')?.textContent.includes('stays with its frame')`, 'why the wire went nowhere');
         assert.equal(p.text, before, 'nothing changed');
         assert.equal(await p.evaluate(`document.querySelectorAll('.tg-popup').length`), 0);
+        // ...but dropped under it, on nothing, it asks what to add there, as inside: the frame grows to it
+        await p.drag(out, { x: out.x, y: frame.bottom + 60 });
+        await p.until(`!!document.querySelector('.tg-node-search')`, 'the search for a wire dropped under its frame');
+        await p.key('Escape');
+        await p.until(`!document.querySelector('.tg-popup')`, 'the search closed');
+        assert.equal(p.text, before, 'nothing changed');
 
         // Renaming the parameter (a double click on its name) renames its reads
         await p.clickOn('.tg-entry-row .tg-entry-name');
@@ -1017,6 +1023,37 @@ describe('the graph editor in a browser', { skip }, () => {
 
     // What the page drew for the fixtures, in dark at zoom 1, against the files every graph editor checks itself against
     // (test/drawn/README.md): TIDE_GRAPH_DRAWN_WRITE=1 writes them. Every box's rows are in columns, My game's too.
+    test('a frame growing right or down pushes what it would cover out of its way, and what that then covers', async () => {
+        const p = await openEditor(b, { text: SPIN, schema, scratch });
+        const box = id => p.evaluate(`(() => { const b = app.board, c = b.cards.get(${id}), f = b.frames.get(${id}); const it = c || f; return { x: it.x, y: it.y, w: it.el.offsetWidth, h: it.el.offsetHeight }; })()`);
+        const over = (a, c) => a.x < c.x + c.w && c.x < a.x + a.w && a.y < c.y + c.h && c.y < a.y + a.h;
+        const settle = () => p.sleep(150);
+        // Wobble's card just right of Spin's frame: a node put further right grows the frame onto it
+        let frame = await box(5);
+        await p.evaluate(`app.edit(d => { const w = d.root.decls[0]; w.x = ${frame.x + frame.w + 20}; w.y = ${frame.y + 40}; })`);
+        await settle();
+        const beside = await box(1);
+        await p.evaluate(`app.edit(d => { const n = d.root.decls[1].body.nodes.find(n => n.id === 18); n.x += 700; })`);
+        await settle();
+        frame = await box(5);
+        let card = await box(1);
+        assert.ok(frame.w > beside.x - frame.x, `the frame grew past where the card was: ${JSON.stringify([frame, beside])}`);
+        assert.ok(!over(frame, card) && card.x > beside.x && card.y === beside.y, `the card pushed right, at its height: ${JSON.stringify([frame, card])}`);
+        // ...and under it: a node put further down pushes it down
+        await p.evaluate(`app.edit(d => { const w = d.root.decls[0]; w.x = ${frame.x + 40}; w.y = ${frame.y + frame.h + 20}; })`);
+        await settle();
+        const under = await box(1);
+        await p.evaluate(`app.edit(d => { const n = d.root.decls[1].body.nodes.find(n => n.id === 18); n.y += 600; })`);
+        await settle();
+        frame = await box(5);
+        card = await box(1);
+        assert.ok(!over(frame, card) && card.y > under.y && card.x === under.x, `the card pushed down: ${JSON.stringify([frame, card])}`);
+        // One undo puts back both the node and where the card was
+        await p.evaluate(`app.command('undo')`);
+        await settle();
+        assert.deepEqual(await box(1), under, 'undone with the edit that grew the frame');
+    });
+
     test('what it draws for spin, shapes and stars is what test/drawn has: boxes within 4 px, words and colours exactly', async () => {
         const fixtures = [['spin.tidegraph', path.join(root, 'test', 'spin.tidegraph')], ['shapes.tidegraph', path.join(root, 'test', 'shapes.tidegraph')], ['stars.tidegraph', path.join(repo, 'docs', 'playground', 'stars.tidegraph')]];
         const writing = process.env.TIDE_GRAPH_DRAWN_WRITE === '1';

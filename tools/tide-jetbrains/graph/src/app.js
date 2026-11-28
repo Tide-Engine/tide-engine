@@ -631,7 +631,13 @@
 
         edit(change) {
             if (!this.editor) return undefined;
-            const result = this.editor.edit(change);
+            // (a frame it makes grow keeps clear of what's beside it and under it)
+            const result = this.editor.edit(doc => {
+                const before = this.board?.framesBefore(doc);
+                const made = change(doc);
+                this.board?.keepClear(doc, before);
+                return made;
+            });
             this.checkSoon();
             return result;
         }

@@ -245,8 +245,11 @@ namespace Tide.Editor
             if (Doc == null || ReadError != null) return;
             Undo.IncrementCurrentGroup();
             Undo.RecordObject(state, name);
+            // (a frame it makes grow keeps clear of what's beside it and under it)
+            var before = Board?.FramesBefore();
             change();
             Doc.Reindex();
+            Board?.KeepClear(before);
             state.json = Doc.Text;
             Board?.Changed(owners);
             MyGame?.Fill();
