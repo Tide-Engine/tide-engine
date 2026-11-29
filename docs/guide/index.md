@@ -9,7 +9,7 @@ Tide is a game engine built for multiplayer first. Its simulation is determinist
 Games are written in **Tide**, a language of its own, built around an ECS. It compiles to C, and the C to native code or WebAssembly, together with the engine, so calls between your code and the engine's cost nothing.
 
 ::: warning Early days
-Tide is young, and its language changes freely until 1.0. The [language spec](../spec.md) says which parts are decided and which are still provisional.
+Tide is young, and its language changes freely until 1.0.
 :::
 
 ## The big ideas

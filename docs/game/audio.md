@@ -7,7 +7,7 @@ description: "Import WAV, Ogg Vorbis, MP3 and FLAC audio in Tide, control spatia
 Sound is presentation, like drawing: it's this machine's, and nothing of it is in the match. A view says what should be sounding as it says what should be drawn, and a local handler plays a sound when the match sends an event. Nothing in the simulation hears any of it, so a match is the same on a machine with its speakers off.
 
 ::: info
-What's here: clips as assets (WAV, Ogg Vorbis, MP3 and FLAC), `Audio.Play`, `Sound` fields and the listener, buses, `audio` declarations that filter and make sound, the device on every platform, and the microphone. See the [spec](../spec.md#audio) for the whole design and what's still open.
+What's here: clips as assets (WAV, Ogg Vorbis, MP3 and FLAC), `Audio.Play`, `Sound` fields and the listener, buses, `audio` declarations that filter and make sound, the device on every platform, and the microphone.
 :::
 
 ## Clips

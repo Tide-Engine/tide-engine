@@ -165,6 +165,6 @@ Fix diagnostics using the current compiler and relevant reference rather than gu
 
 ## References on demand
 
-The [documentation index](/llms.txt) links to clean Markdown pages. The optional [full documentation download](/llms-full.txt) is for offline searching, not required reading on every task. The [language spec](../spec.md) separates decided behavior from provisional implementation and open proposals; an open design is not an available API.
+The [documentation index](/llms.txt) links to clean Markdown pages. The optional [full documentation download](/llms-full.txt) is for offline searching, not required reading on every task.
 
 Use [Assets](../game/assets.md) for imports, [Packages](../packages/index.md) for optional dependencies and their pinned documentation, [Determinism](../multiplayer/determinism.md) for simulation constraints, and [Visibility](../game/visibility.md) for secrets and recipient state. Keep gameplay state deterministic and use Tide's math/random APIs; C reached through `extern` is trusted and can violate those guarantees.

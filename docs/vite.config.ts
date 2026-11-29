@@ -111,5 +111,5 @@ export default defineConfig(({ command }) => ({
     ],
     // Pages show code from the rest of the repo (`<<<`), and the grammar
     // comes from tools/tide-syntax.
-    server: { fs: { allow: ['..'], deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/static/admin/**'] } },
+    server: { fs: { allow: ['..'], deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/static/admin/**', '**/docs/spec.md'] } },
 }));

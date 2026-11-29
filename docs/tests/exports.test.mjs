@@ -19,6 +19,7 @@ const docs = fileURLToPath(new URL('..', import.meta.url));
 // The docs pipeline resolves source includes/static assets from docs/, like npm.
 process.chdir(docs);
 const origin = 'https://tide-engine.dev';
+const retiredSpecPaths = ['/spec', '/spec.md', '/llms-full-with-spec.txt'];
 const routes = ['/', ...pages.map(({ link }) => link)];
 const exportPath = (route) => route === '/' ? '/index.md' : `${route}.md`;
 const md = new MarkdownIt({ html: true });
@@ -55,11 +56,12 @@ function validateLinks(parsed, all, bundle = false) {
         }
         const url = new URL(href);
         if (url.origin !== origin) continue;
+        assert.ok(!retiredSpecPaths.includes(url.pathname), `${href}: no links to the spec`);
         const route = routes.find((route) => url.pathname === route || url.pathname === exportPath(route));
         if (!route) continue; // Playable pages, static downloads and other site URLs.
         assert.equal(url.pathname, exportPath(route), `${href}: docs link uses its Markdown export`);
         if (url.hash) assert.ok(all.get(route).anchors.includes(decodeURIComponent(url.hash.slice(1))), `${href}: destination anchor exists`);
-        if (bundle && !url.search) assert.equal(route, '/spec', 'included pages use offline bundle anchors');
+        if (bundle) assert.ok(url.search, `${href}: included pages use offline bundle anchors`);
     }
 }
 
@@ -172,16 +174,22 @@ async function exportsOverHttp(base, compareSource) {
     const index = md.parse(await indexResponse.text(), {});
     const indexed = destinations(index).filter((href) => routes.some((route) => href === `${origin}${exportPath(route)}`));
     assert.deepEqual(indexed.slice(2), sidebar.flatMap(({ items }) => items.map(({ link }) => `${origin}${exportPath(link)}`)), 'index follows navigation, after its two starting links');
-    for (const [filename, includeSpec] of [['/llms-full.txt', false], ['/llms-full-with-spec.txt', true]]) {
-        const response = await fetch(`${base}${filename}`);
-        assert.equal(response.status, 200);
-        const body = await response.text();
-        const parsed = { body, tokens: md.parse(body, {}), anchors: [...body.matchAll(/<a id="([^"]+)"><\/a>/g)].map(([, id]) => id) };
-        assert.equal(new Set(parsed.anchors).size, parsed.anchors.length, 'no colliding anchors between pages');
-        assert.equal(parsed.anchors.includes('doc-spec'), includeSpec);
-        validateLinks(parsed, all, true);
-        const expected = routes.filter((route) => includeSpec || route !== '/spec').flatMap((route) => fences(all.get(route).tokens));
-        assert.deepEqual(fences(parsed.tokens), expected, 'bundle contains every selected page/code block in reading order');
+    for (const href of destinations(index)) {
+        assert.ok(!retiredSpecPaths.includes(new URL(href).pathname), `${href}: no index links to the spec`);
+    }
+    const response = await fetch(`${base}/llms-full.txt`);
+    assert.equal(response.status, 200);
+    const body = await response.text();
+    const parsed = { body, tokens: md.parse(body, {}), anchors: [...body.matchAll(/<a id="([^"]+)"><\/a>/g)].map(([, id]) => id) };
+    assert.equal(new Set(parsed.anchors).size, parsed.anchors.length, 'no colliding anchors between pages');
+    assert.ok(!parsed.anchors.includes('doc-spec'));
+    validateLinks(parsed, all, true);
+    const expected = routes.flatMap((route) => fences(all.get(route).tokens));
+    assert.deepEqual(fences(parsed.tokens), expected, 'bundle contains every public page/code block in reading order');
+
+    for (const pathname of retiredSpecPaths) {
+        const { status } = await fetch(`${base}${pathname}`);
+        assert.ok(status === 404 || (pathname === '/spec.md' && status === 403), `${pathname}: spec is unavailable (HTTP ${status})`);
     }
     const zip = await fetch(`${base}/ai/tide-skill.zip`);
     assert.equal(zip.status, 200);
@@ -264,7 +272,11 @@ test('production HTTP exports are prerendered and work without the repository or
             assert.deepEqual(all.get(route).anchors, anchors, `${route}: Markdown anchors match the public HTML`);
         }
     }
-    assert.match((await fetch(`${base}/search.json`)).headers.get('content-type'), /^application\/json/);
-    assert.match((await fetch(`${base}/sitemap.xml`)).headers.get('content-type'), /xml/);
+    const search = await fetch(`${base}/search.json`);
+    assert.match(search.headers.get('content-type'), /^application\/json/);
+    assert.doesNotMatch(await search.text(), /"\/spec(?:["#])/);
+    const sitemap = await fetch(`${base}/sitemap.xml`);
+    assert.match(sitemap.headers.get('content-type'), /xml/);
+    assert.ok(!(await sitemap.text()).includes(`${origin}/spec<`));
     assert.match((await fetch(`${base}/robots.txt`)).headers.get('content-type'), /^text\/plain/);
 });

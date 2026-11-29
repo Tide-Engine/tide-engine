@@ -156,5 +156,3 @@ A mesh has at most 7 levels after the full one, each error at least the one befo
 tidec turns the game's build code into a small program, compiles it with the engine's sources, and runs it on the machine that builds, whatever the game is built for. `tide build` and `tide run` do this with the compiler they build the game with. What it made is kept in the game's `.tide/`, by everything that made it: the code, what it calls, the types it uses and the files it reads. A build where nothing of that changed runs no build code. Under `tide run`, saving a file that build code reads makes it again.
 
 Build code that runs for more than ten minutes is stopped, and the build fails. What it logs with `Debug.Log` shows as the game builds.
-
-The details, and which choices are still provisional, are in the [specification](../spec.md#build-code).

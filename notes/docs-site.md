@@ -1,5 +1,18 @@
 # The docs site
 
+## Language spec excluded from the docs site (2026-11-29)
+
+The language spec stays at `docs/spec.md` for engine development. The site
+excludes it from page discovery, and Vite denies direct access to the raw
+source in development. The sidebar, user guides and README no longer link
+to it. Search, the sitemap and Markdown exports derive from the public pages.
+The offline bundle covers all public pages, and the former bundle that
+included the spec has been retired.
+
+On Node 24.22.1, the production build and both HTTP export tests passed.
+The tests cover the retired URLs, the index and offline bundle links, and
+the absence of the spec from production search and the sitemap.
+
 ## Public demos in the gallery, and the trial samples removed (2026-11-29)
 
 The owner: "Lets make some of our prototypes demos and maybe clear some of the
@@ -2225,7 +2238,7 @@ Build notes, moved here from `AGENTS.md` as they were: what's built, what code r
   - Validation passed on Windows with Node 24.19: `npm run check` (no errors or warnings), `npm run build`, all three SEO tests, and the production access-form and admin HTTP tests. Host probes use `node:http` to send the desired Host explicitly; static fixtures are registered in the temporary deployment's adapter-node asset table, since it serves the closed set recorded at build time.
 - The site doesn't present Tide as C#-like (the owner, 2026-10-06: "we are our own language"): it's about how people find Tide, who shouldn't expect a C# clone and then see a different language. So nothing that says what Tide is calls it C#-like or measures it against C#: the home page, the introduction, a page's opening, the README, an editor extension's description. Saying what inspired it is fine, and so is a rule that names C# where it follows it, as `docs/spec.md`'s do. The pages for users state such rules themselves (operators' precedence, what a shift does), which reads better to someone who doesn't know C#.
 - The header links Docs (`docs` in `docs/src/lib/nav.ts`) to the guide, Console to https://console.tide-engine.dev/ and Discord to the community invite. All three appear in the desktop and mobile menus; documentation categories belong in the sidebar.
-- A page is in the folder of its subject, and the sidebar's groups follow the folders (`spec.md`, beside them, is its Reference):
+- A page is in the folder of its subject, and the sidebar's groups follow the folders:
   - `guide/` (Get started): what a newcomer reads first, and the demos.
   - `game/`: what a game is made of, in two groups: Simulation, the match (components, systems and their schedule, events, scenes, tasks, input), and Presentation, what one machine shows of it (views and the six other pages about drawing, below, then frags and verts, audio, local state, files, the GUI).
     - **Drawing is seven pages, cut from one** (the owner, 2026-10-08: `views.md` was 110 KB, the agents of the 2026-10-06 trial had said it was too long for a 2D game, and the session that wrote Tag grepped it for signatures where it should have read it; "split it into pages by subject, each short enough to read whole, with the first one enough for a 2D game". The owner named what the first page has and the others' subjects, and left the cut: which page each section is on, the pages' names and their order in the sidebar are Claude's picks). A section about drawing goes on the page of its subject, and a subject none of them has gets a page, so that `views.md` doesn't grow back:

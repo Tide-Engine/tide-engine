@@ -6,7 +6,7 @@ description: "Split one Tide match world across servers by position, for worlds 
 
 A match is one world on one server. A world too big for that, such as a shared canvas with thousands of players or a planet, can be split by position into regions, each simulated by its own server: a **shard**. The game is still written as one world. Entities move between shards as they move through the world, and code that reaches across a border still works.
 
-This is new, and its names and details may change ([spec](../spec.md#shards)).
+This is new, and its names and details may change.
 
 ## Turning it on
 

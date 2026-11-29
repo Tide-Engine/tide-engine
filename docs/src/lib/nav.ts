@@ -137,10 +137,6 @@ export const sidebar: Group[] = [
             { text: "A game's own network", link: '/c/network' },
         ],
     },
-    {
-        text: 'Reference',
-        items: [{ text: 'Language spec', link: '/spec' }],
-    },
 ];
 
 /** Every page, in reading order. */

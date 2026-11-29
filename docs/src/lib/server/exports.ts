@@ -211,18 +211,15 @@ export function llmsIndex(): string {
     return `# Tide Engine\n\n> Documentation for Tide's language, deterministic simulation, multiplayer and presentation.\n\n${provenance()}\n`
         + `Start with [Using Tide with AI](${siteUrl('/guide/ai.md')}) and the [quick reference](${siteUrl('/guide/ai-context.md')}).\n\n`
         + sidebar.map((group) => `## ${group.text}\n\n` + group.items.map(({ text, link }) => `- [${text}](${siteUrl(markdownPath(link))}): ${document(link).description}`).join('\n')).join('\n\n')
-        + `\n\n## Optional\n\n- [Offline documentation bundle](${siteUrl('/llms-full.txt')}): all user pages, without the language spec.\n`
-        + `- [Bundle including the spec](${siteUrl('/llms-full-with-spec.txt')}): retains Decided, Provisional and Open sections; proposals are not implemented promises.\n`
+        + `\n\n## Optional\n\n- [Offline documentation bundle](${siteUrl('/llms-full.txt')}): all user pages.\n`
         + `- [Tide skill ZIP](${siteUrl('/ai/tide-skill.zip')}): optional skill and generated short overview.\n`;
 }
 
-export function fullExport(includeSpec = false): string {
-    const selected = exportPaths.filter((at) => includeSpec || at !== '/spec');
-    const bundle = new Set(selected);
+export function fullExport(): string {
+    const bundle = new Set(exportPaths);
     return `# Tide Engine documentation\n\n${provenance()}\n`
-        + (includeSpec ? 'Includes the language spec, with its Decided, Provisional and Open labels intact.\n' : `The language spec is omitted. Read [the spec separately](${siteUrl('/spec.md')}) or download [the bundle with the spec](${siteUrl('/llms-full-with-spec.txt')}).\n`)
-        + '\n' + selected.map((at) => `- [${document(at).title}](#${pageAnchor(at)})`).join('\n')
-        + '\n\n' + selected.map((at) => {
+        + '\n' + exportPaths.map((at) => `- [${document(at).title}](#${pageAnchor(at)})`).join('\n')
+        + '\n\n' + exportPaths.map((at) => {
             const doc = document(at);
             return `---\n\nSource: ${siteUrl(markdownPath(at))}\n${doc.description}\n\n${markdownBody(at, bundle)}`;
         }).join('\n');

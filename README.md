@@ -108,8 +108,7 @@ Then, in that folder:
 for one command or argument. `tide` keeps its work in a hidden `.tide`
 folder next to your files, which you can delete any time; it's ignored by git.
 
-The [docs](https://tide-engine.dev) go through the language a topic at a time, and
-[docs/spec.md](docs/spec.md) is its full spec.
+The [docs](https://tide-engine.dev) go through the language a topic at a time.
 
 ## Packages
 

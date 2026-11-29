@@ -9,13 +9,13 @@ import { benchmarkMarkdown } from '#lib/benchmarks.ts';
 import { publicPrototypes } from '../../../prototypes.js';
 import { language, render, type Heading } from './markdown.ts';
 
-const sources = import.meta.glob(['/**/*.md', '!/node_modules/**', '!/.svelte-kit/**', '!/build/**', '!/static/**'], {
+const sources = import.meta.glob(['/**/*.md', '!/node_modules/**', '!/.svelte-kit/**', '!/build/**', '!/static/**', '!/spec.md'], {
     query: '?raw',
     import: 'default',
     eager: true,
 }) as Record<string, string>;
 
-/** `/guide/index.md` is `/guide`, `/spec.md` is `/spec`. */
+/** `/guide/index.md` is `/guide`. */
 function pathOf(file: string): string {
     return file.replace(/\.md$/, '').replace(/\/index$/, '') || '/';
 }
