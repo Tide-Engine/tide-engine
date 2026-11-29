@@ -57,7 +57,10 @@ Validation: web-release `tide_web_runtime`, `tide_platform_host_wait`, `_draw`, 
 - **No press reaches a game that isn't shown** (the gap the reveal left): from its first draw until `reveal()`, a key
   going down, a mouse button going down and a finger landing are dropped (`unseen()`); what's let go is heard, so
   nothing stays held. A program that hasn't drawn takes every press, so the platform's tests, which draw nothing, and a
-  game's very first frames are as before. `tide_web_runtime` pins it.
+  game's very first frames are as before. What the page's own script sends (`isTrusted` false: a test's or an
+  embedding page's made-up events) is heard all the same: it's no player's, and the platform's tests that draw and
+  send keys raced the reveal on CI's macOS, whose software WebGPU makes the first whole frame late
+  (`tide_platform_web_stats`, run 46278466969). `tide_web_runtime` pins it.
 
 ## The game is unseen until its first whole frame (2026-11-29)
 

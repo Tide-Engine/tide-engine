@@ -205,9 +205,10 @@
     if (canvas) canvas.style.opacity = '0';
     // Nor does it take a press meanwhile, once it has drawn: a tap on a game nobody sees would press what's under it,
     // as Play on a menu the player hasn't seen yet. What's let go is still heard, so nothing stays held. A program
-    // that hasn't drawn has nothing unseen to press, and one that never draws takes every press.
+    // that hasn't drawn has nothing unseen to press, and one that never draws takes every press. What the page's
+    // own script sends (an event it made: isTrusted false) is heard: that's no player's, and it knows what it does.
     let seen = false, drawnOnce = false;
-    const unseen = () => !seen && drawnOnce;
+    const unseen = event => !seen && drawnOnce && !(event && event.isTrusted === false);
     function reveal() {
         seen = true;
         if (loader) loader.style.transition = 'none';
@@ -384,7 +385,7 @@
         return field;
     }
     addEventListener('keydown', event => {
-        if (unseen()) return; // The game isn't shown yet (reveal)
+        if (unseen(event)) return; // The game isn't shown yet (reveal)
         onKey(event, 1);
         onType(event);
         // A key press is when the browser gives the cursor's lock (see below):
@@ -489,7 +490,7 @@
     }
     canvas.addEventListener('mousemove', onMouseMove);
     canvas.addEventListener('mousedown', event => {
-        if (unseen()) return;
+        if (unseen(event)) return;
         onMouseMove(event);
         mouse.buttons |= buttonBit[event.button] || 0;
         mouse.tapped |= buttonBit[event.button] || 0;
@@ -600,7 +601,7 @@
     function onTouch(event, phase) {
         if (event.pointerType !== 'touch') return;
         event.preventDefault();
-        if (unseen() && phase === 0) return; // A finger on a game that isn't shown yet: none of its touch is heard
+        if (unseen(event) && phase === 0) return; // A finger on a game that isn't shown yet: none of its touch is heard
         const rect = canvas.getBoundingClientRect();
         const touch = {
             phase,

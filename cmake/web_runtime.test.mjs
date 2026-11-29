@@ -257,6 +257,8 @@ test('web pages keep the canvas unseen until the first whole frame, and fade it 
     assert.equal(gate.unseen(), false, 'a program that has drawn nothing takes a press');
     gate.drew();
     assert.equal(gate.unseen(), true, "one that drew, and isn't shown yet, takes none");
+    assert.equal(gate.unseen({ isTrusted: true }), true, "...from the player");
+    assert.equal(gate.unseen({ isTrusted: false }), false, "but what the page's own script sends is heard");
     gate.reveal();
     assert.equal(gate.unseen(), false, 'shown, it takes them again');
 });
