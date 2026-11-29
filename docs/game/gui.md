@@ -302,7 +302,7 @@ Navigation is built in. Tab and Shift+Tab move the focus between widgets in decl
 
 Call `GUI.FocusNext()` conditionally immediately before the control that should receive focus, such as a search field when opening a menu. It selects the next enabled control. `GUI.ClearFocus()` gives the keyboard and gamepad back; a valid number edit is kept when its field next runs.
 
-The arrows, the d-pad and the left stick only start moving the focus while no match reads the devices, so a button on a HUD never takes the d-pad from the player: there, Tab starts it. A menu that's up over a match says so, every frame it is, and they start it there too:
+The arrows, the d-pad and the left stick only start moving the focus while the game isn't playing with them, so a button on a HUD never takes the d-pad from the player: there, Tab starts it. The game plays with them when the match reads the devices, or when a view reads the arrows, the d-pad or the left stick, itself or through the functions it calls, as a game whose play is all in its views does. A view that starts with `if (...) return;` tests of its state, as `if (!play.on) return;`, plays with them only on the frames it gets past them. A menu that's up over a game says so, every frame it is, and they start it there too:
 
 ```csharp
 view Paused(Pause pause)

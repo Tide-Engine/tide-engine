@@ -926,6 +926,8 @@ typedef struct decl {
     bool uses_fetch;      // Awaits Web.Fetch itself: its task's frame keeps the fetch's ticket
     unsigned awaits_store; // Awaits Storage.Load (1) or Storage.List (2) itself: its frame keeps the request and answer
     bool uses_gpu_read;   // Awaits a GPU list's Read or ReadCount itself: its task's frame keeps the read's ticket
+    bool steers;          // Reads what moves the GUI's focus (the arrows, the d-pad, the left stick), directly or through
+                          // helpers: a view that does plays with them, so they don't start moving the focus
     bool frame_time;      // Reads Frame.dt, directly or through helpers: this machine's local state has it
     loc frame_time_at;
     bool rolls;           // Rolls with Random.NextInt and the like, directly or through helpers: it's handed a generator

@@ -357,6 +357,38 @@ TIDE_TEST(gui_navigate_lets_the_arrows_start_under_a_match)
     TIDE_CHECK(find("card 2 focused", 0) != NULL);
 }
 
+// A view that reads the arrows or the d-pad, itself or through a function,
+// plays with them: they don't start moving the focus while it runs, as when the
+// match reads them. Tab and GUI.Navigate() still do.
+TIDE_TEST(gui_a_view_that_walks_with_the_arrows_keeps_them)
+{
+    start();
+    local.Menu.walking = true;
+    frame();
+    press(&devices.keyboard.upArrow);
+    TIDE_CHECK(local.Menu.walked == 1 && find("card 2 focused", 0) == NULL);
+    press(&devices.gamepad.dpad.up);
+    TIDE_CHECK(local.Menu.walked == 2 && find("card 2 focused", 0) == NULL);
+    // ...but for a menu that says it's up
+    local.Menu.menuUp = true;
+    frame();
+    press(&devices.keyboard.upArrow); // Back from nothing: the last one
+    TIDE_CHECK(find("card 2 focused", 0) != NULL);
+    press(&devices.keyboard.escape);
+    local.Menu.menuUp = false;
+    frame();
+    TIDE_CHECK(gui.focus == 0);
+    press(&devices.keyboard.tab); // Tab starts it
+    TIDE_CHECK(gui.focus != 0);
+    press(&devices.keyboard.escape);
+    TIDE_CHECK(gui.focus == 0);
+    // Once it stops running, they start the focus again
+    local.Menu.walking = false;
+    frame();
+    press(&devices.keyboard.upArrow);
+    TIDE_CHECK(find("card 2 focused", 0) != NULL);
+}
+
 TIDE_TEST(gui_disabled_blocks_stop_controls)
 {
     start();

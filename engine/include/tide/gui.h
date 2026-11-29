@@ -382,7 +382,7 @@ typedef struct tide_gui {
     uint32_t keys;         // Navigation keys held (see gui.c)
     uint32_t keys_pressed; // ...that went down this frame
     tide_typed text;
-    bool game_input; // tide_gui_hide ran since the last frame: the game reads the devices
+    bool game_input; // tide_gui_hide or tide_gui_game_steers ran since the last frame: the game reads the devices
     bool nav_arrows; // The arrows and d-pad can move the focus this frame
     bool back;       // Escape or the east button went down, and didn't stop typing
     // As the view that's running reads them: what changed since last frame,
@@ -561,6 +561,12 @@ void tide_gui_hide(tide_gui *g, tide_devices *devices);
 
 // ---------------------------------------------------------------------------
 // For generated code
+
+// A view that reads the arrows, the d-pad or the left stick (itself or through
+// the functions it calls) ran: the game plays with them, as when the match
+// reads the devices (tide_gui_hide), so they don't start moving the focus next
+// frame. Tab still does, and GUI.Navigate() lets them that frame.
+void tide_gui_game_steers(tide_gui *g);
 
 // Before each view runs: `view` tells the views apart, from 1. The devices it
 // reads are the frame's, less what the GUI uses and what the other views

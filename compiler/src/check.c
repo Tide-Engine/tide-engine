@@ -1491,11 +1491,44 @@ static const char *window_value(const decl *record, const field *f)
     return str_eq_c(f->name, "startPosition") ? "a touch's start position" : "a touch's position";
 }
 
+// Whether `f` of the device record `record`, or all of it when `f` is NULL,
+// is one of what moves the GUI's focus: the arrows, the d-pad, the left stick.
+static bool moves_focus(const decl *record, const field *f)
+{
+    if (str_eq_c(record->name, "Dpad")) return true;
+    if (!f) return false; // A whole keyboard or gamepad: what's read of it counts as it's read
+    if (str_eq_c(record->name, "Gamepad")) return str_eq_c(f->name, "dpad") || str_eq_c(f->name, "leftStick");
+    if (!str_eq_c(record->name, "Keyboard")) return false;
+    return str_eq_c(f->name, "upArrow") || str_eq_c(f->name, "downArrow") || str_eq_c(f->name, "leftArrow")
+           || str_eq_c(f->name, "rightArrow");
+}
+
+// The code being checked reads `e`, a device value or record (`whole`): if
+// it's, or it's in, one of what moves the GUI's focus, the code steers with
+// it (decl.steers), whichever machine's devices they are.
+static void note_steering(const checker *c, const expr *e, const bool whole)
+{
+    decl *code = reading_code(c);
+    if (!code || code->steers) return;
+    if (whole && e->type.kind == TY_RECORD && moves_focus(e->type.decl, NULL)) {
+        code->steers = true;
+        return;
+    }
+    for (const expr *x = e; x->kind == E_MEMBER || x->kind == E_INDEX; x = x->object) {
+        if (x->kind != E_MEMBER || !x->field || x->object->type.kind != TY_RECORD) continue;
+        if (moves_focus(x->object->type.decl, x->field)) {
+            code->steers = true;
+            return;
+        }
+    }
+}
+
 // `e` names a device value, like 'devices.keyboard.space': match code reads
 // it. Reads of this machine's `Devices` don't count.
 static void note_device_member(const checker *c, const expr *e)
 {
     decl *code = reading_code(c);
+    note_steering(c, e, false);
     if (!code || reads_this_machine(e)) return;
     const decl *record = e->object->type.decl;
     if (e->field->window && !code->position_at.line) {
@@ -1511,7 +1544,9 @@ static void note_device_member(const checker *c, const expr *e)
 // in it counts as read.
 static void note_device_value(const checker *c, const expr *e, const type t)
 {
-    if (!device_group_type(t) || reads_this_machine(e)) return;
+    if (!device_group_type(t)) return;
+    note_steering(c, e, true);
+    if (reads_this_machine(e)) return;
     leaf_range r;
     if (device_range(c->prog, e, &r)) note_device_range(c, r, true);
     else note_device_places(c, t.decl, NULL);
@@ -26402,6 +26437,21 @@ static void check_audio_sizes(const checker *c)
     }
 }
 
+// Code that calls a function that steers (reads the arrows, the d-pad or the
+// left stick) steers too.
+static void check_steering_calls(const checker *c)
+{
+    for (bool changed = true; changed;) {
+        changed = false;
+        for (int i = 0; i < c->calls.count; i++) {
+            const call_site *site = &c->calls.items[i];
+            if (!site->to->steers || site->from->steers) continue;
+            site->from->steers = true;
+            changed = true;
+        }
+    }
+}
+
 static void check_frame_time_calls(const checker *c)
 {
     for (bool changed = true; changed;) {
@@ -28380,6 +28430,7 @@ bool check(program *prog)
     check_render_resource_calls(&c);
     check_io_calls(&c);
     check_frame_time_calls(&c);
+    check_steering_calls(&c);
     settle_grid_functions(&c);
     settle_gpu_list_writes(&c);
     check_gpu_only_calls(&c);

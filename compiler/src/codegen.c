@@ -12818,6 +12818,7 @@ static bool blend_prev_words(const gen *g, const decl *d, sb *words);
 #define GUARD_TERMS_MOST 32
 static int system_guard_terms(const decl *sys, const expr **terms);
 static int leading_plain_returns(const decl *sys);
+static int view_steers_from(const decl *sys);
 // A view's rows made when its code first reaches them (lane_reads_codegen.inc)
 static bool view_rows_lazy(const gen *g, const decl *sys);
 static int view_rows_from(const decl *sys);
@@ -18103,6 +18104,9 @@ static void gen_system_body_variant(gen *g, const decl *sys, const body_variant 
     if (sys->is_view || !sys->is_local) line(g, o, "(void)tide_w;");
     if (sys->is_view || sys->is_local) line(g, o, "(void)tide_l;");
     if (sys->is_view) line(g, o, "(void)tide_draw; (void)tide_ui; (void)tide_seed;");
+    // It plays with the arrows, the d-pad or the left stick: they don't start moving the GUI's focus next frame
+    const int steers_from = sys->is_view && sys->steers ? view_steers_from(sys) : -1;
+    if (steers_from == 0) line(g, o, "tide_gui_game_steers(tide_ui);");
     if (sys->is_handler) line(g, o, "(void)%s;", trigger_cname(g, sys));
     for (int i = 0; i < sys->params.count; i++) {
         const param *p = &sys->params.items[i];
@@ -18136,6 +18140,7 @@ static void gen_system_body_variant(gen *g, const decl *sys, const body_variant 
     const int statements = sys->body->stmts.count - (destroying ? 1 : 0);
     for (int i = 0; i < statements; i++) {
         if (causal_after && i == causal_after) gen_causal_local(g, sys, causal_path.data);
+        if (steers_from > 0 && i == steers_from) line(g, o, "tide_gui_game_steers(tide_ui);");
         if (sys->preparation_cpu) gen_worker_checkpoint(g);
         if (lazy_rows && i == rows_from) { // Its queries' rows, which its code names from here on
             for (int k = 0; k < sys->params.count; k++) {

@@ -33,6 +33,16 @@ make it proper". Every pick below is Claude's (Provisional in the spec).
   the platform's (`notes/standard-host.md`, `notes/web.md`, `notes/android-and-mingw.md`).
 - **`Screen` in an input's `Sample`** stays refused, as every frame value is (a sample isn't a frame); its note now
   says to keep what's needed in a local singleton the `Sample` takes (`tidec_error_screen_in_sample`).
+- **A view that plays with the arrows keeps them** (the owner, 2026-11-29: "go", on the recommendation that a game
+  whose play is in its views, as Underfoot's, shouldn't have to make every HUD button take no focus). The checker
+  marks code that reads the arrows, the d-pad or the left stick (`decl.steers`: `note_steering` from
+  `note_device_member` and `note_device_value`, whatever machine's devices; a whole `Dpad` counts, a whole keyboard
+  or gamepad doesn't, but what's read of its copy does), and `check_steering_calls` passes it to callers. A view
+  with it calls `tide_gui_game_steers(tide_ui)` (sets `game_input`, as `tide_gui_hide` does), after the
+  `if (<test>) return;` statements it starts with whose tests read alone and read no devices (`view_steers_from`,
+  `row_lanes_codegen.inc`), so a play view turned away while a menu's up leaves the arrows to it. `GUI.Navigate()`
+  and Tab as before. `tidec_e2e_gui`'s `gui_a_view_that_walks_with_the_arrows_keeps_them`. The Rooms package reads
+  none of them.
 - Still not for a second finger: nothing. Not for anyone yet: a GUI widget's own round shape beside a control's
   (buttons are rects), and hover by a finger that isn't the pointer or the stand-in, which a finger doesn't have.
 

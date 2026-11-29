@@ -214,6 +214,35 @@ static int leading_plain_returns(const decl *sys)
     return n;
 }
 
+// Whether `e`, a test that reads alone, reads any of the devices.
+static bool test_reads_devices(const expr *e)
+{
+    if (!e) return false;
+    switch (e->kind) {
+    case E_MEMBER:
+        return (e->object->type.kind == TY_RECORD && e->object->type.decl->device_group) || test_reads_devices(e->object);
+    case E_UNARY: case E_BINARY: return test_reads_devices(e->lhs) || test_reads_devices(e->rhs);
+    case E_CONDITIONAL: return test_reads_devices(e->cond) || test_reads_devices(e->lhs) || test_reads_devices(e->rhs);
+    default: return false;
+    }
+}
+
+// Where a view that steers (decl.steers) tells the GUI so: after the `if (<test>) return;` statements its code
+// starts with, which read neither the devices nor call anything, so a view that has nothing to do this frame (a
+// game's play, while its menu is up) leaves the arrows to the GUI.
+static int view_steers_from(const decl *sys)
+{
+    int n = 0;
+    for (int i = 0; i < sys->body->stmts.count; i++, n++) {
+        const stmt *s = sys->body->stmts.items[i];
+        if (s->kind != S_IF || s->else_stmt || !s->cond || !s->then_stmt) return n;
+        const stmt *then = s->then_stmt;
+        if (then->kind == S_BLOCK && then->stmts.count == 1) then = then->stmts.items[0];
+        if (then->kind != S_RETURN || then->value || !reads_alone(s->cond) || test_reads_devices(s->cond)) return n;
+    }
+    return n;
+}
+
 // A view's guard. A view that runs for each entity gathers, blends and corrects what it reads of the entity's
 // components before its code runs, so one that goes through a thousand entities to act on six pays for a
 // thousand. Where its code starts with `if (...) return;` tests of what a frame doesn't change, the row's tests

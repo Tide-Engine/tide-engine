@@ -1343,6 +1343,11 @@ bool tide_gui_cursor_lock(const tide_gui *g)
     return g->cursor_lock && !g->modal; // A modal's widgets need the pointer
 }
 
+void tide_gui_game_steers(tide_gui *g)
+{
+    if (g) g->game_input = true;
+}
+
 void tide_gui_hide(tide_gui *g, tide_devices *d)
 {
     g->game_input = true;

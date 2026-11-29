@@ -1374,7 +1374,8 @@ static void build_signatures(void)
             animate_from_doc);
     add_gui("GUI", "Navigate", T_NONE, "tide_gui_navigate", "", 0,
             "A menu is up: the arrows, the d-pad and the left stick can start moving the focus between widgets, "
-            "though the match reads the devices. Without it they only move a focus that's there, which Tab starts, "
+            "though the game plays with them (the match reads the devices, or a view reads them). Without it they "
+            "only move a focus that's there, which Tab starts, "
             "so they never take a HUD's button away from the game. Call it every frame the menu is up.");
     add_gui("GUI", "SetTheme", T_NONE, "tide_gui_set_theme_value", "GUITheme theme", 0,
             "How the GUI's own widgets look from here on: in this view and the ones after it, until it's set again "
