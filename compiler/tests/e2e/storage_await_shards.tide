@@ -17,6 +17,10 @@ component Mover
     int id;
     int got;   // What its task's load gave: its id + 1 bytes
     int tries; // Tasks that got to their end
+    // 0 until its first tick, which saves its key; then the tick its task asks for it back, two after; -1 once asked.
+    // By the mover's own ticks, not the world's: a mover the root's start spawned is on its way to its region for a
+    // tick or more, as many as that region's server runs before the message reaches it (more after a slow start)
+    int fetchAt;
 }
 
 scene Main { }
@@ -44,7 +48,15 @@ async void Fetch(mut Mover m, string key)
 
 system Move(mut Mover m, Time time)
 {
-    if (time.tick == 1) Storage.Save($"mover/{m.id}", Bytes(m.id + 1));
-    if (time.tick == 3) Fetch(m, $"mover/{m.id}");
+    if (m.fetchAt == 0)
+    {
+        Storage.Save($"mover/{m.id}", Bytes(m.id + 1));
+        m.fetchAt = time.tick + 2;
+    }
+    else if (m.fetchAt > 0 && time.tick >= m.fetchAt)
+    {
+        m.fetchAt = -1;
+        Fetch(m, $"mover/{m.id}");
+    }
     m.position += m.velocity * time.dt;
 }

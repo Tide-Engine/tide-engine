@@ -1,5 +1,44 @@
 # Shards: one world across servers
 
+## `tide_server_shards_store` failed now and then: the fixture took a tick for granted (2026-11-29)
+
+**What failed.** CI's linux-x64 release run 46278466969 (job 141395245443) failed with "after a killed
+server went on: mover 0's save isn't in .../store/Tide/store: no folder". Its Windows run of 2026-11-28
+(job 140985404344) failed the same way, but in the first run, the one that stops by itself and is never
+killed. So no journal or recovery was involved, and nothing was lost between the journal and the store.
+No mover save was ever asked for. It failed 1 in 40 looped runs on Windows debug.
+
+**Cause.** `storage_await_shards.tide` saved at `time.tick == 1` and loaded at `== 3`. The root's start
+spawns the movers, they run tick 0 on the root, and the root hands them off at that tick's end. Their
+`ARRIVE`s reach the left region at the orchestrator's next round, which comes after each update's ticks
+(`tide_shards_update`). A server's first update runs every tick due since the world was made, and before
+that update `tide_serve` settles the store and writes the start's checkpoint, syncing both. With one
+tick due, the left has the movers by its tick 1. With two or more due (a slow sync on CI's disks, or this
+machine's debug build writing to stderr), the left runs tick 1 empty, the movers arrive at tick 3 or
+later, and no `Move` ever runs at tick 1. A temporary 50 ms pause before the first update made it fail
+every time. The orchestrated e2e tests step 1/120 s at a time, so they always had one tick due.
+
+The design doesn't promise otherwise (spec, Shards, Decided: "Results depend on when messages crossed
+between shards"). How many ticks an entity takes between shards depends on how many ticks each server
+runs per update. Delivering one round inside `tide_shards_create` was tried and doesn't help: it
+delivers only the CONFIG, as the start hands nothing off until tick 0 ends. Handing the start's entities
+off before tick 0 would take the movers' first tick off the root, which `shards.tide`'s bags rely on.
+
+**Fix (tests only).**
+- The fixture saves on the first tick a mover runs, wherever that is, and loads two of its ticks later
+  (`Mover.fetchAt`: 0, then that tick, then -1 once asked). In the orchestrated tests that's still a
+  save on tick 1 and a load on tick 3, as `until_waiting` expects. On the server the save is made at
+  the root's tick 0, and the load whenever the mover next runs.
+- `server_store.mjs` no longer kills 1.5 s after the start. It kills once all eight saves are on the
+  disk, which the store does only after their ticks' records are kept. Then it removes them, so the run
+  that goes on has to save them again from the ticks it replays. The killed run's only checkpoint is its
+  start's (the next is a minute on, and nothing reshapes without `--shard-most`), so those ticks are
+  always in the journal. With `carry_again` skipped, the test now fails with the same message CI gave.
+  Before, the saves the killed process had written were still on the disk and hid that.
+
+Windows debug, looped at below-normal priority, two at a time: before, 39 of 40 passed; after, 100
+of 100. `tidec_e2e_storage_await_shards` passes 5 of 5. Linux and the web build of the fixture are CI's.
+
 ## Exact-build recovery, sealed upgrades and the store across a crash (2026-11-20)
 
 The engine review found two things. A checkpoint with no journal record since
@@ -165,7 +204,9 @@ crash) and listed under Picks below.
   a server): the start's save and the eight movers' are under
   `<folder>/store/Tide/store` after a run that stopped, and after a killed
   server went on from its journal. This is the platform's real provider and
-  its flush.
+  its flush. Since 2026-11-29 (the section at the top) the server is killed
+  once the saves are on the disk, and they're removed before it goes on, so
+  going on must write them again.
 - Windows ASan: those, with `tidec_e2e_shards`, `_shards_players`,
   `_shards_visibility`, `_storage`, `_storage_await`, `_storage_await_hidden`,
   `_managed_store`, `_managed_store_shards`, `tide_server_shards` and

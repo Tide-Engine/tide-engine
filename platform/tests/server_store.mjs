@@ -1,7 +1,7 @@
 // A sharded world's dedicated server whose match uses the store (Storage.Save, await Storage.Load), with
 // --shard-journal: the store is the journal folder's own `store`, so the folder is all of the world; what the
 // world's start and its ticks saved is there once the server has stopped, and again after a server killed
-// outright has gone on from its journal.
+// outright once its saves were on the disk, with them removed, has gone on from its journal.
 import { spawn } from 'node:child_process';
 import { createSocket } from 'node:dgram';
 import { once } from 'node:events';
@@ -33,15 +33,21 @@ function serve(frames) {
   return current = { server, output: () => output, ended: once(server, 'close') };
 }
 
-// What the world saved: its start's key, and each mover's, of its id + 1 bytes
-function checkStore(when) {
+// What the world saved: its start's key, and each mover's, of its id + 1 bytes. The first that's missing, or nothing.
+function missing() {
   const kept = join(folder, 'store', 'Tide', 'store');
   const size = name => existsSync(join(kept, name)) ? statSync(join(kept, name)).size : -1;
-  if (size('started.bin') !== 4) throw new Error(`${when}: the start's save isn't in ${kept}: ${existsSync(kept) ? readdirSync(kept) : 'no folder'}`);
+  if (size('started.bin') !== 4) return `the start's save isn't in ${kept}: ${existsSync(kept) ? readdirSync(kept) : 'no folder'}`;
   for (let id = 0; id < 8; id++) {
     if (size(join('mover', `${id}.bin`)) !== id + 1)
-      throw new Error(`${when}: mover ${id}'s save isn't in ${kept}: ${existsSync(join(kept, 'mover')) ? readdirSync(join(kept, 'mover')) : 'no folder'}`);
+      return `mover ${id}'s save isn't in ${kept}: ${existsSync(join(kept, 'mover')) ? readdirSync(join(kept, 'mover')) : 'no folder'}`;
   }
+  return null;
+}
+
+function checkStore(when) {
+  const gone = missing();
+  if (gone) throw new Error(`${when}: ${gone}`);
 }
 
 try {
@@ -52,15 +58,21 @@ try {
   if (code !== 0 || !first.output().includes('is sealed in')) throw new Error(`the first run (${code}): ${first.output()}`);
   checkStore('after a run that stopped');
   if (!readdirSync(folder).includes('checkpoint')) throw new Error(`no checkpoint beside the store: ${readdirSync(folder)}`);
-  // Anew, killed outright once its ticks have saved, then gone on with: the saves are there, whichever of them
-  // the killed server's disk had
+  // Anew, killed outright once its ticks have saved (their records kept, as the store hears of a tick only then),
+  // then gone on with: the saves are there after the ticks that made them are run again
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(folder);
   const killed = serve(1000000);
-  await new Promise(resolve => setTimeout(resolve, 1500));
-  if (!killed.output().includes('sharded world of 2 regions')) throw new Error(`the killed run: ${killed.output()}`);
+  let running = true;
+  killed.ended.then(() => { running = false; });
+  while (running && missing()) await new Promise(resolve => setTimeout(resolve, 10));
+  if (timedOut) throw timedOut;
+  if (!running || !killed.output().includes('sharded world of 2 regions')) throw new Error(`the killed run: ${killed.output()}`);
   killed.server.kill('SIGKILL');
   await killed.ended;
+  // As a crash could have kept them from the disk: the saving ticks are in the journal (its only checkpoint is the
+  // start's, as the next is a minute on and nothing reshapes without --shard-most), so going on saves them again
+  rmSync(join(folder, 'store', 'Tide', 'store', 'mover'), { recursive: true, force: true });
   const again = serve(200);
   const [recovered] = await again.ended;
   if (timedOut) throw timedOut;
