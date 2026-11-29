@@ -104,6 +104,16 @@ void tide_storage_take(tide_storage *to, tide_storage *from);
 void tide_storage_take_writes(tide_storage *to, tide_storage *from);
 void tide_storage_free(tide_storage *s);
 
+// How far a world's requests went (where it's bound), and back to there: a sharded tick that runs again
+// (gen_shard_tick) puts the world back as the tick found it, and with it what its run asked, so the store hears
+// only what the run that stands asks. Nothing where the world isn't bound.
+typedef struct tide_storage_mark {
+    tide_storage *store;
+    uint32_t count, size;
+} tide_storage_mark;
+tide_storage_mark tide_storage_marked(const void *world);
+void tide_storage_rewind(tide_storage_mark mark);
+
 // What a load or a listing found, as the message a tick takes: its first byte is this, which no shard message's is.
 #define TIDE_STORED_MESSAGE 0xF0u
 

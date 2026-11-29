@@ -658,6 +658,7 @@ static void gen_shard_unload(gen *g)
 // doesn't own, the world goes back to how the tick found it and the tick runs
 // again without that code, until a run touches nothing it shouldn't. Each run
 // is the same on the server and its players, so they agree with nothing sent.
+// What a run thrown away asked of the store or heard locally goes with it.
 // Then what waited is asked for, and what left the region moves.
 static void gen_shard_tick(gen *g)
 {
@@ -671,6 +672,8 @@ static void gen_shard_tick(gen *g)
               "    tide_text_use(&w->heap, NULL); // Its lists are read in its own heap, whatever world this thread ran last\n"
               "    tide_shard_apply_shared(w); // The root's fields of singletons holding [Native] state, whatever was written here\n"
               "    tide_shard_tick t = {0};\n    tide_world before = {0};\n    tide_world_copy(&before, w);\n");
+    // What a run asked of the store goes back with the world: the store hears only the run that stands
+    if (prog->uses_storage) sb_put(o, "    const tide_storage_mark asked = tide_storage_marked(w);\n");
     if (hears) {
         sb_put(o, "    const uint32_t heard_size = tide_listening ? tide_listening->size : 0u;\n"
                   "    const uint32_t heard_count = tide_listening ? tide_listening->count : 0u;\n"
@@ -687,6 +690,7 @@ static void gen_shard_tick(gen *g)
               "            tide_shard_note_dropped(t.noted_count);\n            break;\n        }\n"
               "        tide_shard_tick_again(&t);\n"
               "        tide_world_copy(w, &before);\n");
+    if (prog->uses_storage) sb_put(o, "        tide_storage_rewind(asked);\n");
     if (hears) {
         sb_put(o, "        if (tide_listening) {\n"
                   "            tide_listening->size = heard_size;\n            tide_listening->count = heard_count;\n"

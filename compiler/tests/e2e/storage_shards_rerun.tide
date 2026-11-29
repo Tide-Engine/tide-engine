@@ -1,0 +1,50 @@
+// A save made by code that then waits on the border (tests/e2e/storage_shards_rerun_test.c, on the engine's
+// orchestrator): the left's bank pays the right's through the World, which this shard doesn't own, so the tick runs
+// again without that code, and the run that saved is thrown away. Only what the tick that stands saved is kept.
+
+settings
+{
+    shards = true;
+    reach = 4;
+}
+
+component Bank { [Position] float2 position; int coins; }
+
+component Payer
+{
+    Entity to;
+    int next;  // The tick it pays at next
+    int saves; // Saves the world kept: one for each payment
+    int first; // The tick of the first
+}
+
+scene Main { }
+
+event(Spawned) Setup(with Main)
+{
+    var right = Spawn(Bank { position = float2(20, 0), coins = 100 });
+    // Well after the root has handed both banks to their regions
+    Spawn(Bank { position = float2(-20, 0), coins = 100 }, Payer { to = right, next = 30 });
+}
+
+// Four bytes: the tick it was saved at
+List<byte> Stamp(int tick)
+{
+    mut List<byte> made = [];
+    for (var i = 0; i < 4; i++) made.Add(byte((tick >> (i * 8)) & 255));
+    return made;
+}
+
+system Pay(mut Payer p, mut World world, Time time, with Bank)
+{
+    if (time.tick < p.next || p.saves >= 6) return;
+    // Saved first: a run that changes the right's bank and is thrown away has asked for it already
+    Storage.Save($"paid/{time.tick}", Stamp(time.tick));
+    if (p.saves == 0) p.first = time.tick;
+    p.saves += 1;
+    p.next = time.tick + 8;
+    Bank mine = world.Get<Bank>(this);
+    world.Set<Bank>(this, Bank { position = mine.position, coins = mine.coins - 1 });
+    Bank theirs = world.Get<Bank>(p.to);
+    world.Set<Bank>(p.to, Bank { position = theirs.position, coins = theirs.coins + 1 });
+}
