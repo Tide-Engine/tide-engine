@@ -7150,6 +7150,24 @@ tide_float2 tide_platform_screen_scale(void)
     return window_scale();
 }
 
+tide_rect tide_platform_safe_area(void)
+{
+    const float width = (float)screen_width, height = (float)screen_height;
+    float insets[4] = {0};
+    if (headless) memcpy(insets, headless_run.insets, sizeof insets);
+    else if (!embedded) tide_window_safe_insets(insets);
+    for (int edge = 0; edge < 4; edge++) {
+        if (!(insets[edge] > 0.0f)) insets[edge] = 0.0f;
+        const float most = edge % 2 ? height : width;
+        if (insets[edge] > most) insets[edge] = most;
+    }
+    const float left = insets[0], top = insets[1];
+    const float right = width - insets[2] > left ? width - insets[2] : left;
+    const float bottom = height - insets[3] > top ? height - insets[3] : top;
+    if (right - left < 1.0f || bottom - top < 1.0f) return (tide_rect){0.0f, 0.0f, width, height};
+    return (tide_rect){left, top, right - left, bottom - top};
+}
+
 bool tide_platform_gpu_culling(void)
 {
     static int wanted = -1; // TIDE_GPU_CULLING=0 leaves it to the CPU, for comparing the two

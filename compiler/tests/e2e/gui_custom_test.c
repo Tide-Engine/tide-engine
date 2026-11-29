@@ -30,6 +30,35 @@ static void start(void)
     frame();
 }
 
+// Screen.safeArea is what the host said, inside the screen; a round control
+// that takes no focus is pressed in its oval, and Tab passes it by.
+TIDE_TEST(gui_custom_reads_the_safe_area_and_presses_a_round_control)
+{
+    start();
+    TIDE_CHECK(local.Menu.safe.x == 0 && local.Menu.safe.width == 800 && local.Menu.safe.height == 600);
+    gui.safe_area = (tide_rect){44, 0, 800 - 44 - 30, 600 - 20};
+    frame();
+    frame();
+    TIDE_CHECK(local.Menu.safe.x == 44 && local.Menu.safe.y == 0 && local.Menu.safe.width == 726 && local.Menu.safe.height == 580);
+    // The round control is at (670, 480) to (770, 580): its corner is the game's, its middle its own
+    devices.mouse.position = tide_f2(673, 600 - 483);
+    frame();
+    frame();
+    TIDE_CHECK(!local.Menu.round.hovered);
+    devices.mouse.position = tide_f2(720, 600 - 530);
+    frame();
+    frame();
+    TIDE_CHECK(local.Menu.round.hovered && !local.Menu.round.focused);
+    tide_button_set(&devices.keyboard.tab, true);
+    frame();
+    tide_button_set(&devices.keyboard.tab, false);
+    frame();
+    TIDE_CHECK(!local.Menu.round.focused);
+    gui.safe_area = (tide_rect){0};
+    frame();
+    TIDE_CHECK(local.Menu.safe.x == 0 && local.Menu.safe.width == 800);
+}
+
 TIDE_TEST(gui_scroll_compiles_mut_offsets_and_unwinds_early_returns)
 {
     start();

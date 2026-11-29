@@ -401,6 +401,12 @@ bool tide_window_unseen(void)
     return glfwGetWindowAttrib(window, GLFW_ICONIFIED);
 }
 
+// A desktop's window has nothing of the system's over it.
+void tide_window_safe_insets(float insets[4])
+{
+    insets[0] = insets[1] = insets[2] = insets[3] = 0.0f;
+}
+
 void tide_window_pixel_size(int *width, int *height)
 {
     int w = 0, h = 0;

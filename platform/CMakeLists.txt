@@ -1366,6 +1366,12 @@ if(TIDE_WEB)
     tide_web_page(tide_platform_web_touch SHELL web/test_shell.html)
     tide_add_web_test(tide_platform_web_touch TARGET tide_platform_web_touch)
 
+    # The page's safe area: a phone's notch and corners, as the program reads it (tide_platform_safe_area).
+    add_executable(tide_platform_web_safe_area tests/web_safe_area.c)
+    target_link_libraries(tide_platform_web_safe_area PRIVATE tide_platform)
+    tide_web_page(tide_platform_web_safe_area SHELL web/test_shell.html)
+    tide_add_web_test(tide_platform_web_safe_area TARGET tide_platform_web_safe_area)
+
     # A game in a page that scrolls (`embedded` in its page's address) leaves
     # the page the wheel, and a finger until one taps the game.
     add_executable(tide_platform_web_embedded tests/web_embedded.c)

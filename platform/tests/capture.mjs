@@ -92,6 +92,9 @@ if (mode === 'refused') {
     refused('--frames that is no number', ['--frames', 'many'], "not 'many'");
     refused('--size with one number', ['--frames', '2', '--size', '320'], '--size takes');
     refused('--scale without a run it is for', ['--scale', '2'], '--scale is for a run with no window');
+    refused('--insets without a run it is for', ['--insets', '40', '0', '0', '0'], '--insets is for a run with no window');
+    refused('--insets with three numbers', ['--frames', '2', '--insets', '40', '0', '0'], '--insets takes');
+    refused('an inset under 0', ['--frames', '2', '--insets', '-4', '0', '0', '0'], '--insets takes');
     refused('a scale past 8', ['--frames', '2', '--scale', '9'], '--scale takes');
     refused('a picture too big', ['--frames', '2', '--size', '16000', '9000', '--scale', '2'], "more than a capture's");
     refused('--seed with no number', ['--frames', '2', '--seed'], '--seed takes the seed');
@@ -403,6 +406,19 @@ const noFile = run(['--frames', '2', '--microphone', 'nope.wav']);
 check(noFile.status === 2 && noFile.err.includes("can't be read"), `a microphone file that isn't there is refused before anything runs (${noFile.status})`);
 const lostAudio = run(['--frames', '2', '--capture-audio', join(scratch, 'no', 'such', 'folder.wav')]);
 check(lostAudio.status === 1 && lostAudio.err.includes("can't write"), `audio that can't be written is exit code 1 (${lostAudio.status})`);
+
+// The safe area: the whole screen without --insets, and what the insets leave with them. A frame's GUI begins with
+// it (tide_platform_safe_area), and Screen.safeArea reads it
+check(block(start, 310, 190, 5, black), "with no insets, Screen.safeArea ends at the screen's corner");
+check(block(start, 310, 70, 5, cyan), 'a script with a finger in it has a touchscreen from its first frame, before the finger touches');
+const inset = run(['--frames', '3', '--capture', join(scratch, 'inset.png'), '--size', '320', '200', '--scale', '2',
+                   '--insets', '0', '0', '40', '30']);
+check(inset.status === 0, `a run with --insets ends with exit code 0 (${inset.status} ${inset.err || ''})`);
+if (inset.status === 0) {
+    const png = readPng(readFileSync(join(scratch, 'inset.png')));
+    check(block(png, 270, 160, 5, black) && none(png, 310, 190), 'with --insets 0 0 40 30, Screen.safeArea ends 40 in and 30 up');
+    check(none(png, 310, 70), 'and a run with no script has no touchscreen');
+}
 
 // A picture that can't be written fails the run
 const lost = run(['--frames', '2', '--capture', join(scratch, 'no', 'such', 'folder.png')]);

@@ -674,7 +674,8 @@ TIDE_TEST(gui_a_second_finger_presses_a_button_while_the_first_is_the_games)
     TIDE_CHECK(pressed_at(&gui.devices, 900.0f, 900.0f) && !pressed_at(&gui.devices, 20.0f, 47.0f));
     TIDE_CHECK(!tide_gui_layout_button(&gui, 10, "Play") && !tide_gui_layout_button(&gui, 20, "Quit"));
     end();
-    TIDE_CHECK(gui.active == 0 && gui.fingers[slot_at(&devices, 20.0f, 47.0f)].active == 20);
+    // It's the GUI's pointer while the first is the game's: it holds Quit as the pointer would
+    TIDE_CHECK(gui.active == 20 && gui.stand_in == devices.touchscreen.touches.at[slot_at(&devices, 20.0f, 47.0f)].id);
     // Held, it stays the GUI's, and lifting on the button clicks it, though a sample cleared its slot first
     fingers_begin();
     fingers_sample();
@@ -4117,6 +4118,183 @@ TIDE_TEST(gui_headings_and_checkboxes_under_a_round_theme)
     }
     TIDE_CHECK(heading && plain);
     TIDE_CHECK(box); // A quarter of its 16 pixels, not the theme's 20
+}
+
+// A finger that isn't the pointer's presses a button inside a Target block,
+// through where the target is shown, as the pointer does.
+TIDE_TEST(gui_a_second_finger_presses_a_button_in_a_target)
+{
+    start();
+    const tide_render_target t = tide_render_target_make(200.0f, 100.0f);
+    const tide_rect shown = {100.0f, 100.0f, 400.0f, 200.0f};
+    int clicks = 0;
+    for (int frame = 0; frame < 6; frame++) {
+        fingers_begin();
+        if (frame == 1) touch(TIDE_TOUCH_BEGAN, 1, 1500.0f, 900.0f); // The pointer's, on the game
+        if (frame == 2) touch(TIDE_TOUCH_BEGAN, 2, 300.0f, 280.0f); // Off the button, in the target
+        if (frame == 3) touch(TIDE_TOUCH_ENDED, 2, 300.0f, 280.0f);
+        if (frame == 4) touch(TIDE_TOUCH_BEGAN, 3, 200.0f, 150.0f); // (50, 25) in the target: the button
+        if (frame == 5) touch(TIDE_TOUCH_ENDED, 3, 200.0f, 150.0f);
+        fingers_sample();
+        tide_gui_begin(&gui, &devices, tide_f2(1920.0f, 1080.0f), NULL);
+        const int depth = tide_gui_begin_target(&gui, t, shown);
+        TIDE_REQUIRE(depth >= 0);
+        if (tide_gui_button(&gui, 1, (tide_rect){10.0f, 10.0f, 80.0f, 30.0f}, "Go")) clicks++;
+        tide_gui_close(&gui, depth);
+        end();
+    }
+    TIDE_CHECK(clicks == 1);
+    tide_render_target_dispose(t);
+}
+
+// A second finger works the GUI's other widgets with a thumb resting on the
+// game: it's the GUI's pointer meanwhile, so a slider follows it, and a third
+// finger still presses a button.
+TIDE_TEST(gui_a_second_finger_drags_a_slider_while_the_first_is_the_games)
+{
+    start();
+    float volume = 0.0f;
+    const tide_rect rail = {100, 100, 400, 30};
+    bool pressed_play = false;
+#define SLIDER_FRAME()                                                                         \
+    tide_gui_begin(&gui, &devices, tide_f2(1920.0f, 1080.0f), NULL);                           \
+    tide_gui_slider(&gui, 10, rail, "", &volume, 0.0f, 1.0f);                                  \
+    pressed_play |= tide_gui_button(&gui, 20, (tide_rect){100, 200, 200, 40}, "Play");        \
+    end();
+    fingers_begin();
+    fingers_sample();
+    SLIDER_FRAME()
+    fingers_begin();
+    touch(TIDE_TOUCH_BEGAN, 1, 1500.0f, 900.0f); // A thumb on the game's stick
+    fingers_sample();
+    SLIDER_FRAME()
+    fingers_begin();
+    touch(TIDE_TOUCH_BEGAN, 2, 150.0f, 115.0f); // Another on the rail, near its start
+    fingers_sample();
+    TIDE_CHECK(pressed_at(&fingers_sampled, 1500.0f, 900.0f) && !pressed_at(&fingers_sampled, 150.0f, 115.0f));
+    SLIDER_FRAME()
+    TIDE_CHECK(gui.active == 10 && volume < 0.5f);
+    fingers_begin();
+    touch(TIDE_TOUCH_MOVED, 2, 450.0f, 115.0f); // Dragged most of the way
+    fingers_sample();
+    TIDE_CHECK(pressed_at(&fingers_sampled, 1500.0f, 900.0f));
+    SLIDER_FRAME()
+    TIDE_CHECK(volume > 0.75f);
+    fingers_begin();
+    touch(TIDE_TOUCH_BEGAN, 3, 200.0f, 220.0f); // A third taps Play meanwhile
+    fingers_sample();
+    SLIDER_FRAME()
+    fingers_begin();
+    touch(TIDE_TOUCH_ENDED, 3, 200.0f, 220.0f);
+    fingers_sample();
+    SLIDER_FRAME()
+    TIDE_CHECK(pressed_play && gui.active == 10);
+    fingers_begin();
+    touch(TIDE_TOUCH_ENDED, 2, 450.0f, 115.0f);
+    fingers_sample();
+    SLIDER_FRAME()
+    fingers_begin();
+    fingers_sample();
+    SLIDER_FRAME()
+    TIDE_CHECK(gui.active == 0 && gui.stand_in == 0 && volume > 0.75f);
+    TIDE_CHECK(pressed_at(&fingers_sampled, 1500.0f, 900.0f)); // The thumb was the game's throughout
+#undef SLIDER_FRAME
+}
+
+// A round control is pressed in its oval alone: two whose squares overlap are
+// each pressed where they're drawn, and a corner of the square is the game's.
+TIDE_TEST(gui_round_controls_are_pressed_in_their_ovals)
+{
+    start();
+    const tide_rect left = {100, 100, 100, 100}, right = {170, 100, 100, 100};
+    tide_control a = {0}, b = {0};
+#define ROUND_FRAME()                                                            \
+    tide_gui_begin(&gui, &devices, tide_f2(1920.0f, 1080.0f), NULL);             \
+    a = tide_gui_control_shape(&gui, 10, left, false, true);                     \
+    b = tide_gui_control_shape(&gui, 20, right, false, true);                    \
+    end();
+    fingers_begin();
+    fingers_sample();
+    ROUND_FRAME()
+    // Where the squares overlap, in the left one's oval and not the right's: the left one, though the right was called last
+    fingers_begin();
+    touch(TIDE_TOUCH_BEGAN, 1, 175.0f, 110.0f);
+    fingers_sample();
+    TIDE_CHECK(!pressed_at(&fingers_sampled, 175.0f, 110.0f));
+    ROUND_FRAME()
+    TIDE_CHECK(a.pressed && !b.pressed);
+    fingers_begin();
+    touch(TIDE_TOUCH_ENDED, 1, 175.0f, 110.0f);
+    fingers_sample();
+    ROUND_FRAME()
+    TIDE_CHECK(a.clicked && !b.clicked);
+    // The left one's top left corner: in its square, outside its oval, so it's the game's
+    fingers_begin();
+    fingers_sample();
+    ROUND_FRAME()
+    fingers_begin();
+    touch(TIDE_TOUCH_BEGAN, 2, 105.0f, 105.0f);
+    fingers_sample();
+    TIDE_CHECK(pressed_at(&fingers_sampled, 105.0f, 105.0f));
+    ROUND_FRAME()
+    TIDE_CHECK(!a.pressed && !b.pressed && !a.hovered);
+    fingers_begin();
+    touch(TIDE_TOUCH_ENDED, 2, 105.0f, 105.0f);
+    fingers_sample();
+    ROUND_FRAME()
+    // The mouse too: in the corner it's on neither, in the middle on its own
+    fingers_begin();
+    fingers_sample();
+    mouse(105.0f, 105.0f, false);
+    tide_pointer_poll(&devices, true);
+    ROUND_FRAME()
+    TIDE_CHECK(!a.hovered);
+    mouse(150.0f, 150.0f, false);
+    tide_pointer_poll(&devices, true);
+    ROUND_FRAME()
+    ROUND_FRAME()
+    TIDE_CHECK(a.hovered && !b.hovered);
+#undef ROUND_FRAME
+}
+
+// The safe area: anchored areas and modals are placed inside it, and
+// Screen.safeArea is it, inside the screen; none, or nonsense, is the screen.
+TIDE_TEST(gui_anchored_areas_keep_to_the_safe_area)
+{
+    start();
+    tide_rect panel = {0};
+    gui.safe_area = (tide_rect){44.0f, 0.0f, 1920.0f - 44.0f - 30.0f, 1080.0f - 20.0f};
+    for (int frame = 0; frame < 2; frame++) {
+        begin();
+        const int area = tide_gui_begin_area_at(&gui, 99, TIDE_ANCHOR_UPPER_LEFT);
+        panel = tide_gui_layout_reserve(&gui, tide_f2(100.0f, 20.0f));
+        tide_gui_close(&gui, area);
+        const tide_rect s = tide_gui_safe_area(&gui);
+        TIDE_CHECK(s.x == 44.0f && s.y == 0.0f && s.width == 1846.0f && s.height == 1060.0f);
+        end();
+    }
+    TIDE_CHECK(panel.x >= 44.0f);
+    // Lower right: inside the safe area's right and bottom
+    begin();
+    const int area = tide_gui_begin_area_at(&gui, 98, TIDE_ANCHOR_LOWER_RIGHT);
+    tide_gui_layout_reserve(&gui, tide_f2(100.0f, 20.0f));
+    tide_gui_close(&gui, area);
+    end();
+    begin();
+    const int again = tide_gui_begin_area_at(&gui, 98, TIDE_ANCHOR_LOWER_RIGHT);
+    panel = tide_gui_layout_reserve(&gui, tide_f2(100.0f, 20.0f));
+    tide_gui_close(&gui, again);
+    end();
+    TIDE_CHECK(panel.x + panel.width <= 1890.0f && panel.y + panel.height <= 1060.0f);
+    // Past the screen it's cut to it; empty or not a number, it's the whole screen
+    const tide_rect cases[] = {{-50.0f, -50.0f, 5000.0f, 5000.0f}, {0}, {NAN, 0.0f, 100.0f, 100.0f}, {10.0f, 10.0f, -5.0f, 100.0f}};
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        gui.safe_area = cases[i];
+        begin();
+        const tide_rect s = tide_gui_safe_area(&gui);
+        TIDE_CHECK(s.x == 0.0f && s.y == 0.0f && s.width == 1920.0f && s.height == 1080.0f);
+        end();
+    }
 }
 
 // GUI.Target: widgets drawn into a render target shown at twice its size.

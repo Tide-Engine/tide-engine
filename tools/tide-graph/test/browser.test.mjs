@@ -975,7 +975,10 @@ describe('the graph editor in a browser', { skip }, () => {
         await p.evaluate(`app.command('undo')`);
         assert.equal(p.text, start);
 
-        // Problems are written out under what they're about: a node's at its foot, a frame's above it, grouped by kind
+        // Problems are written out under what they're about: a node's at its foot, a frame's above it, grouped by kind.
+        // The undo's check is settled first: with no tidels in this test, its answer says checking is off, which clears
+        // what was said before it, and on a slow runner it came after these (Windows release, 2026-11-29)
+        await p.evaluate(`app.checked()`);
         const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } };
         await p.evaluate(`TideGraph.receive(${JSON.stringify({ type: 'diagnostics', diagnostics: [
             { severity: 1, message: 'no such field', data: { node: 12 }, range }, { severity: 2, message: 'never runs', data: { node: 5 }, range }] })})`);

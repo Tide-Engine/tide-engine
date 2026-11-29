@@ -203,7 +203,13 @@
     // page that frames it, which shows the frame itself when Tide.start() says. Once, for the page's first
     // build: a hot reload goes on in the running one's place.
     if (canvas) canvas.style.opacity = '0';
+    // Nor does it take a press meanwhile, once it has drawn: a tap on a game nobody sees would press what's under it,
+    // as Play on a menu the player hasn't seen yet. What's let go is still heard, so nothing stays held. A program
+    // that hasn't drawn has nothing unseen to press, and one that never draws takes every press.
+    let seen = false, drawnOnce = false;
+    const unseen = () => !seen && drawnOnce;
     function reveal() {
+        seen = true;
         if (loader) loader.style.transition = 'none';
         if (!canvas) return;
         if (loader && !config.embedded && !address.has('embedded')) canvas.style.transition = 'opacity .3s';
@@ -378,6 +384,7 @@
         return field;
     }
     addEventListener('keydown', event => {
+        if (unseen()) return; // The game isn't shown yet (reveal)
         onKey(event, 1);
         onType(event);
         // A key press is when the browser gives the cursor's lock (see below):
@@ -419,6 +426,34 @@
     // `fill`. Checked every frame, which also catches zooming and moving to a
     // screen with another ratio.
     const size = { width: 0, height: 0, fill: false };
+    // How far in from the canvas's edges the page's safe area starts (a phone's notch, its rounded corners and bars,
+    // where a page asks for viewport-fit=cover), in the canvas's pixels: left, top, right, bottom. The browser says
+    // the viewport's in env(safe-area-inset-*), which only CSS reads, so an unseen element of the page's has them
+    // as its padding. Measured again when the page changes size or turns.
+    const safe = [0, 0, 0, 0];
+    let safeProbe = null, safeStale = true;
+    addEventListener('resize', () => { safeStale = true; });
+    addEventListener('orientationchange', () => { safeStale = true; });
+    function measureSafe() {
+        safeStale = false;
+        if (!canvas || !document.body) return;
+        if (!safeProbe) {
+            safeProbe = document.createElement('div');
+            safeProbe.id = 'tide-safe-area'; // Tests set its padding as the browser would
+            safeProbe.setAttribute('aria-hidden', 'true');
+            safeProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;'
+                + 'padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+            document.body.appendChild(safeProbe);
+        }
+        const style = getComputedStyle(safeProbe);
+        const page = [style.paddingLeft, style.paddingTop, style.paddingRight, style.paddingBottom].map(v => parseFloat(v) || 0);
+        const rect = canvas.getBoundingClientRect();
+        const across = rect.width ? size.width / rect.width : 1, down = rect.height ? size.height / rect.height : 1;
+        safe[0] = Math.max(0, page[0] - rect.left) * across;
+        safe[1] = Math.max(0, page[1] - rect.top) * down;
+        safe[2] = Math.max(0, rect.right - (innerWidth - page[2])) * across;
+        safe[3] = Math.max(0, rect.bottom - (innerHeight - page[3])) * down;
+    }
     function fit() {
         if (size.fill) {
             size.width = innerWidth;
@@ -431,8 +466,9 @@
         if (canvas.width !== width) canvas.width = width;
         if (canvas.height !== height) canvas.height = height;
         const cssWidth = size.width + 'px', cssHeight = size.height + 'px';
-        if (canvas.style.width !== cssWidth) canvas.style.width = cssWidth;
-        if (canvas.style.height !== cssHeight) canvas.style.height = cssHeight;
+        if (canvas.style.width !== cssWidth) { canvas.style.width = cssWidth; safeStale = true; }
+        if (canvas.style.height !== cssHeight) { canvas.style.height = cssHeight; safeStale = true; }
+        if (safeStale) measureSafe(); // After the canvas has its size, which the insets are measured against
     }
 
     // The mouse over the canvas, in CSS pixels. Buttons in tide_mouse's order:
@@ -453,6 +489,7 @@
     }
     canvas.addEventListener('mousemove', onMouseMove);
     canvas.addEventListener('mousedown', event => {
+        if (unseen()) return;
         onMouseMove(event);
         mouse.buttons |= buttonBit[event.button] || 0;
         mouse.tapped |= buttonBit[event.button] || 0;
@@ -563,6 +600,7 @@
     function onTouch(event, phase) {
         if (event.pointerType !== 'touch') return;
         event.preventDefault();
+        if (unseen() && phase === 0) return; // A finger on a game that isn't shown yet: none of its touch is heard
         const rect = canvas.getBoundingClientRect();
         const touch = {
             phase,
@@ -696,6 +734,7 @@
             // Timers take whole milliseconds, dropping the rest: one rounded
             // down would come before the tick, for nothing
             const seconds = exports.tide_web_frame();
+            if (drew) drawnOnce = true;
             audioPump(); // What the program's mixer has for the worklet, as the queue runs low
             nextFrame = seconds > 0 ? Math.ceil(seconds * 1000) : 0;
             // A GUI draw can land before the scene's shaders compile. Reveal only a fresh
@@ -897,6 +936,7 @@
             return false;
         },
         canvas_width: () => size.width,
+        canvas_safe_inset: edge => safe[edge] || 0,
         canvas_height: () => size.height,
         canvas_pixel_width: () => canvas.width,
         canvas_pixel_height: () => canvas.height,

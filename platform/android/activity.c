@@ -75,6 +75,9 @@ static struct {
     bool vulkan;           // Vulkan is open on the window
     void *vulkan_library;  // libvulkan.so, opened where there's one
     float scale;                    // The window's pixels per logical pixel
+    // What the system has over the window's edges, left, top, right, bottom, in its own pixels: the main thread
+    // reads them (read_insets_on_ui), as Android draws an app's window under its bars and a camera's cutout
+    float insets[4];
     int width, height;              // The window's size in logical pixels, as of when it last had one...
     int pixel_width, pixel_height;  // ...and in its own
 
@@ -214,10 +217,21 @@ static void on_destroy(ANativeActivity *activity)
     pthread_mutex_unlock(&app.lock);
 }
 
+static void read_insets_on_ui(void);
+
 static void on_configuration_changed(ANativeActivity *activity)
 {
     (void)activity;
+    read_insets_on_ui(); // The screen turned: its cutout is on another edge
     wake(); // The program looks at the window's size every frame anyway
+}
+
+// The window was laid out again, as after a turn or its bars coming and going: what's over it may have changed
+static void on_content_rect_changed(ANativeActivity *activity, const ARect *rect)
+{
+    (void)activity, (void)rect;
+    read_insets_on_ui();
+    wake();
 }
 
 static JavaVM *java_vm; // The app's, for code that calls Java (rooms' TLS: platform/src/rtc/tls.c)
@@ -373,6 +387,7 @@ __attribute__((visibility("default"))) void ANativeActivity_onCreate(ANativeActi
     activity->callbacks->onInputQueueCreated = on_queue_created;
     activity->callbacks->onInputQueueDestroyed = on_queue_destroyed;
     activity->callbacks->onConfigurationChanged = on_configuration_changed;
+    activity->callbacks->onContentRectChanged = on_content_rect_changed;
 
     pthread_mutex_lock(&app.lock);
     app.activity = activity;
@@ -666,6 +681,52 @@ static jobject call(JNIEnv *env, jobject on, const char *name, const char *signa
     else result = (*env)->CallObjectMethodV(env, on, m, args);
     va_end(args);
     return result;
+}
+
+static jint call_int(JNIEnv *env, jobject on, const char *name)
+{
+    jclass c = (*env)->GetObjectClass(env, on);
+    jmethodID m = (*env)->GetMethodID(env, c, name, "()I");
+    (*env)->DeleteLocalRef(env, c);
+    if (!m) {
+        (*env)->ExceptionClear(env);
+        return 0;
+    }
+    return (*env)->CallIntMethod(env, on, m);
+}
+
+// What the system has over the window's edges, from the main thread, which
+// only may ask the window's views: its bars, drawn over an app's window since
+// Android 15 (an app targeting it is edge to edge, whatever its theme), and a
+// camera's cutout. Each edge's is the larger of the two.
+static void read_insets_on_ui(void)
+{
+    if (!app.activity) return;
+    JNIEnv *env = app.activity->env; // The main thread's
+    (*env)->PushLocalFrame(env, 16);
+    float insets[4] = {0};
+    jobject window = call(env, app.activity->clazz, "getWindow", "()Landroid/view/Window;");
+    jobject view = window ? call(env, window, "getDecorView", "()Landroid/view/View;") : NULL;
+    jobject all = view ? call(env, view, "getRootWindowInsets", "()Landroid/view/WindowInsets;") : NULL;
+    if (all) {
+        static const char *const bars[4] = {"getSystemWindowInsetLeft", "getSystemWindowInsetTop",
+                                            "getSystemWindowInsetRight", "getSystemWindowInsetBottom"};
+        static const char *const cut[4] = {"getSafeInsetLeft", "getSafeInsetTop", "getSafeInsetRight", "getSafeInsetBottom"};
+        jobject cutout = call(env, all, "getDisplayCutout", "()Landroid/view/DisplayCutout;");
+        for (int edge = 0; edge < 4; edge++) {
+            const float bar = (float)call_int(env, all, bars[edge]);
+            const float camera = cutout ? (float)call_int(env, cutout, cut[edge]) : 0.0f;
+            insets[edge] = bar > camera ? bar : camera;
+        }
+    }
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionDescribe(env);
+        (*env)->ExceptionClear(env);
+    }
+    (*env)->PopLocalFrame(env, NULL);
+    pthread_mutex_lock(&app.lock);
+    memcpy(app.insets, insets, sizeof insets);
+    pthread_mutex_unlock(&app.lock);
 }
 
 static void keyboard_on_ui(const bool show)
@@ -979,6 +1040,14 @@ void tide_window_pixel_size(int *width, int *height)
     fit_window();
     *width = app.pixel_width;
     *height = app.pixel_height;
+}
+
+void tide_window_safe_insets(float insets[4])
+{
+    pthread_mutex_lock(&app.lock);
+    const float scale = app.scale > 0.0f ? app.scale : 1.0f;
+    for (int edge = 0; edge < 4; edge++) insets[edge] = app.insets[edge] > 0.0f ? app.insets[edge] / scale : 0.0f;
+    pthread_mutex_unlock(&app.lock);
 }
 
 void tide_window_present(void)

@@ -1,0 +1,11 @@
+// expect: Screen can only be used in views, and in functions they call
+// expect: a view can keep what it needs of the screen (Screen.width, Screen.safeArea) in a local singleton
+input Steer
+{
+    [Clamp(-1, 1)] float2 move;
+    Sample(Devices devices)
+    {
+        if (devices.pointer.position.x < Screen.width * 0.5) move = float2(-1, 0);
+    }
+}
+scene Main { }

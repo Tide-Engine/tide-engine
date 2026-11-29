@@ -43,6 +43,22 @@ Validation: web-release `tide_web_runtime`, `tide_platform_host_wait`, `_draw`, 
 `tide_platform_draw`, `_compute` and `_prewarm` pass (configured with `TIDE_EXTERNAL_DIRS` empty: the prototypes'
 `fresh-coat` names a `test/test.c` that isn't there); the docs build passes. Firefox itself is unmeasured.
 
+## The page's safe area, and presses on an unseen game (2026-11-29, later)
+
+- `tide.js` measures the page's safe area: an unseen element of its own (`#tide-safe-area`, fixed, zero-sized) has
+  `env(safe-area-inset-*)` as its padding, which is the only way a script reads them, and the canvas's insets are
+  how far each reaches over its rect (`measureSafe`, in canvas pixels), when the page resizes or turns or the canvas
+  changes size. `canvas_safe_inset(edge)` gives them to `tide_window_safe_insets`. The browser says none unless the
+  page asks to reach under a notch, so the default shell now has `viewport-fit=cover`: a game draws to the edges and
+  keeps what matters in `Screen.safeArea`, as on Android 15. Chrome's DevTools emulate a notch
+  (`Emulation.setSafeAreaInsetsOverride`), which is how it was looked at; `tide_platform_web_safe_area`
+  (`platform/tests/web_safe_area.c`) sets the element's padding as the browser would and checks what the program
+  reads with the canvas in the page's top left corner, its bottom right corner, and with none.
+- **No press reaches a game that isn't shown** (the gap the reveal left): from its first draw until `reveal()`, a key
+  going down, a mouse button going down and a finger landing are dropped (`unseen()`); what's let go is heard, so
+  nothing stays held. A program that hasn't drawn takes every press, so the platform's tests, which draw nothing, and a
+  game's very first frames are as before. `tide_web_runtime` pins it.
+
 ## The game is unseen until its first whole frame (2026-11-29)
 
 The owner, of GRAVEWAKE's public page with its menu drawn and "Compiling shaders 10 / 27" over it: "the compiling

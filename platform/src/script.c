@@ -95,7 +95,9 @@ static struct {
         float x, y;
         bool down;
     } fingers[TIDE_TOUCHES]; // Where each finger that touches is, for one that lifts without saying where
-    bool touchscreen;        // There's one once a finger touched
+    // There's one from the run's start where its script has a finger (a phone's is there before it's touched), or
+    // once a line typed into an interactive run touches
+    bool touchscreen;
 } made = {.x = -1.0f, .y = -1.0f};
 
 bool tide_script_key_held(const tide_key key)
@@ -787,6 +789,7 @@ bool tide_script_load(const char *path)
             continue;
         }
         if (e.kind == EVENT_QUIT) script.quits = true;
+        if (e.kind == EVENT_TOUCH) made.touchscreen = true; // A phone's: connected from the start, not from its first touch
         if (script.count == script.capacity) {
             const uint32_t grown = script.capacity ? script.capacity * 2u : 64u;
             script.events = tide_realloc(script.events, script.capacity * sizeof(event), grown * sizeof(event));

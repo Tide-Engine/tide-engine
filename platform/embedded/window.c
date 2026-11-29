@@ -45,6 +45,12 @@ void tide_window_pixel_size(int *width, int *height)
     *height = 0;
 }
 
+// The program that embeds the game says where it's drawn (tide/embed.h), inside what's safe there.
+void tide_window_safe_insets(float insets[4])
+{
+    insets[0] = insets[1] = insets[2] = insets[3] = 0.0f;
+}
+
 void tide_window_present(void)
 {
 }

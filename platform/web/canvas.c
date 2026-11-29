@@ -116,6 +116,14 @@ void tide_window_size(int *width, int *height)
     if (*height < 1) *height = 1;
 }
 
+void tide_window_safe_insets(float insets[4])
+{
+    for (int edge = 0; edge < 4; edge++) {
+        const float inset = tide_web_canvas_safe_inset(edge);
+        insets[edge] = inset > 0.0f && inset < 1e6f ? inset : 0.0f;
+    }
+}
+
 void tide_window_pixel_size(int *width, int *height)
 {
     *width = tide_web_canvas_pixel_width();

@@ -859,6 +859,7 @@ tide run --frames 300 --capture menu.png --stats
 | `--profile <file.json>` | Writes a [profile report](debug-views.md#profile-captures) when the run ends. Combine with `--frames`, `--script` or `--interactive` |
 | `--profile-warmup <n>` | Excludes the first `n` frames from the report, from 0 to 1,000,000,000; requires `--profile` |
 | `--players <n>` | Plays the game `n` times at once, as the `n` players of one match (see [Several players](#several-players)) |
+| `--insets <left> <top> <right> <bottom>` | As on a phone whose notch and rounded corners reach this far in from each edge, in pixels: [`Screen.safeArea`](../game/gui.md#the-safe-area) is what's left, and anchored GUI areas and modals keep inside it. None without it. |
 | `--scale <s>` | Draws as on a display scaled this much, like `1.5` or `2` (1 without it). Text and edges are fitted to the display's pixels, so they look different there, and [render targets](../game/render-targets.md) at the display's scale have that many more pixels |
 | `--size <width> <height>` | The window's size in pixels, 960 by 540 without it |
 | `--seed <n>` | The seed of the run's matches, 0 without it |
@@ -1101,7 +1102,7 @@ tide run --script play.txt --size 1280 720 --stats
 
 What a line does is in the devices at its frame, as if a player had done it since the frame before. So it goes the way a player's input goes: the GUI takes a click on one of its widgets and the game doesn't get it, and a modal keeps the keys from the game.
 
-The mouse starts outside the window, on no widget. A gamepad is connected from the script's first `pad` line, and a touchscreen from its first `touch`.
+The mouse starts outside the window, on no widget. A gamepad is connected from the script's first `pad` line. A script with a `touch` line has a touchscreen from its first frame, as a phone has one before it's touched.
 
 A line that's wrong stops the run before it starts, and the message says which, and what to write:
 

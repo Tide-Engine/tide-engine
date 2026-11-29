@@ -38,6 +38,11 @@ bool tide_window_unseen(void);
 // is scaled.
 void tide_window_size(int *width, int *height);
 void tide_window_pixel_size(int *width, int *height);
+// How far in from each of its edges, in the window's own pixels as
+// tide_window_size counts them, something of the system's is over it: a
+// camera's cutout, a phone's bars drawn over an edge-to-edge window, a
+// screen's rounded corners. Left, top, right, bottom; zeros for none.
+void tide_window_safe_insets(float insets[4]);
 
 // Shows what the frame drew, at the display's pace where the window is seen
 // (Vulkan's frame goes to the GPU here), then takes what the system says

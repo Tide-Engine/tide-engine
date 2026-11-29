@@ -117,12 +117,14 @@ virtual GUITheme Look()
 }
 
 // Where the Menu button is while the game is played, in the screen's pixels
-// from the top left: the top right corner. The bottom of a screen is the
-// game's, for its hints and a phone's thumbs, and the bottom right corner is
-// the stats' (tide run --stats).
+// from the top left: the top right corner of what's safe of the screen
+// (Screen.safeArea: clear of a phone's notch and rounded corners). The
+// bottom of a screen is the game's, for its hints and a phone's thumbs, and
+// the bottom right corner is the stats' (tide run --stats).
 virtual Rect MenuButton(float2 screen)
 {
-    return Rect(screen.x - 92, 8, 84, 36);
+    var safe = Screen.safeArea;
+    return Rect(safe.x + safe.width - 92, safe.y + 8, 84, 36);
 }
 
 // Before the game's views: where this machine starts, and whether the
@@ -284,7 +286,7 @@ const float TIGHT = 600;
 // with a paragraph, not as its shortest word.
 void Wide()
 {
-    GUILayout.Reserve(float2(Math.Clamp(Screen.width - 72, 160, COLUMN), 0));
+    GUILayout.Reserve(float2(Math.Clamp(Screen.safeArea.width - 72, 160, COLUMN), 0));
 }
 
 // A text broken at its spaces into lines no wider than `width`, a '\n'
@@ -319,7 +321,7 @@ void Words(string text, bool quiet, float width = COLUMN)
 {
     var look = Look();
     var size = look.textSize;
-    var lines = Wrapped(text, size, look.font, Math.Clamp(Screen.width - 72, 160, width)).Split('\n');
+    var lines = Wrapped(text, size, look.font, Math.Clamp(Screen.safeArea.width - 72, 160, width)).Split('\n');
     var step = Math.Round(size * 1.45);
     mut var widest = 0.0;
     foreach (var line in lines) widest = Math.Max(widest, Draw.MeasureText(line, size, look.font).x);
@@ -361,9 +363,9 @@ virtual void TitlePage(Session session, mut Lobby lobby)
     var alone = PlaysAlone();
     var help = HowToPlay();
     // Beside the buttons where the screen has room for both
-    var beside = help != "" && Screen.width >= 800 && Screen.height >= 560;
+    var beside = help != "" && Screen.safeArea.width >= 800 && Screen.safeArea.height >= 560;
     // A screen as short as a phone on its side has the name and the buttons
-    var tight = Screen.height < TIGHT;
+    var tight = Screen.safeArea.height < TIGHT;
     mut var open = true;
     mut var play = false;
     mut var host = false;
@@ -381,7 +383,7 @@ virtual void TitlePage(Session session, mut Lobby lobby)
             GUILayout.Vertical()
             {
                 // The buttons' width, whatever their words
-                GUILayout.Reserve(float2(Math.Clamp(Screen.width - 72, 160, beside ? BUTTONS : COLUMN), 0));
+                GUILayout.Reserve(float2(Math.Clamp(Screen.safeArea.width - 72, 160, beside ? BUTTONS : COLUMN), 0));
                 GUI.Disabled(!connected)
                 {
                     // The way in most players take is the one that stands out
@@ -469,7 +471,7 @@ virtual void RoomPage(Session session, string room, string invite, mut Lobby lob
     mut var how = false;
     mut var settings = false;
     mut var leave = false;
-    var tight = Screen.height < TIGHT;
+    var tight = Screen.safeArea.height < TIGHT;
     GUILayout.Modal(Anchor.MiddleCenter, open)
     {
         GUILayout.Label(alone ? (PlaysAlone() ? "Playing alone" : "No room yet") : session.server ? "Your room" : "Room", tight ? 20 : 24);

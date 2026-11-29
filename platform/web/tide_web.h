@@ -19,6 +19,9 @@
 TIDE_WEB_IMPORT(init_canvas) bool tide_web_init_canvas(int width, int height, bool resizable);
 // Its size in CSS pixels, which the program counts in...
 TIDE_WEB_IMPORT(canvas_width) int tide_web_canvas_width(void);
+// How far in from the canvas's left, top, right or bottom edge (0 to 3) the
+// page's safe area starts, in CSS pixels: a phone's notch and rounded corners.
+TIDE_WEB_IMPORT(canvas_safe_inset) float tide_web_canvas_safe_inset(int edge);
 TIDE_WEB_IMPORT(canvas_height) int tide_web_canvas_height(void);
 // ...and in the pixels it renders: devicePixelRatio times as many.
 TIDE_WEB_IMPORT(canvas_pixel_width) int tide_web_canvas_pixel_width(void);

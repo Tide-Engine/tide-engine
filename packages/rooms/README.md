@@ -57,7 +57,7 @@ What the pages say of a game is functions it replaces with an `override`:
 - `Rooms.PlaysAlone()`: whether one player has a game. `false` leaves **Play alone** out, and the title says to host a room or join one.
 - `Rooms.HowToPlay()`: how it's played, a line each with `\n` between them: what the game asks first, then its controls. It's beside the title's buttons on a wide screen, and behind **How to play** on a narrow one and on the room's page. Nothing by default, and then there's no **How to play**.
 - `Rooms.Look()`: the pages' `GUITheme`.
-- `Rooms.MenuButton(screen)`: where the Menu button goes (the top right corner, as the bottom of a screen is the game's hints' and a phone's thumbs').
+- `Rooms.MenuButton(screen)`: where the Menu button goes (the top right corner of `Screen.safeArea`, clear of a phone's notch, as the bottom of a screen is the game's hints' and a phone's thumbs'). The pages, as modals, keep inside the safe area by themselves.
 
 ## Pages of your own
 

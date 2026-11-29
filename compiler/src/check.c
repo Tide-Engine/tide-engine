@@ -4840,6 +4840,9 @@ static bool check_frame_use(checker *c, const loc at, const char *what)
     if (!c->method && !c->in_input && in_view(c)) return true;
     diag_error(at, "%s can only be used in views, and in functions they call", what);
     if (c->method) diag_note("methods can't; a function can, like 'void Show(Stats stats) { ... }'");
+    else if (c->in_input && strcmp(what, "Screen") == 0)
+        diag_note("%s runs as the input is sampled, which isn't a frame: a view can keep what it needs of the screen "
+                  "(Screen.width, Screen.safeArea) in a local singleton, which %s takes", input_code(c), input_code(c));
     else if (c->in_input) diag_note("%s reads the devices; views draw, once per frame", input_code(c));
     else diag_note("views run once per frame and only read the world: 'view Name(...) { ... }'");
     return false;

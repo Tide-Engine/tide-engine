@@ -249,6 +249,16 @@ test('web pages keep the canvas unseen until the first whole frame, and fade it 
     const loader = { style: {} };
     run(loader, undefined, '').reveal();
     assert.equal(loader.style.transition, 'none', 'the loader goes at once: none of its words over the game');
+    // Presses: heard before anything drew (a program that never draws takes them all), held back from the first draw
+    // until the game is shown, and heard again from then
+    const gate = vm.runInNewContext(`(() => { ${source.slice(begin, end)}; return { reveal, unseen, drew: () => { drawnOnce = true; } }; })()`, {
+        canvas: { style: {} }, loader: null, config: {}, address: new URLSearchParams(''),
+    });
+    assert.equal(gate.unseen(), false, 'a program that has drawn nothing takes a press');
+    gate.drew();
+    assert.equal(gate.unseen(), true, "one that drew, and isn't shown yet, takes none");
+    gate.reveal();
+    assert.equal(gate.unseen(), false, 'shown, it takes them again');
 });
 
 test('docs embeds relay shader progress and restore the page callback', async () => {

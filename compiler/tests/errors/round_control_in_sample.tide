@@ -1,0 +1,10 @@
+// expect: The GUI can only be used in views, and in functions they call
+input Steer
+{
+    bool jump;
+    Sample(Devices devices)
+    {
+        jump = GUI.Control(Rect(0, 0, 80, 80), false, true).pressed;
+    }
+}
+scene Main { }

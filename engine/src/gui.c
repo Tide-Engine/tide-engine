@@ -123,6 +123,8 @@ enum {
 #define STICK 0.5f // How far the left stick goes before it counts as a d-pad press
 
 static tide_rect on_screen(const tide_gui *g, tide_rect r);
+static tide_float2 finger_place(const tide_gui *g, const tide_gui_finger *f);
+static tide_control control(tide_gui *g, uint32_t id, tide_rect rect, bool focus);
 
 static uint32_t nav_keys(const tide_devices *d)
 {
@@ -657,10 +659,33 @@ static bool pointer_place(const tide_gui *g, const tide_devices *d, tide_float2 
 // the frame's GUI sees it, so where the pointer is now says whose it is, not
 // where the GUI last saw it: a finger that touches a button is the GUI's from
 // the frame it lands in, and so is a click the mouse made as it came.
+// Whether `p` is inside the oval `r` bounds.
+static bool in_oval(const tide_rect r, const tide_float2 p)
+{
+    if (!(r.width > 0.0f) || !(r.height > 0.0f)) return false;
+    const float x = (p.x - r.x - r.width * 0.5f) / (r.width * 0.5f);
+    const float y = (p.y - r.y - r.height * 0.5f) / (r.height * 0.5f);
+    return x * x + y * y <= 1.0f;
+}
+
+// Whether `p` is on the widget being placed at `r`: in its rect, and in its
+// oval for a round control (tide_gui_control_shape).
+static bool in_shape(const tide_gui *g, const tide_rect r, const tide_float2 p)
+{
+    return contains(r, p) && (!g->shaping_round || in_oval(r, p));
+}
+
+// Whether `at` is on a remembered place: in its rect, as its clip left it,
+// and in its oval for a round control's.
+static bool place_contains(const tide_gui_rect *r, const tide_float2 at)
+{
+    return contains(r->rect, at) && (!r->round || in_oval(r->oval, at));
+}
+
 static bool place_on_gui(const tide_gui *g, const tide_float2 at)
 {
     for (uint32_t i = 0; i < g->rect_count; i++) {
-        if (contains(g->rects[i].rect, at)) return true;
+        if (place_contains(&g->rects[i], at)) return true;
     }
     return false;
 }
@@ -729,7 +754,7 @@ static uint32_t on_top(const tide_gui *g, const tide_float2 at, tide_rect *where
     uint32_t found = 0; // How many places there are up to the one on top so far, with it
     for (uint32_t i = 0; i < g->rect_count; i++) {
         const tide_gui_rect *r = &g->rects[i];
-        if (!contains(r->rect, at)) continue;
+        if (!place_contains(r, at)) continue;
         if (r->content != WIDGET && found > r->content) continue; // An area with some of its content there
         id = r->id;
         *where = r->rect;
@@ -823,7 +848,8 @@ static void hide(const tide_gui *g, tide_devices *d)
         hide_keyboard(d);
         hide_gamepad(d);
     }
-    if (g->active || g->modal || pointer_on_gui(g, d)) hide_pointer(d);
+    // A widget the stand-in holds (tide_gui_begin) is that finger's: the pointer's is the game's all the while
+    if ((g->active && !g->stand_in) || g->modal || pointer_on_gui(g, d)) hide_pointer(d);
     // The other fingers: those that landed on the GUI, and all of them under a modal
     tide_touchscreen *s = &d->touchscreen;
     for (int i = 0; i < TIDE_TOUCHES; i++) {
@@ -909,7 +935,7 @@ static void frame_fingers(tide_gui *g, const tide_devices *now)
         if (t->id == 0 && f->touch != 0 && f->held) {
             // It lifted, and a sample cleared its slot before this frame: the
             // frame it lifts in all the same, for the widget it pressed
-            f->pressed = f->held = f->seen = false;
+            f->pressed = f->held = f->seen = f->stands_in = false;
             f->released = true;
             continue;
         }
@@ -934,6 +960,7 @@ static void frame_fingers(tide_gui *g, const tide_devices *now)
         f->released = f->held && !held;
         f->held = held;
         f->seen = false;
+        f->stands_in = false;
         f->at = touch_place(g, t);
     }
 }
@@ -1010,6 +1037,18 @@ void tide_gui_begin(tide_gui *g, const tide_devices *devices, const tide_float2 
     g->width = screen.x;
     g->height = screen.y;
     g->measure = measure ? measure : tide_draw_guess_text; // Without the platform's font
+    // The safe area, inside the screen: what's left of the host's there, or the whole screen
+    {
+        const tide_rect s = g->safe_area;
+        const bool numbers = tide_is_finite_f(s.x) && tide_is_finite_f(s.y) && tide_is_finite_f(s.width) && tide_is_finite_f(s.height);
+        const float left = numbers ? clamp_f(s.x, 0.0f, screen.x) : 0.0f;
+        const float up = numbers ? clamp_f(s.y, 0.0f, screen.y) : 0.0f;
+        const float right = numbers ? clamp_f(s.x + s.width, left, screen.x) : screen.x;
+        const float down = numbers ? clamp_f(s.y + s.height, up, screen.y) : screen.y;
+        const bool some = numbers && s.width > 0.0f && s.height > 0.0f && right - left >= 1.0f && down - up >= 1.0f;
+        g->safe = some ? (tide_rect){left, up, right - left, down - up} : (tide_rect){0.0f, 0.0f, screen.x, screen.y};
+    }
+    frame_fingers(g, devices);
 
     // The pointer: the mouse, or a finger. The devices count from the bottom
     // left, y up; the GUI from the top left, y down. A finger that's off the
@@ -1031,14 +1070,40 @@ void tide_gui_begin(tide_gui *g, const tide_devices *devices, const tide_float2 
         g->touch_ours = g->modal != 0 || on_gui(g, devices);
     }
     const bool games = p->touch && primary == g->touch_id && primary != 0 && !g->touch_ours && !g->touch_landing;
-    const bool hidden = cursor_hidden(devices) || games;
-    g->mouse = hidden ? nowhere : tide_f2(p->position.x, screen.y - p->position.y);
-    g->mouse_held = p->press.held && !hidden;
-    if (p->touch && !g->mouse_held && !g->mouse_was_held) g->mouse = nowhere;
-    g->mouse_pressed = g->mouse_held && !g->press_was_held;
-    g->mouse_released = !g->mouse_held && g->mouse_was_held;
-    g->mouse_was_held = g->mouse_held;
-    g->press_was_held = p->press.held;
+    // While the pointer's finger is the game's, another finger that landed on
+    // the GUI is its pointer: the one it was, or the first that lands. So a
+    // second finger drags a slider, types into a field and scrolls a list with
+    // a thumb resting on a game's stick, as the first finger does; a third
+    // presses buttons and controls (finger_on).
+    tide_gui_finger *stand = NULL;
+    if (games) {
+        for (int i = 0; i < TIDE_TOUCHES && !stand; i++) {
+            tide_gui_finger *f = &g->fingers[i];
+            if (f->touch != 0 && f->touch == g->stand_in && (f->held || f->released)) stand = f;
+        }
+        for (int i = 0; i < TIDE_TOUCHES && !stand; i++) {
+            tide_gui_finger *f = &g->fingers[i];
+            if (f->touch != 0 && f->ours && f->pressed && !f->active) stand = f;
+        }
+    }
+    g->stand_in = stand ? stand->touch : 0;
+    if (stand) {
+        stand->stands_in = true;
+        g->mouse = stand->held || stand->released ? stand->at : nowhere;
+        g->mouse_held = stand->held;
+        g->mouse_pressed = stand->pressed;
+        g->mouse_released = stand->released;
+        g->mouse_was_held = g->press_was_held = stand->held;
+    } else {
+        const bool hidden = cursor_hidden(devices) || games;
+        g->mouse = hidden ? nowhere : tide_f2(p->position.x, screen.y - p->position.y);
+        g->mouse_held = p->press.held && !hidden;
+        if (p->touch && !g->mouse_held && !g->mouse_was_held) g->mouse = nowhere;
+        g->mouse_pressed = g->mouse_held && !g->press_was_held;
+        g->mouse_released = !g->mouse_held && g->mouse_was_held;
+        g->mouse_was_held = g->mouse_held;
+        g->press_was_held = p->press.held;
+    }
     // Which widget the pointer is on goes by where it is now, as whose the
     // pointer is does (on_gui), not by where the last frame saw it: a pointer
     // that came onto a widget and pressed it since the last frame presses that
@@ -1079,7 +1144,6 @@ void tide_gui_begin(tide_gui *g, const tide_devices *devices, const tide_float2 
         g->drag_scroll = 0;
         g->scroll_dragging = false;
     }
-    frame_fingers(g, devices);
     const uint32_t keys = nav_keys(devices);
     g->keys_pressed = keys & ~g->keys;
     g->keys = keys;
@@ -1430,7 +1494,9 @@ static void remember_place(tide_gui *g, const uint32_t id, const tide_rect r, co
         }
         listing->places_next[g->rect_count_next] = d;
     }
-    g->rects_next[g->rect_count_next++] = (tide_gui_rect){on_screen(g, r), id, content, g->scroll_clip, g->scroll_id};
+    const bool round = content == WIDGET && g->shaping_round;
+    g->rects_next[g->rect_count_next++] = (tide_gui_rect){on_screen(g, r), id, content, g->scroll_clip, g->scroll_id,
+                                                          round ? 1u : 0u, on_screen(g, r)};
 }
 
 // What widget `id`'s place is, for a listing: its outermost call says, and
@@ -1455,7 +1521,7 @@ static bool hovered(tide_gui *g, const uint32_t id, const tide_rect r)
         return false;
     }
     remember_place(g, id, r, WIDGET);
-    if (!contains(r, g->mouse) || (g->scroll_clip && !contains(g->input_clip, g->mouse))) return false;
+    if (!in_shape(g, r, g->mouse) || (g->scroll_clip && !contains(g->input_clip, g->mouse))) return false;
     g->hot_next = id;
     g->hot_rect_next = on_screen(g, r);
     g->over_next = true;
@@ -1509,17 +1575,27 @@ static bool focusable(tide_gui *g, const uint32_t id, const bool steps, const ti
 // pointer is mapped. After hovered, which remembers the widget's place.
 static tide_gui_finger *finger_on(tide_gui *g, const uint32_t id)
 {
-    if (g->in_target) return NULL;
     tide_gui_finger *found = NULL;
     for (int i = 0; i < TIDE_TOUCHES; i++) {
         tide_gui_finger *f = &g->fingers[i];
-        if (f->touch == 0) continue;
-        if (f->pressed && f->hot == id && live(g) && (!g->scroll_clip || contains(g->input_clip, f->at))) f->active = id;
+        if (f->touch == 0 || f->stands_in) continue; // The stand-in presses as the pointer does
+        if (f->pressed && f->hot == id && live(g) && (!g->scroll_clip || contains(g->input_clip, finger_place(g, f))))
+            f->active = id;
         if (f->active != id) continue;
         f->seen = true;
         if (!found || (f->held && !found->held)) found = f;
     }
     return found;
+}
+
+// Where a finger is in the GUI's pixels: the screen's, or in a Target block,
+// the target's where the target is shown, as the pointer is (begin_target).
+static tide_float2 finger_place(const tide_gui *g, const tide_gui_finger *f)
+{
+    if (!g->in_target) return f->at;
+    const tide_float2 nowhere = tide_f2(-1e30f, -1e30f);
+    if (!g->space.mapped) return nowhere;
+    return tide_f2((f->at.x - g->space.origin.x) / g->space.scale.x, (f->at.y - g->space.origin.y) / g->space.scale.y);
 }
 
 // A button's press: a click that starts and ends on it, or Enter, Space or
@@ -1534,7 +1610,7 @@ static bool clicked(tide_gui *g, const uint32_t id, const tide_rect r, bool *hov
     tide_gui_finger *f = finger_on(g, id);
     if (f && !live(g)) f->active = 0; // Disabled, or a modal came over it: the finger lets go
     else if (f) {
-        const bool on = contains(r, f->at);
+        const bool on = in_shape(g, r, finger_place(g, f));
         *down = true;
         *hover = *hover || on;
         if (f->released && on) click = true;
@@ -1644,9 +1720,19 @@ static tide_float2 place(const tide_gui *g, int32_t anchor, const tide_float2 si
     if (anchor < 0 || anchor > TIDE_ANCHOR_LOWER_RIGHT) anchor = TIDE_ANCHOR_UPPER_LEFT;
     const int column = anchor % 3;
     const int row = anchor / 3;
-    const float x = column == 0 ? AREA_MARGIN : column == 1 ? (g->width - size.x) * 0.5f : g->width - AREA_MARGIN - size.x;
-    const float y = row == 0 ? AREA_MARGIN : row == 1 ? (g->height - size.y) * 0.5f : g->height - AREA_MARGIN - size.y;
-    return tide_f2(max_f(x, AREA_MARGIN), max_f(y, AREA_MARGIN));
+    // Inside the safe area: nothing of the system's is over an anchored area
+    const tide_rect s = tide_gui_safe_area(g);
+    const float x = column == 0 ? s.x + AREA_MARGIN : column == 1 ? s.x + (s.width - size.x) * 0.5f
+                                                                  : s.x + s.width - AREA_MARGIN - size.x;
+    const float y = row == 0 ? s.y + AREA_MARGIN : row == 1 ? s.y + (s.height - size.y) * 0.5f
+                                                            : s.y + s.height - AREA_MARGIN - size.y;
+    return tide_f2(max_f(x, s.x + AREA_MARGIN), max_f(y, s.y + AREA_MARGIN));
+}
+
+tide_rect tide_gui_safe_area(const tide_gui *g)
+{
+    if (g->in_target || !(g->safe.width > 0.0f) || !(g->safe.height > 0.0f)) return (tide_rect){0.0f, 0.0f, g->width, g->height};
+    return g->safe;
 }
 
 // An area's background, sized when it closes. It isn't a widget: in a
@@ -2278,6 +2364,19 @@ tide_control tide_gui_control(tide_gui *g, const uint32_t id, const tide_rect re
 
 tide_control tide_gui_control_focus(tide_gui *g, const uint32_t id, const tide_rect rect, const bool focus)
 {
+    return tide_gui_control_shape(g, id, rect, focus, false);
+}
+
+tide_control tide_gui_control_shape(tide_gui *g, const uint32_t id, const tide_rect rect, const bool focus, const bool round)
+{
+    g->shaping_round = round;
+    const tide_control c = control(g, id, rect, focus);
+    g->shaping_round = false;
+    return c;
+}
+
+static tide_control control(tide_gui *g, const uint32_t id, const tide_rect rect, const bool focus)
+{
     describe(g, id, TIDE_GUI_KIND_CONTROL, NULL);
     const bool was_active = g->active == id;
     const bool gesture_cancelled = g->gesture_cancel == id;
@@ -2300,13 +2399,13 @@ tide_control tide_gui_control_focus(tide_gui *g, const uint32_t id, const tide_r
         f->active = 0;
         f = NULL;
     }
-    const bool on = f && contains(rect, f->at);
+    const bool on = f && in_shape(g, rect, finger_place(g, f));
     tide_control c = {.hovered = hover || on, .pressed = (down && g->mouse_held && enabled) || (f && f->held),
                       .focused = focused, .clicked = (click && enabled) || (f && f->released && on),
                       .down = (down && g->mouse_pressed && enabled) || (f && f->pressed),
                       .up = (down && g->mouse_released && enabled) || (f && f->released),
                       .cancelled = (was_active && !enabled) || gesture_cancelled || finger_cancelled,
-                      .position = f && !down ? f->at : g->mouse};
+                      .position = f && !down ? finger_place(g, f) : g->mouse};
     // ...and as amounts, which ease over the theme's transition
     const float states[3] = {c.hovered ? 1.0f : 0.0f, c.pressed ? 1.0f : 0.0f, c.focused ? 1.0f : 0.0f};
     float amounts[3];

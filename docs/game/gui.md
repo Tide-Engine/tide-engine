@@ -136,6 +136,24 @@ Positions and sizes are in pixels, as on a web page, so widgets keep their size 
 
 `Rect(x, y, width, height)` is measured from the top left corner, with `y` down, as in Unity's GUI. World drawing, the mouse and touches have `y` up: `Screen.Flip(devices.pointer.position)` is where the pointer is counted the GUI's way, from the top left, and `Screen.Flip` of a GUI position is where it is for the devices.
 
+### The safe area
+
+A phone can have things of its own over the game: a camera's notch, rounded corners, a status bar and a home bar drawn over an app that fills the screen, as Android does since version 15. `Screen.safeArea` is the `Rect` of the screen none of them cover, in the same pixels as `Screen.rect`, which it is wherever nothing is over the game: a desktop's window, a web page that doesn't reach under a notch.
+
+Anchored areas and modals keep inside it by themselves, and so do the stats in their corner. A widget at a `Rect` of the view's own is where the view puts it, so a HUD's corners and touch controls go by the safe area:
+
+```csharp
+view Hud(Score score)
+{
+    var safe = Screen.safeArea;
+    Draw.SetScreen();
+    Draw.Text($"{score.points}", float2(safe.x + 16, safe.y + 16), 24, Color.white);
+    if (GUI.Button(Rect(safe.x + safe.width - 100, safe.y + 8, 92, 40), "Pause")) Pause();
+}
+```
+
+What's drawn behind (the world, a background) can fill the whole screen: only what has to be seen or touched goes inside. To see a game as on a phone with a notch, run it with no window and `--insets` (see [Without a window](../tools/cli.md#without-a-window)).
+
 `Anchor` names the nine places an area can go, as Unity's `TextAnchor` does: `UpperLeft`, `UpperCenter`, `UpperRight`, `MiddleLeft`, `MiddleCenter`, `MiddleRight`, `LowerLeft`, `LowerCenter` and `LowerRight`.
 
 ## Modals
@@ -338,7 +356,7 @@ A finger does what it landed on until it lifts:
 - **One that came down on a widget, a control or an area's panel is the GUI's**, wherever it slides: the game and the views read nothing of it, not even for the frame it lands in, so a thumb that slips off its button doesn't start steering.
 - **One that came down on the game is the game's**, though it slides over a button, and hovers and presses nothing there, nor a menu that opens under it: a thumb on a stick of the game's own keeps its stick.
 
-Sliders, fields and scrolling follow the pointer alone, which is the first finger down (the primary touch). Under a [modal](#modals), the game and the views read no finger at all.
+While the first finger down (the pointer's) rests on the game, as a thumb on a stick does, the next one that lands on the GUI is the GUI's pointer until it lifts: it drags a slider, types into a field and scrolls a list as the first finger would. Inside a [`GUI.Target`](#widgets-in-a-render-target), fingers press widgets through where the target is shown, as the pointer does. Under a [modal](#modals), the game and the views read no finger at all.
 
 A view's own widget, one it [claims the pointer on](#widgets-that-read-the-devices-themselves) with `GUI.ClaimPointer(rect)`, has its fingers the same way: one that came down on the rect is that view's alone until it lifts, though a thumb rolls past the edge.
 
@@ -419,6 +437,7 @@ It works as a button of the GUI's does, and the GUI draws nothing for it, so sho
 
 - **The pointer on it is the GUI's.** A press there never reaches the input's `Sample` or the other views, from the frame it lands in, a finger's too. The view needs no claim.
 - **It takes the focus with the other widgets.** Tab, the arrows, the d-pad and the left stick move the focus to it and from it, alongside the GUI's own widgets, in the order they're called. A click doesn't give it the focus, as it doesn't a button.
+- **Round, if it says so:** `GUI.Control(rect, false, true)` is pressed inside the oval its rect bounds, so round buttons whose squares overlap are each pressed where they're drawn, and a square's corners are the game's.
 - **Unless it says it takes none:** `GUI.Control(rect, false)` is the pointer's and the fingers' alone. Tab, the arrows and the d-pad pass it by, so it never has the keyboard. That's a touch button over a match, like JUMP: its action has a key of its own, and a widget with the focus would take the keyboard from the game.
 - **`GUI.Disabled` and modals stop it.** In a disabled block, or outside the modal that's up, nothing of it is true and the focus skips it. Draw it faded yourself.
 - **A button looks down while it's `pressed` and `hovered`.** `pressed` alone stays true while the pointer drags away, which is what a handle or a slider of your own follows.

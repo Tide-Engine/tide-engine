@@ -13613,8 +13613,15 @@ static void gen_prelude(gen *g)
                  "    return (%s){.hovered = c.hovered, .pressed = c.pressed, .focused = c.focused, .clicked = c.clicked,\n"
                  "                .down = c.down, .up = c.up, .cancelled = c.cancelled, .position = c.position,\n"
                  "                .hover = c.hover, .press = c.press, .focus = c.focus};\n"
+                 "}\n\n"
+                 "TIDE_HELPER %s tide_gui_control_value_shape(tide_gui *g, const uint32_t id, const tide_rect rect,\n"
+                 "                                            const bool focus, const bool round)\n{\n"
+                 "    const tide_control c = tide_gui_control_shape(g, id, rect, focus, round);\n"
+                 "    return (%s){.hovered = c.hovered, .pressed = c.pressed, .focused = c.focused, .clicked = c.clicked,\n"
+                 "                .down = c.down, .up = c.up, .cancelled = c.cancelled, .position = c.position,\n"
+                 "                .hover = c.hover, .press = c.press, .focus = c.focus};\n"
                  "}\n\n",
-              control, control, control, control);
+              control, control, control, control, control, control);
 
     sb_put(o, "// Arithmetic on ints, vectors, quaternions and matrices comes from tide/math.h.\n\n");
 

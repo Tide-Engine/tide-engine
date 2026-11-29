@@ -513,13 +513,16 @@ void tide_stats_draw(tide_stats *s, const tide_stats_values *values, tide_draw_l
                      const tide_measure_fn measure)
 {
     fill(s, values);
+    // Inside the safe area's corner: the screen as far as that, for where it goes
+    const float in_x = s->corner.x > 0.0f && s->corner.x < screen.x ? s->corner.x : 0.0f;
+    const float in_y = s->corner.y > 0.0f && s->corner.y < screen.y ? s->corner.y : 0.0f;
     // On a low screen, the list keeps the lines it has room for, from its top
-    const float room = screen.y - 2.0f * MARGIN - 2.0f * PAD_Y;
+    const float room = screen.y - in_y - 2.0f * MARGIN - 2.0f * PAD_Y;
     while (s->line_count > 1 && line_top(s, s->line_count - 1) + 2.0f * PITCH > room) s->line_count--;
 
     // Two columns, the labels' and the values', each as wide as its widest,
     // and no wider than the screen: a label is cut where it has to be
-    float most = screen.x - 2.0f * (MARGIN + PAD_X);
+    float most = screen.x - in_x - 2.0f * (MARGIN + PAD_X);
     if (most < MARK + TEXT) most = MARK + TEXT;
     float values_width = 0.0f;
     for (uint32_t i = 1; i < s->line_count; i++) {
@@ -547,8 +550,8 @@ void tide_stats_draw(tide_stats *s, const tide_stats_values *values, tide_draw_l
     if (inner > most) inner = most;
     const float width = inner + 2.0f * PAD_X;
     const float height = (s->line_count > 1 ? line_top(s, s->line_count - 1) + PITCH : 0.0f) + PITCH + 2.0f * PAD_Y;
-    const float left = screen.x - MARGIN - width;
-    const float top = screen.y - MARGIN - height;
+    const float left = screen.x - in_x - MARGIN - width;
+    const float top = screen.y - in_y - MARGIN - height;
     const float right = left + width - PAD_X; // Where every value ends, and the line that's always there
 
     const tide_color plain = {200.0f / 255.0f, 200.0f / 255.0f, 200.0f / 255.0f, 1.0f};

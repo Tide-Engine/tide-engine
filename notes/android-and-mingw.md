@@ -34,6 +34,16 @@ Tried on this machine's emulator (x86_64, API 36), the android-debug build:
 - `apk.c` no longer declares the OpenGL ES 3 `uses-feature`; it declares
   Vulkan 1.3's (Google Play's filter, below).
 
+## The window's insets (2026-11-29)
+
+Since Android 15 an app targeting it is drawn edge to edge, under the system's bars and a camera's cutout, whatever
+its theme (`Theme.Black.NoTitleBar.Fullscreen` notwithstanding), and apps target 36. So the activity reads what's
+over the window on the main thread (`read_insets_on_ui`, from `onContentRectChanged` and `onConfigurationChanged`):
+the decor view's root `WindowInsets`, each edge the larger of `getSystemWindowInset*` (the bars) and the display
+cutout's `getSafeInset*`, in the window's pixels, under the app's lock. `tide_window_safe_insets` gives them in
+logical pixels, which `tide_platform_safe_area` makes `Screen.safeArea`. Not run here: CI's Android build compiles
+it, and no emulator or phone with a cutout has run it (an emulator can have one: a later check).
+
 ## An app's end (2026-11-05, the owner's task; Claude's picks, Provisional)
 
 - **Root cause of the abort at every app's exit:** the program's thread called

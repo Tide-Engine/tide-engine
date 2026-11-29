@@ -1338,6 +1338,10 @@ static void build_signatures(void)
             "gamepad are on it) and `clicked`. A press on it never reaches the input's `Sample` or the other views; "
             "Tab, the arrows, the d-pad and the left stick move the focus to it with the other widgets, and Enter, "
             "Space and the south button click it. `GUI.Disabled` and modals stop it like any widget.");
+    add_gui("GUI", "Control", T_CONTROL, "tide_gui_control_value_shape", "Rect rect, bool focus, bool round", GUI_ID,
+            "The same, round with `round`: the pointer and the fingers are on it inside the oval its rect bounds, so "
+            "round buttons whose squares overlap are each pressed where they're drawn, and a square's corners are "
+            "the game's.");
     add_gui("GUI", "Control", T_CONTROL, "tide_gui_control_value_focus", "Rect rect, bool focus", GUI_ID,
             "The same, and whether the keyboard and the gamepad can be on it. With `focus` false it's the pointer's "
             "and the fingers' alone: Tab, the arrows and the d-pad pass it by, and it never takes the keyboard from "
@@ -1487,6 +1491,7 @@ static const struct {
     {"Screen", "width", TY_FLOAT, "tide_ui->width"},
     {"Screen", "height", TY_FLOAT, "tide_ui->height"},
     {"Screen", "rect", TY_RECT, "((tide_rect){0.0f, 0.0f, tide_ui->width, tide_ui->height})"},
+    {"Screen", "safeArea", TY_RECT, "tide_gui_safe_area(tide_ui)"},
     {"Screen", "scale", TY_FLOAT2, "tide_f2(tide_draw->screen_scale.x > 0.0f ? tide_draw->screen_scale.x : 1.0f, tide_draw->screen_scale.y > 0.0f ? tide_draw->screen_scale.y : 1.0f)"},
     // In views and the functions they call. The input's Sample reads it of its own devices (see check_member).
     {"Cursor", "locked", TY_BOOL, "tide_ui->devices.mouse.locked"},
@@ -1502,6 +1507,12 @@ static const char *member_doc(const size_t i)
     if (strcmp(members[i].owner, "Screen") == 0 && strcmp(members[i].member, "scale") == 0) {
         return "Physical pixels per logical window pixel, as a float2 for x and y. Read-only frame metadata, "
                "like Screen.width and Screen.height. A host that supplies no scale uses (1, 1).";
+    }
+    if (strcmp(members[i].owner, "Screen") == 0 && strcmp(members[i].member, "safeArea") == 0) {
+        return "The part of the screen nothing of the system's covers: a phone's camera cutout, its rounded corners, "
+               "its bars drawn over the game. In the screen's pixels from the top left, as Screen.rect; the whole "
+               "screen where nothing is over it. Anchored GUI areas and modals keep inside it by themselves; put "
+               "a HUD's and touch controls' rects in it.";
     }
     if (strcmp(members[i].owner, "Color") == 0 && strcmp(members[i].member, "none") == 0) {
         return "No color, where one can be left out: a `Shape`'s `color2` by default, for a fill of one color. It's "

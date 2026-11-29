@@ -25,6 +25,22 @@ the next embed, and for types past those said. notes/unity.md has Unity's side a
 
 # The standard host: runs with no window, the stats, debug views
 
+## The safe area, and scripts' touchscreens (2026-11-29)
+
+- `tide_platform_safe_area()` (`tide/platform.h`): the window less what's over it, in the window's logical pixels
+  from the top left. A window layer says its insets (`tide_window_safe_insets`: desktop and embedded none, the web
+  page's and Android's below), a run with no window takes `--insets <left> <top> <right> <bottom>`
+  (`tide_headless_desc.insets`, refused without a run with no window and for a value under 0 or past 4096), and an
+  embedded game none. Insets past the window are cut to it; what's left under a pixel is the whole window. The
+  standard host gives it to the GUI each frame before `tide_gui_begin` (`tide_run_gui.safe_area`; `embed.c` too),
+  and to the stats drawer's corner. `tide run` passes `--insets` on (`compiler/cli/main.c`, its help line).
+- A script with a `touch` line has a touchscreen from the run's first frame (`made.touchscreen`, set as the script
+  loads), as a phone has one before it's touched: games that show touch controls by `touchscreen.connected` showed
+  them only from a script's first touch. An interactive run's typed `touch` lines still connect it as they come.
+- `tide_platform_capture` checks both: the safe area's corner in a picture with and without `--insets 0 0 40 30`,
+  and a touchscreen in the first frame of a script with a finger; `tide_platform_capture_refused` the three ways
+  `--insets` is refused.
+
 ## An embed's host says which tide built it (2026-11-19)
 
 `tide_embed_made_by(text)` (`tide/embed.h`; the process's, before `tide_embed_create`): the libraries the embed loads

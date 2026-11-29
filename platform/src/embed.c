@@ -716,6 +716,7 @@ static void show_frame(const void *world, const uint32_t tick, const uint32_t pl
         tide_draw_set_camera_matrices(&tide_run_draw, tide_run_view_camera_transform, tide_run_view_camera_projection);
     }
     tide_audio_reset(&tide_run_audio);
+    tide_run_gui.safe_area = tide_platform_safe_area();
     tide_gui_begin(&tide_run_gui, &tide_run_devices, tide_platform_screen_size(), tide_platform_measure_text);
     tide_run_gui.copy = tide_platform_copy;
     tide_run_gui.jobs = tide_platform_jobs();

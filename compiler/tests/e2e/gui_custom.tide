@@ -2,6 +2,8 @@ local scene Main { }
 
 local singleton Menu
 {
+    Rect safe;          // Screen.safeArea, as the view read it
+    GUIControl round;   // A round control that takes no focus, at the safe area's lower right
     int frames;
     int picked = -1;
     bool reverse;
@@ -63,6 +65,8 @@ int OffsetIndex(mut Menu menu)
 
 view MenuView(mut Menu menu)
 {
+    menu.safe = Screen.safeArea;
+    menu.round = GUI.Control(Rect(menu.safe.x + menu.safe.width - 100, menu.safe.y + menu.safe.height - 100, 100, 100), false, true);
     menu.frames++;
     if (menu.byIndex)
     {

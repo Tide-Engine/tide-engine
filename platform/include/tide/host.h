@@ -918,7 +918,7 @@ static inline void tide_run_configure(const tide_run_desc *desc)
     for (uint32_t kind = 0; kind < 3u; kind++) {
         for (uint32_t player = 0; player <= 32u; player++) conditions[kind][player] = -1.0;
     }
-    bool scaled = false, profile_warmup = false;
+    bool scaled = false, inset = false, profile_warmup = false;
     for (int i = 1; i < tide_run_settings.argc; i++) {
         const char *arg = tide_run_settings.argv[i];
         if (strcmp(arg, "--stats") == 0) {
@@ -977,6 +977,11 @@ static inline void tide_run_configure(const tide_run_desc *desc)
             const char *takes = "a display's scale from 0.25 to 8, like --scale 2";
             tide_run_headless_desc.scale = (float)tide_run_number(&i, arg, 0.25, 8.0, takes);
             scaled = true;
+        } else if (strcmp(arg, "--insets") == 0) {
+            const char *takes = "how far in a phone's notch and corners reach from the left, top, right and bottom, "
+                                "in pixels, like --insets 44 0 44 21";
+            for (int edge = 0; edge < 4; edge++) tide_run_headless_desc.insets[edge] = (float)tide_run_number(&i, arg, 0.0, 4096.0, takes);
+            inset = true;
         } else if (strcmp(arg, "--checkpoints") == 0) {
             tide_run_checkpoints = tide_run_value(&i, arg, "the folder a dev build's checkpoints are in, like --checkpoints checkpoints");
         } else if (strcmp(arg, "--from") == 0) {
@@ -1060,6 +1065,10 @@ static inline void tide_run_configure(const tide_run_desc *desc)
     }
     if (scaled && !tide_run_headless) {
         fprintf(stderr, "tide: --scale is for a run with no window: with --capture, --frames or --script\n");
+        exit(2);
+    }
+    if (inset && !tide_run_headless) {
+        fprintf(stderr, "tide: --insets is for a run with no window: with --capture, --frames or --script\n");
         exit(2);
     }
     if (tide_run_headless_desc.players) {
@@ -3670,6 +3679,7 @@ static inline int tide_run_frame(void *user, const float seconds)
         tide_stats_hide(&tide_run_drawer, &kept);
         seen = &kept;
     }
+    tide_run_gui.safe_area = tide_platform_safe_area(); // Screen.safeArea, and where anchored areas go
     tide_gui_begin(&tide_run_gui, seen, tide_platform_screen_size(), tide_platform_measure_text);
     tide_run_gui.copy = tide_platform_copy;
     tide_run_gui.jobs = tide_platform_jobs();
@@ -3808,6 +3818,12 @@ static inline int tide_run_frame(void *user, const float seconds)
             .entities = open && match ? game->entity_count(match) : 0u,
             .profile = &tide_run_profiler.profile,
         };
+        {
+            // Inside the safe area's bottom right corner, clear of a phone's rounded corner and home bar
+            const tide_float2 screen = tide_platform_screen_size();
+            const tide_rect safe = tide_platform_safe_area();
+            tide_run_drawer.corner = tide_f2(screen.x - safe.x - safe.width, screen.y - safe.y - safe.height);
+        }
         if (tide_run_embedded) {
             // Over the views' drawing, in the list the other program draws (tide_embed_draw)
             tide_stats_draw(&tide_run_drawer, &values, &tide_run_draw, tide_platform_screen_size(), tide_platform_measure_text);

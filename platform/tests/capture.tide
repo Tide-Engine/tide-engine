@@ -151,6 +151,13 @@ view Panel(Devices devices, mut Seen seen)
     if (seen.turned >= 50) Draw.Rect(float2(200, 100), float2(20, 20), Color(1, 0, 0));
     if (Cursor.locked) Draw.Rect(float2(240, 100), float2(20, 20), Color(1, 1, 0));
 
+    // A touchscreen: a script with a finger in it has one from its first frame, as a phone does
+    if (devices.touchscreen.connected) Draw.Rect(float2(310, 70), float2(10, 10), Color(0, 1, 1));
+
+    // The safe area's bottom right corner (--insets), a black block 10 in from it
+    var safe = Screen.safeArea;
+    Draw.Rect(float2(safe.x + safe.width - 10, safe.y + safe.height - 10), float2(10, 10), Color(0, 0, 0));
+
     // A finger, where it is: the devices count from the bottom left
     var finger = devices.touchscreen.primaryTouch;
     if (finger.press.pressed) Draw.Rect(Screen.Flip(finger.position), float2(20, 20), Color(1, 1, 0));

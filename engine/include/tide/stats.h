@@ -121,6 +121,10 @@ typedef struct tide_stats {
     // out to the screen's corner: the pointer there is on the drawer
     tide_rect rect;
     float held;   // The widest the panel has been since it opened: it only grows while open, so its edge stays put
+    // How far in from the screen's right and bottom edges something of the system's is (a phone's rounded corner,
+    // its home bar): the drawer sits inside it. A host sets it from the safe area (tide_platform_safe_area); zero
+    // for none.
+    tide_float2 corner;
     bool shown;   // ...if it drew it
     bool hovered; // The mouse's cursor is on it
     bool key_held;        // Its key, at the last frame

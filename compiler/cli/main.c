@@ -181,6 +181,7 @@ static const char *dispatch_folder(int argc, char **argv)
         for (size_t j = 0; j < sizeof zero / sizeof *zero; j++)
             if (strcmp(a, zero[j]) == 0) values = 0;
         if (strcmp(a, "--size") == 0) values = 2;
+        if (strcmp(a, "--insets") == 0) values = 4;
         if (strncmp(a, "-O", 2) == 0) values = 0;
         if (strcmp(a, "--host") == 0)
             values = i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9' ? 1 : 0;
@@ -495,6 +496,16 @@ static int command_main(const int argc, char **argv)
             game_args[game_arg_count++] = a;
             game_args[game_arg_count++] = argv[++i];
             players = true;
+        } else if (run && strcmp(a, "--insets") == 0) {
+            // The game says what's wrong with a value
+            if (left < 4) {
+                fprintf(stderr, "tide: --insets takes how far in a phone's notch and corners reach from the left, top, "
+                                "right and bottom, like `--insets 44 0 44 21`\n");
+                free(defines);
+                return 2;
+            }
+            game_args[game_arg_count++] = a;
+            for (int edge = 0; edge < 4; edge++) game_args[game_arg_count++] = argv[++i];
         } else if (run && strcmp(a, "--size") == 0) {
             if (left < 2) {
                 fprintf(stderr, "tide: --size takes the window's width and height, like `--size 1280 720`\n");

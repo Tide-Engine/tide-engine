@@ -49,6 +49,9 @@ button's corner.
   `min(screen - 72, 340)` under its heading; the owner, of the "Playing alone"
   page, which was as wide as its longest button: "very thin, maybe we need a
   min width to avoid it looking comically thin?").
+- **Inside the safe area** (2026-11-29, later): the pages are modals, which the GUI places inside
+  `Screen.safeArea`; their text's width, the title's two columns and the short form go by the safe area's size, and
+  the Menu button's default is its top right corner.
 - **One look,** `Look()` (radius 8, padding 20, spacing 8, text 17): `Pages`
   wraps every page and the Menu button in `GUI.Theme(Look())`, so a theme a
   game sets for its own widgets no longer reaches them, and a game that wants

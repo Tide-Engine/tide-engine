@@ -409,6 +409,10 @@ static const argument_help arguments[] = {
     {"--scale", "--scale <s>", "Headless display scale (default: 1)",
      "Native only. For example, --size 1280 720 --scale 2 draws 2560 by 1440\n"
      "pixels. Combine with --frames, --capture or --script.", RUN},
+    {"--insets", "--insets <left> <top> <right> <bottom>", "Headless phone notch and corners (default: none)",
+     "Native only. How far in from each edge something of a phone's reaches,\n"
+     "in pixels: Screen.safeArea is what's left. Combine with --frames,\n"
+     "--capture or --script.", RUN},
     {"--size", "--size <width> <height>", "Native window size (default: 960 by 540)",
      "Also controls headless capture size, before --scale.\n"
      "Unavailable with run --web or --android.", RUN},

@@ -45,7 +45,7 @@ override string Rooms.HowToPlay()
 | `Rooms.PlaysAlone()` | Whether one player has a game. `false` leaves **Play alone** out, and the title says to host a room or join one | `true` |
 | `Rooms.HowToPlay()` | How it's played, a line each with `\n` between them: what the game asks first, then its controls | Nothing, and no **How to play** |
 | `Rooms.Look()` | The pages' [theme](../game/gui.md#themes) | The package's look |
-| `Rooms.MenuButton(screen)` | Where **Menu** goes during a match | The top right corner: the bottom of the screen is the game's, for its hints and a phone's thumbs |
+| `Rooms.MenuButton(screen)` | Where **Menu** goes during a match | The top right corner of [`Screen.safeArea`](../game/gui.md#the-safe-area), clear of a phone's notch: the bottom of the screen is the game's, for its hints and a phone's thumbs |
 
 How to play is beside the title's buttons where the screen has room for both, and behind a **How to play** button where it hasn't, as on a phone. The room's page has the button too, so it's a press away during a match. Long lines wrap.
 

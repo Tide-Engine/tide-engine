@@ -1,5 +1,41 @@
 # The GUI
 
+## The gaps closed (2026-11-29, later)
+
+The owner, of the gaps "Every finger" and the demos' phone work had left: "go over your gaps, lets clean it up and
+make it proper". Every pick below is Claude's (Provisional in the spec).
+
+- **A second finger works every widget.** While the pointer's finger is the game's (`games` in `tide_gui_begin`: it
+  landed on the game), a finger that lands on the GUI after it stands in as the GUI's pointer (`tide_gui.stand_in`,
+  its touch's id; `tide_gui_finger.stands_in`): `g->mouse`, `mouse_held`, `mouse_pressed`, `mouse_released` are its,
+  so sliders, fields, scroll drags and hover follow it through the code the pointer takes. It stays the stand-in
+  until it lifts (the frame of its lift included, for the click). `finger_on` skips it, so a third finger still
+  presses buttons and controls. `frame_fingers` now runs before the pointer is worked out, which this needs. `hide`
+  hides the pointer for `active` only when no stand-in holds it: the stand-in's widget is its finger's, and the
+  pointer's finger, a thumb on a stick, is the game's all the while (found by the second-finger test, which the
+  first version broke). `gui_a_second_finger_drags_a_slider_while_the_first_is_the_games`; the second-finger tests
+  now find the stand-in holding Quit (`gui.active`), not the finger list.
+- **Fingers in a `GUI.Target`:** `finger_place` maps a finger as `begin_target` maps the pointer (through
+  `space.origin` and `space.scale`, nowhere when unshown), for the clip test, the hit and a control's `position`;
+  the landing widget was already right, as places are remembered on the screen.
+  `gui_a_second_finger_presses_a_button_in_a_target`.
+- **Round controls:** `GUI.Control(rect, focus, round)` (`tide_gui_control_shape`; generated
+  `tide_gui_control_value_shape`). A round widget's place keeps its oval (`tide_gui_rect.round`, `.oval`: the rect
+  before `tide_gui_end` cuts it to a scroll's clip), and every hit on a place goes through `place_contains`
+  (`on_top`, `place_on_gui`, so a finger's landing and whose a press is too); `hovered` and a finger's hit use
+  `in_shape`, while the control is being placed (`shaping_round`). `gui_round_controls_are_pressed_in_their_ovals`.
+- **The safe area:** `tide_gui.safe_area`, which a host sets before `tide_gui_begin` (both of tide's do, from
+  `tide_platform_safe_area`), sanitized into `tide_gui.safe` (cut to the screen; anything not a number, empty or
+  zero is the whole screen). `place` puts anchored areas, and so modals, inside it; `tide_gui_safe_area` is
+  `Screen.safeArea` (the whole target in a Target block). The stats drawer keeps inside its corner
+  (`tide_stats.corner`, set by the host from the same rect). `gui_anchored_areas_keep_to_the_safe_area`, and
+  `tidec_e2e_gui_custom`'s `gui_custom_reads_the_safe_area_and_presses_a_round_control`. Where it comes from is
+  the platform's (`notes/standard-host.md`, `notes/web.md`, `notes/android-and-mingw.md`).
+- **`Screen` in an input's `Sample`** stays refused, as every frame value is (a sample isn't a frame); its note now
+  says to keep what's needed in a local singleton the `Sample` takes (`tidec_error_screen_in_sample`).
+- Still not for a second finger: nothing. Not for anyone yet: a GUI widget's own round shape beside a control's
+  (buttons are rects), and hover by a finger that isn't the pointer or the stand-in, which a finger doesn't have.
+
 ## Every finger (2026-11-29)
 
 Five prototypes were made playable on phones that day, and each worked around

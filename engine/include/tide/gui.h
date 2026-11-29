@@ -279,7 +279,8 @@ typedef struct tide_gui_finger {
     bool released;    // It lifted this frame
     bool ours;        // It landed on the GUI: the game and the views read nothing of it
     bool seen;        // The widget it presses was drawn this frame
-    uint8_t tide_pad[3];
+    bool stands_in;   // It's the GUI's pointer this frame, as the pointer's finger is the game's
+    uint8_t tide_pad[2];
 } tide_gui_finger;
 
 // Where a frame drew a widget or an area, and which one.
@@ -291,6 +292,8 @@ typedef struct tide_gui_rect {
     uint32_t content;
     uint32_t clip; // This frame's GUI scroll clip; resolved before retaining the rect
     uint32_t scroll; // Innermost scroll container for wheel routing
+    uint32_t round;  // A round control's: the pointer is on it inside the oval `oval` (its whole rect) too
+    tide_rect oval;
 } tide_gui_rect;
 
 // What kind of widget a remembered place is, for a tool that lists them
@@ -359,6 +362,15 @@ typedef struct tide_gui {
     // Tide: generated tide_frame sets it). 0, as a zeroed tide_gui has it,
     // puts every animated value at its target at once.
     float seconds;
+    // The part of the screen nothing of the system's covers (a camera's notch,
+    // rounded corners, a phone's bars drawn over the game), in the screen's
+    // pixels from the top left: the host's, set before tide_gui_begin
+    // (tide_platform_safe_area). Zero, as a zeroed tide_gui has it, is the
+    // whole screen. Anchored areas and modals are placed inside it, and
+    // Screen.safeArea is it (tide_gui_safe_area).
+    tide_rect safe_area;
+    tide_rect safe; // ...as this frame has it: inside the screen, never empty
+    bool shaping_round; // The widget being placed is a round control (tide_gui_control_shape)
 
     // Input this frame
     tide_measure_fn measure;
@@ -418,6 +430,9 @@ typedef struct tide_gui {
     // The pointer's finger: its touch's id, and whether it landed on the GUI,
     // which it's then the GUI's or the game's by until it lifts
     int32_t touch_id;
+    // A finger that isn't the pointer's, which is the GUI's pointer while the
+    // pointer's finger is the game's (a thumb on a game's stick): its touch's id
+    int32_t stand_in;
     bool touch_ours;
     bool touch_landing; // This frame is the first to see it
     uint32_t focus;                   // The widget the keyboard and gamepad are on
@@ -617,6 +632,14 @@ tide_control tide_gui_control(tide_gui *g, uint32_t id, tide_rect rect);
 // a d-pad pass it by, it never has the focus, and so never takes the keyboard
 // from the game. A touch button over a match, which has a key of its own.
 tide_control tide_gui_control_focus(tide_gui *g, uint32_t id, tide_rect rect, bool focus);
+// The same, round with `round`: the pointer and the fingers are on it inside
+// the oval its rect bounds, so round buttons whose squares overlap are each
+// pressed where they're drawn.
+tide_control tide_gui_control_shape(tide_gui *g, uint32_t id, tide_rect rect, bool focus, bool round);
+
+// The part of the screen nothing of the system's covers (tide_gui.safe_area),
+// as the frame has it, in the GUI's pixels: the whole target in a Target block.
+tide_rect tide_gui_safe_area(const tide_gui *g);
 // What the GUI's listing (tide_gui_controls) says widget `id` is, and its label, which scripts click it by: said just
 // before the call that makes it, for a GUI.Control that stands for a button or a tab, which has none of its own
 void tide_gui_describe(tide_gui *g, uint32_t id, tide_gui_kind kind, const char *label);

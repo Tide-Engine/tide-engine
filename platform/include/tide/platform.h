@@ -71,6 +71,9 @@ void tide_platform_open(const tide_window_desc *desc);
 typedef struct tide_headless_desc {
     int width, height; // In logical pixels; default 960 x 540
     float scale;       // Pixels to a logical one, each way, as a display scaled to 150% has 1.5; default 1
+    // How far in from the left, top, right and bottom edges something of a phone's is, in logical pixels, as a
+    // notch and rounded corners make the safe area (tide_platform_safe_area); zeros for none
+    float insets[4];
     uint32_t frames;   // The run ends once this many drew; 0 for when its script quits
     // How many frames make up a second of its time, from 1 to 1000; 0 for 60. Another rate than the match's ticks
     // has frames with a tick and frames without, as a window's do. A recorded GIF still plays 30 pictures a second.
@@ -478,6 +481,12 @@ uint64_t tide_platform_entropy(void);
 tide_float2 tide_platform_screen_size(void);
 // Physical pixels per logical pixel on each axis, as the renderer fits them.
 tide_float2 tide_platform_screen_scale(void);
+// The part of the window nothing of the system's covers (a camera's cutout, a
+// phone's bars over an edge-to-edge window), in the window's pixels from the
+// top left, as tide_platform_screen_size counts them: the whole window where
+// nothing does. A host gives it to the GUI before each frame
+// (tide_gui.safe_area), which is Screen.safeArea in Tide.
+tide_rect tide_platform_safe_area(void);
 // Whether the renderer culls listed runs on the GPU (tide_draw_list.gpu_culling), which a host sets each frame
 // before its views record: unless it records for another program (tide/embed.h) or TIDE_GPU_CULLING is 0.
 bool tide_platform_gpu_culling(void);
