@@ -162,7 +162,13 @@ provisional in docs/spec.md; docs/game/gui.md and views.md show the calls.
   button, whose middle was nearer than the second's, so the Rooms menu's short
   room page couldn't reach Settings by arrows
   (`gui_spatial_focus_stays_in_a_row_under_a_wide_control`). With none wholly
-  past, the old choice stands. At an edge focus stays; Tab/Shift+Tab retain cyclic declaration order.
+  past, the old choice stands. Gaps the demos' phone work met the same day
+  and worked around in each game, not fixed: a `GUI.Control` and every widget
+  follow the first finger down alone, so a second thumb's press on a button is
+  lost and two-thumb controls read `touches` themselves; a view isn't told that
+  a finger touched while the GUI has the press (the games read the touch
+  slot's `id`); and the Menu of the rooms package can't be tapped while a thumb
+  rests on a game's stick, for the same reason. At an edge focus stays; Tab/Shift+Tab retain cyclic declaration order.
   GUI.FocusNext requests the next enabled control; GUI.ClearFocus clears it.
   Scrolls reveal navigation/requested focus, without undoing pointer wheel input.
   Shift turns a wheel with no sideways part sideways (2026-11-17, for the dev menu's tree), as browsers have it.

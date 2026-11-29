@@ -595,7 +595,9 @@ virtual void SettingsPage(mut Lobby lobby)
 bool MenuPressed(Rect rect)
 {
     var look = Look();
-    var control = GUI.Control(rect);
+    // A finger's target is 44 pixels high at the least, whatever is drawn
+    var more = Math.Max(0, 44 - rect.height) * 0.5;
+    var control = GUI.Control(Rect(rect.x, rect.y - more, rect.width, rect.height + more * 2));
     if (control.focused) GUI.ClearFocus();
     GUI.Draw()
     {
