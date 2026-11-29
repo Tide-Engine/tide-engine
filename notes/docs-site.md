@@ -64,6 +64,18 @@ page's layout are Claude's picks.
   from the staged catalog instead of fourteen. `examples.mjs` needed no
   change: it opens every `a.sample-card[data-sample]` and waits for it to
   draw, which now includes the public demos.
+- **Validation** (Windows, Node 24.22.1, with the prototypes' catalog staged):
+  `npm run check` with no errors or warnings, the production build, and
+  `test:grammar` 430, `test:access` 8, `test:releases` 11, `test:analytics`
+  26, `test:exports` 2, `test:seo` 3, `test:access-http` 1 and
+  `test:admin-http` 1 pass; `tests/examples.mjs` for the gallery (the five
+  demos, Sand, Duel, Towers, Sumo arena, Tag and Earth) draws each on software
+  WebGPU. The site also builds, and `test:exports` and `test:admin-http` pass,
+  with no staged catalog, where the page has no Games section. The page was
+  looked at in muted headless Chrome at 1440 and 390 pixels wide. This
+  engine push went out before the prototypes' (which the Docs job builds at
+  their `dev`), so the push that carries this paragraph is the one whose
+  deploy has the five cards.
 - **The demos' menus and phones** are the Rooms package's and each game's:
   `notes/rooms-package.md` (One standard menu) and the prototypes' notes.
 
