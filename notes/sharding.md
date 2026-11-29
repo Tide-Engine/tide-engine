@@ -1,5 +1,42 @@
 # Shards: one world across servers
 
+## A shard's tick run again asked the store what its thrown-away runs asked (2026-11-29)
+
+**What was wrong.** A sharded tick (`gen_shard_tick`) runs again, with the world copied back as the tick found it,
+when code touched what the shard doesn't own. The copy put back the world and the local event log, but not the
+`tide_storage` the server binds to the world (`tide_storage_bind`), which `tide_storage_ask` appends to as the code
+runs. So a `Storage.Save` (or `Delete`, `Load`, `List`) made by code before it touched across the border stayed in the
+tick's requests after its run was thrown away, and reached the provider's files or a managed host's `keep` though the
+world that made it was gone. A journal's replay runs ticks the same way and kept them too (`tide_storage_take_writes`),
+so `carry_again` wrote them again after a crash. A load or listing a dropped run asked was answered to a world that
+never asked: an event-form `Loaded`/`Listed` with nobody waiting for it, or a task answer the task would ask for again.
+
+**Evidence.** The new fixture's left bank saves `paid/<tick>`, then pays the right's bank through the World every 8
+ticks, six times. Before the fix, its world saved at ticks 32, 40, 48, 56, 66 and 74, and the store had 10 files: also
+30 and 31 (the first payment waited two ticks for the right's bank to be lent), and 64 and 65 (the bank had gone back,
+so the fifth waited again). Recovering from the journal wrote the same four again.
+
+**Fix.** `tide_storage_marked(world)` (how far the world's bound requests go: the store and its count and bytes) and
+`tide_storage_rewind(mark)` (back to there, the index made again at the next ask), in `engine/src/storage.c`.
+`gen_shard_tick` takes the mark as it copies the world, and rewinds to it wherever it copies the world back, in a game
+that uses the store (`prog->uses_storage`; other games' generated C is unchanged). The tick's last run stands,
+including one that ends with what crossed the border dropped (`TIDE_SHARD_RUNS`, code 0), and only what it asked
+reaches the store. On a player's machine nothing is bound and the mark is empty. No world state, hash, journal record,
+snapshot or wire format changed: the store's requests are no part of the match.
+
+**Tests.** `tidec_e2e_storage_shards_rerun` (`storage_shards_rerun.tide`, `_test.c`, on the engine's orchestrator):
+`storage_shards_keep_only_the_saves_of_runs_that_stand` checks the payer's six saves are the store's six `paid/` files,
+the first payment waited (its tick is past 30, and `paid/30` isn't there), and its file holds its tick;
+`storage_shards_recovered_from_a_journal_keep_only_the_saves_of_runs_that_stood` removes the files and recovers from a
+checkpoint before any tick and the journal: the same six, and only those. Both fail without the rewind. Windows debug:
+those, `tide_server_shards*` (with `_journal` and `_store`), `tidec_e2e_shards*`, `_storage*`, `_managed_store*`, the
+physics and embed shard tests and the storage error fixtures, 45 of 45; the new test 10 of 10 repeated. The web build
+and other platforms are CI's.
+
+**Gaps.** The fixture saves only: a dropped run's load or listing is rewound by the same code, and what it did before
+(an answer nobody asked for) is from reading the code, not a test. The managed host's `keep` gets the same requests the
+provider does, so it's covered by the same rewind, but the service wasn't run against it.
+
 ## `tide_server_shards_store` failed now and then: the fixture took a tick for granted (2026-11-29)
 
 **What failed.** CI's linux-x64 release run 46278466969 (job 141395245443) failed with "after a killed

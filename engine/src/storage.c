@@ -224,6 +224,27 @@ static void copy_request(tide_storage *to, const tide_storage *from, const tide_
     to->indexed = UINT32_MAX; // Not in its index, which the next ask makes again
 }
 
+tide_storage_mark tide_storage_marked(const void *world)
+{
+    lock();
+    tide_storage *s = NULL;
+    for (uint32_t i = 0; i < bound_count && !s; i++) {
+        if (bound[i].world == world) s = bound[i].out;
+    }
+    unlock();
+    return s ? (tide_storage_mark){.store = s, .count = s->count, .size = s->size} : (tide_storage_mark){0};
+}
+
+void tide_storage_rewind(const tide_storage_mark mark)
+{
+    tide_storage *s = mark.store;
+    if (!s || mark.count > s->count || mark.size > s->size) return;
+    if (s->count == mark.count) return; // Nothing asked since
+    s->count = mark.count;
+    s->size = mark.size;
+    s->indexed = UINT32_MAX; // Its index has what's gone: made again at the next ask
+}
+
 void tide_storage_take(tide_storage *to, tide_storage *from)
 {
     for (uint32_t i = 0; i < from->count; i++) copy_request(to, from, &from->items[i]);

@@ -199,6 +199,16 @@ since a check last looked, for the projection checks (netcode.md, top section). 
   once its hash is made (`tide_client_page_hash`, `tide_entities_slot_page_hash`). If the owner takes page.c or heap.c
   over, those are what must stay.
 
+## The server's store: a sharded tick run again (2026-11-29)
+
+`engine/src/storage.c`, `tide/storage.h`, agent-maintained, built as a clear win under the 2026-11-17 rule (a bug fix:
+no world, hash or wire change; tested; notes/sharding.md, top section). Generated code now calls
+`tide_storage_marked(world)` as a sharded tick copies its world and `tide_storage_rewind(mark)` as it copies it back to
+run the tick again (`gen_shard_tick`, only in a game that uses the store), so what a run thrown away asked of the store
+is no request. `tide_storage_mark` holds the bound `tide_storage`, its count and its bytes; an unbound world's is
+empty and rewinds nothing. If the owner takes storage.c over, the rewind must leave the requests before the mark as
+they were and make the load index again (`indexed = UINT32_MAX`).
+
 ## The server's store: the files a provider has (2026-11-16, night)
 
 `engine/src/storage.c`, `tide/storage.h` (notes/voxels.md, section 3f). Nothing generated code calls changed. Hosts
