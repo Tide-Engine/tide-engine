@@ -76,9 +76,12 @@ view FieldGuide(Kitchen kitchen, Devices devices, Pad pad, mut Guide guide, Room
     if (devices.keyboard.h.down || devices.gamepad.buttonWest.down) guide.open = !guide.open;
     if (pad.touched)
     {
-        var help = GUI.Control(Rect(12, Screen.height - 52, 40, 40));
+        // A thumb's round button in the safe area's bottom left corner, which the keyboard and pad pass by
+        var safe = Screen.safeArea;
+        var corner = float2(safe.x, safe.y + safe.height);
+        var help = GUI.Control(Rect(corner.x + 12, corner.y - 52, 40, 40), false, true);
         Draw.SetScreen();
-        Whisper("?", float2(32, Screen.height - 32), 24, help.hovered ? Color.white : UI_PAPER);
+        Whisper("?", corner + float2(32, -32), 24, help.hovered ? Color.white : UI_PAPER);
         if (help.clicked) guide.open = true;
     }
     if (!guide.open) return;

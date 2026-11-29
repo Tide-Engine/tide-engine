@@ -78,6 +78,13 @@ page's layout are Claude's picks.
   deploy has the five cards.
 - **The demos' menus and phones** are the Rooms package's and each game's:
   `notes/rooms-package.md` (One standard menu) and the prototypes' notes.
+  Two Forks, the one whose code is here, keeps its HUD in `Screen.safeArea`
+  (2026-11-29, later): the board's top and bottom margins add the insets
+  (`Look` in `show.tide`), the touch pad sits in the safe area's bottom right
+  and the `?` in its bottom left, a round control that takes no focus
+  (`GUI.Control(rect, false, true)`, `ui.tide`). Looked at in captures at
+  390 by 844 with `--insets 0 44 0 34` and 844 by 390 with
+  `--insets 48 0 48 21`; `two_forks_tests` pass native and web.
 
 ## Discord navigation (2026-11-25)
 

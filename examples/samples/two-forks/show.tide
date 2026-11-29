@@ -280,12 +280,14 @@ view Look(Kitchen kitchen, Devices devices, mut Fx fx, mut Room room, mut Layout
     fx.sea.volume = room.region == 0 ? 0.22 : room.region == 1 ? 0.12 : room.region == 2 ? 0.04 : 0;
 
     var screen = float2(Screen.width, Screen.height);
-    layout.top = 24;
-    layout.bottom = pad.touched ? 196 : 18;
+    // The kitchen fills the screen, but sits clear of a phone's notch and bars, as the pad does
+    var safe = Screen.safeArea;
+    layout.top = safe.y + 24;
+    layout.bottom = screen.y - safe.y - safe.height + (pad.touched ? 196 : 18);
     var tall = Math.Max(screen.y - layout.top - layout.bottom, 80);
-    layout.reach = Math.Clamp(Math.Min(screen.x, screen.y) * 0.075, 26, 36);
+    layout.reach = Math.Clamp(Math.Min(safe.width, safe.height) * 0.075, 26, 36);
     // Over the bottom right corner, which is the frame rate's
-    layout.pad = float2(screen.x - layout.reach * 2.2 - 10, screen.y - layout.reach * 2.2 - 54);
+    layout.pad = float2(safe.x + safe.width - layout.reach * 2.2 - 10, safe.y + safe.height - layout.reach * 2.2 - 54);
 
     var size = kitchen.board.size;
     var pitch = 0.98;
