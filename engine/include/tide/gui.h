@@ -250,7 +250,7 @@ typedef struct tide_gui_seen {
 } tide_gui_seen;
 
 // What a view claims (GUI.ClaimPointer, GUI.ClaimKeyboard).
-#define TIDE_GUI_POINTER 1u  // The mouse's buttons and scroll, the pointer's press and the primary touch
+#define TIDE_GUI_POINTER 1u  // The mouse's buttons and scroll, the pointer's press and its finger
 #define TIDE_GUI_KEYBOARD 2u // The keys and what's typed
 
 // What one view claimed in a frame.
@@ -264,6 +264,23 @@ typedef struct tide_gui_claim_rect {
     tide_rect rect;
     uint32_t view;
 } tide_gui_claim_rect;
+
+// A finger that isn't the pointer (tide_pointer_poll follows one, the primary
+// touch): it presses buttons and controls as the pointer does, so two thumbs
+// each have a button, and a menu's button answers while a thumb rests on the
+// game. A finger does what it landed on until it lifts.
+typedef struct tide_gui_finger {
+    int32_t touch;    // The touch's id (tide_touch.id), 0 for none
+    uint32_t hot;     // The widget on top where it landed, as the last frame drew them
+    uint32_t active;  // The widget it's pressing
+    tide_float2 at;   // Where it is, in the GUI's pixels
+    bool held;        // It touches
+    bool pressed;     // ...since this frame
+    bool released;    // It lifted this frame
+    bool ours;        // It landed on the GUI: the game and the views read nothing of it
+    bool seen;        // The widget it presses was drawn this frame
+    uint8_t tide_pad[3];
+} tide_gui_finger;
 
 // Where a frame drew a widget or an area, and which one.
 typedef struct tide_gui_rect {
@@ -396,6 +413,12 @@ typedef struct tide_gui {
     tide_rect hot_rect, hot_rect_next; // ...and where it is
     uint32_t active;                  // The widget the mouse is pressing
     bool active_seen, claimed;
+    // The fingers that aren't the pointer, by their touch's slot
+    tide_gui_finger fingers[TIDE_TOUCHES];
+    // The pointer's finger: its touch's id, and whether it landed on the GUI,
+    // which it's then the GUI's or the game's by until it lifts
+    int32_t touch_id;
+    bool touch_ours;
     uint32_t focus;                   // The widget the keyboard and gamepad are on
     bool focus_seen;
     // The control that has the focus and the view that called it, which goes
@@ -507,8 +530,9 @@ bool tide_gui_cursor_lock(const tide_gui *g);
 // Hides what the GUI is using from `devices`, a copy about to be sampled as
 // the game's input: the keyboard and gamepad while a widget has the focus,
 // the mouse's buttons and the primary touch while the pointer is over the GUI
-// or pressing a widget, and everything while a modal is up. What views claimed
-// in the last frame is hidden too, and what's typed always: it's a frame's.
+// or pressing a widget, every other finger that landed on the GUI, until it
+// lifts, and everything while a modal is up. What views claimed in the last
+// frame is hidden too, and what's typed always: it's a frame's.
 // A mouse whose cursor is locked is on no widget, so its buttons are the game's.
 //
 // The pointer is over the GUI where `devices` has it on a widget or an area as

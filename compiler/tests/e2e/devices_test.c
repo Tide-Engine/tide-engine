@@ -110,6 +110,29 @@ TIDE_TEST(devices_views_receive_this_machines_frame)
     TIDE_CHECK(local.Seen.entities == 3);
     TIDE_CHECK(local.Seen.held);
     TIDE_CHECK(local.Seen.pointer.x == 23.0f && local.Seen.pointer.y == 41.0f);
+    TIDE_CHECK(!local.Seen.finger);
+    // A finger lands on a widget: its press is the GUI's, and the view still
+    // knows the pointer is a finger, which is what a HUD shows touch controls by
+    tide_touches_poll(&frame.touchscreen);
+    tide_touch_event(&frame.touchscreen, TIDE_TOUCH_BEGAN, 1, tide_f2(40.0f, 560.0f));
+    tide_pointer_poll(&frame, false);
+    for (int i = 0; i < 2; i++) {
+        tide_gui_begin(&gui, &frame, tide_f2(800.0f, 600.0f), NULL);
+        tide_gui_button(&gui, 7, (tide_rect){0.0f, 0.0f, 200.0f, 100.0f}, "Play");
+        tide_frame(&world, NULL, 1.0f, NULL, NULL, 1.0f, &local, &draw, &gui);
+        tide_gui_end(&gui, &draw);
+    }
+    TIDE_CHECK(local.Seen.finger && !gui.devices.pointer.press.pressed);
+    // The mouse moves: it's the pointer again
+    tide_touches_poll(&frame.touchscreen);
+    tide_touch_event(&frame.touchscreen, TIDE_TOUCH_ENDED, 1, tide_f2(40.0f, 560.0f));
+    tide_pointer_poll(&frame, false);
+    tide_touches_poll(&frame.touchscreen);
+    tide_pointer_poll(&frame, true);
+    tide_gui_begin(&gui, &frame, tide_f2(800.0f, 600.0f), NULL);
+    tide_frame(&world, NULL, 1.0f, NULL, NULL, 1.0f, &local, &draw, &gui);
+    tide_gui_end(&gui, &draw);
+    TIDE_CHECK(!local.Seen.finger);
     tide_draw_free(&draw);
     tide_local_free(&local);
 }

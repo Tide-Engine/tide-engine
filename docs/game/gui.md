@@ -327,7 +327,20 @@ Widgets follow the pointer: the mouse, or a finger on a touchscreen (see [Input]
 
 Whatever the GUI is using, such as a click on a button, a finger on one, or typing in a field, is hidden from the input's `Sample` and from views' `Devices`. So clicking a button never fires a weapon, and typing a name never moves the player.
 
-The pointer is the GUI's wherever it's on a widget or an area, from the moment it's there: a finger that touches a button never reaches the game, not even for the frame it lands in. The engine goes by where the last frame drew its widgets, so the one thing that gets through is a press on a widget in the very frame it first appears.
+The mouse is the GUI's wherever it's on a widget or an area, from the moment it's there. The engine goes by where the last frame drew its widgets, so the one thing that gets through is a press on a widget in the very frame it first appears.
+
+### Fingers
+
+A phone has two thumbs, and every finger presses buttons and [controls](#widgets-of-your-own), not only the first one down. A thumb can hold one of a game's controls while the other holds another, each control's `pressed`, `down`, `up`, `clicked` and `position` being its own finger's, and a menu's button answers a tap while a thumb rests on the game.
+
+A finger does what it landed on until it lifts:
+
+- **One that came down on a widget, a control or an area's panel is the GUI's**, wherever it slides: the game and the views read nothing of it, not even for the frame it lands in, so a thumb that slips off its button doesn't start steering.
+- **One that came down on the game is the game's**, though it slides over a button, and presses nothing there: a thumb on a stick of the game's own keeps its stick.
+
+Sliders, fields and scrolling follow the pointer alone, which is the first finger down (the primary touch). Under a [modal](#modals), the game and the views read no finger at all.
+
+A HUD that shows touch controls only to a player who is on a touchscreen asks the pointer: `devices.pointer.touch` is true while the pointer is a finger, from the first touch until the mouse is used again, and whether or not the GUI has that finger's press.
 
 ## Widgets of your own
 
@@ -379,14 +392,14 @@ The cards below are three controls, drawn from [smooth shapes](./views.md#smooth
 
 | Field | When it's true |
 |---|---|
-| `hovered` | The pointer is on it, with nothing of the GUI's over it |
-| `pressed` | The pointer holds it: from a press on it until it lets go, wherever it goes meanwhile |
+| `hovered` | The pointer is on it, with nothing of the GUI's over it, or a finger that holds it is |
+| `pressed` | The pointer or a finger holds it: from a press on it until it lets go, wherever it goes meanwhile |
 | `focused` | The keyboard and the gamepad are on it |
 | `clicked` | For one frame: a press on it let go on it, or Enter, Space or the south button went down with the focus on it |
 | `down` | This frame's pointer press belongs to the control |
 | `up` | Its pointer was released this frame, including outside the rect |
 | `cancelled` | Its held gesture was aborted because it became disabled, covered by a modal or taken by touch scrolling |
-| `position` | Pointer position in GUI pixels, including while held outside the rect |
+| `position` | Where the pointer is, in GUI pixels, including while held outside the rect; where its own finger is, for a control another finger than the pointer holds |
 
 It also has `hover`, `press` and `focus`: `hovered`, `pressed` and `focused` as amounts from 0 to 1, which ease toward them over the theme's `transition`. Blend a control's look by them, and it fades as the pointer comes and goes, with nothing to keep:
 

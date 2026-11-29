@@ -1,5 +1,93 @@
 # The GUI
 
+## Every finger (2026-11-29)
+
+Five prototypes were made playable on phones that day, and each worked around
+the same gaps; the owner then asked: "fix any mobile issues at the engine
+level". The rules below are Claude's picks (Provisional in the spec, GUI).
+
+- **The gap:** the GUI followed one pointer, the mouse or the primary touch
+  (`tide_pointer_poll`). A second thumb's press on a button or a
+  `GUI.Control` was nobody's: the games read `touches` themselves beside their
+  controls, and the rooms package's Menu button couldn't be tapped while a
+  thumb rested on a game's stick.
+- **Fingers that aren't the pointer** (`tide_gui_finger`, `tide_gui.fingers`,
+  by their touch's slot; `frame_fingers` in `engine/src/gui.c`, from
+  `tide_gui_begin`): a finger that lands is on the widget on top there
+  (`on_top`, by the last frame's places, as the pointer's is), which takes its
+  press as it runs (`finger_on`, called by `clicked` and `tide_gui_control`
+  after `hovered` remembered the widget's place) and holds it until the finger
+  lifts. So buttons, toggles and controls answer every finger; a control's
+  `pressed`, `down`, `up`, `clicked`, `hovered` and `position` are its
+  finger's, and the pointer's where both hold it. A control disabled or put
+  under a modal lets its finger go, `cancelled` once. `tide_gui_end` lets go
+  of a finger whose widget wasn't drawn, or that lifted.
+  - A lift whose slot a sample emptied before the frame (`tide_devices_consume`,
+    every tick of a match) is still the frame the widget is clicked in:
+    `frame_fingers` keeps a held finger whose touch is gone for that frame, as
+    `frame_touch` does for views.
+  - A finger that was already down when it stopped being the pointer's (the
+    mouse moved on a laptop with a touchscreen) presses nothing.
+  - Not for them: hover without a press, sliders, fields, scroll drags, the
+    focus (a second finger's press doesn't end keyboard navigation), anything
+    inside a `GUI.Target` (only the pointer is mapped into a target), and
+    widgets past `TIDE_GUI_MAX_RECTS` (`on_top` has no place for them).
+- **A finger does what it landed on until it lifts** (`finger_on_gui`,
+  `pointer_on_gui`, both asked by `hide`): one that landed on a widget or an
+  area, where the last frame drew them, or under a modal, is hidden from
+  samples and views wherever it slides (`tide_gui_finger.ours`,
+  `tide_gui.touch_ours` for the pointer's, set by the frame that first sees
+  the touch's id); one that landed on the game is the game's though it slides
+  over a widget. A sample that comes before that frame goes by where the
+  finger is now. Under a modal `hide` releases every finger's press.
+  - **This changed the pointer's finger too,** which was the GUI's wherever
+    it was over a widget, as the mouse still is: a thumb on a game's own stick
+    lost it for as long as it crossed a button. One existing test pinned the
+    old rule for an area that comes up under a held finger
+    (`gui_a_finger_on_an_area_or_a_disabled_widget_is_never_the_games`): by
+    the new one that finger is the game's until it lifts, and the next one
+    there is the GUI's, which the test now says.
+- **A view's own widgets** (`GUI.ClaimPointer(rect)`): a finger other than the
+  pointer on a claimed rect is hidden from the game and from every view but
+  the claimer (`hide_claimed_fingers`, beside `hide_claimed` in
+  `tide_gui_begin`, `tide_gui_hide` and `tide_gui_view`), by where it is now,
+  as the pointer on one is. A claim with no rect is the pointer's alone.
+- **`devices.pointer.touch`** is Tide's now (`record_field` in
+  `compiler/src/check.c`; the C field was there): the pointer is a finger,
+  from a touch until the mouse is used, and `hide_pointer` never clears it,
+  so a HUD knows the player is on touch though their first tap was a menu's
+  button. The games had gone by a touch slot's `id`.
+- Tests (`tests/test_gui.c`, in the host's order, with samples that empty
+  slots): `gui_a_second_finger_presses_a_button_while_the_first_is_the_games`
+  (hidden from the sample it lands in, held, a click after the sample emptied
+  its slot, a tap shorter than a frame), `gui_a_second_finger_keeps_to_what_it_landed_on`,
+  `gui_the_first_finger_keeps_to_what_it_landed_on` (onto a button from the
+  game, off an area's panel), `gui_two_fingers_hold_a_control_each` (edges,
+  positions, sliding off, a click and a lift that isn't one, cancelled once
+  when disabled), `gui_a_modal_hides_every_finger` and
+  `gui_a_second_finger_on_a_views_widget_is_that_views`;
+  `devices_views_receive_this_machines_frame` (`compiler/tests/e2e`) reads
+  `pointer.touch` in a view with a finger on a button and after the mouse
+  moves.
+- Validation (Windows): `tide_tests` 817 of 817 on native debug, under ASan
+  (`sanitize`) and under WASI (`web-release`); `tidec_e2e_devices`,
+  `tidec_e2e_gui`, `tidec_e2e_gui_custom`, `tidec_e2e_claims`,
+  `tide_rooms_lobby` and `tide_rooms_pages` on the same three; `tidels_tests`
+  291 of 291 natively; on the web `tide_web_runtime`, `tide_platform_web_keys`,
+  `tide_platform_web_touch` and `tide_platform_web_embedded`; the docs build.
+  Not run: a phone, whose browser's fingers these are for.
+- The four prototypes' phone-pass scripts replayed to the same pictures byte
+  for byte on the new runtime before any of them was changed for it (Inside
+  Out with two players, Underfoot, GRAVEWAKE; FOLDLINE's but for a two-pixel
+  move of two buttons its own code had made since).
+- Gaps: hover, sliders, fields and scrolling by a second finger; fingers in a
+  `GUI.Target`; a safe area (a notch's insets) for `Screen`, which is the
+  owner's to decide and which the default web shell sidesteps by not asking
+  for `viewport-fit=cover`; the screen's size in an input's `Sample`, which
+  the checker refuses as it does every frame value (a view puts it in local
+  state the `Sample` takes); a script's run says no touchscreen is connected
+  until its first `touch` line.
+
 ## Widget listing (2026-11-04)
 
 The owner noticed agents missing clicks because they guessed pixels from a picture taken at a size or scale other than the one assumed. Agreed: an interactive run lists the widgets and clicks one by number or label (`notes/standard-host.md`, Clicking widgets by name). The GUI's part:
@@ -162,13 +250,7 @@ provisional in docs/spec.md; docs/game/gui.md and views.md show the calls.
   button, whose middle was nearer than the second's, so the Rooms menu's short
   room page couldn't reach Settings by arrows
   (`gui_spatial_focus_stays_in_a_row_under_a_wide_control`). With none wholly
-  past, the old choice stands. Gaps the demos' phone work met the same day
-  and worked around in each game, not fixed: a `GUI.Control` and every widget
-  follow the first finger down alone, so a second thumb's press on a button is
-  lost and two-thumb controls read `touches` themselves; a view isn't told that
-  a finger touched while the GUI has the press (the games read the touch
-  slot's `id`); and the Menu of the rooms package can't be tapped while a thumb
-  rests on a game's stick, for the same reason. At an edge focus stays; Tab/Shift+Tab retain cyclic declaration order.
+  past, the old choice stands. At an edge focus stays; Tab/Shift+Tab retain cyclic declaration order.
   GUI.FocusNext requests the next enabled control; GUI.ClearFocus clears it.
   Scrolls reveal navigation/requested focus, without undoing pointer wheel input.
   Shift turns a wheel with no sideways part sideways (2026-11-17, for the dev menu's tree), as browsers have it.

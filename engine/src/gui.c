@@ -657,14 +657,63 @@ static bool pointer_place(const tide_gui *g, const tide_devices *d, tide_float2 
 // the frame's GUI sees it, so where the pointer is now says whose it is, not
 // where the GUI last saw it: a finger that touches a button is the GUI's from
 // the frame it lands in, and so is a click the mouse made as it came.
+static bool place_on_gui(const tide_gui *g, const tide_float2 at)
+{
+    for (uint32_t i = 0; i < g->rect_count; i++) {
+        if (contains(g->rects[i].rect, at)) return true;
+    }
+    return false;
+}
+
 static bool on_gui(const tide_gui *g, const tide_devices *d)
 {
     tide_float2 at;
     if (!pointer_place(g, d, &at)) return false;
-    for (uint32_t i = 0; i < g->rect_count; i++) {
-        if (contains(g->rects[i].rect, at)) return true;
-    }
-    return g->rects_full && g->over; // More widgets than fit: as the frame saw it
+    return place_on_gui(g, at) || (g->rects_full && g->over); // More widgets than fit: as the frame saw it
+}
+
+// Whether the pointer in `d` is the GUI's by where it is. A mouse is, where
+// it is now. A finger does what it landed on until it lifts: one that came
+// down on the game is the game's though it slides over a button, as a thumb
+// on a stick does, and one that came down on a panel isn't the game's once
+// it slides off. The frame that first sees the finger says which (touch_ours,
+// in tide_gui_begin); a sample before it goes by where the finger is now.
+static bool pointer_on_gui(const tide_gui *g, const tide_devices *d)
+{
+    const int32_t id = d->touchscreen.primaryTouch.id;
+    if (d->pointer.touch && id != 0 && id == g->touch_id) return g->touch_ours;
+    return on_gui(g, d);
+}
+
+// Whether touch slot `i` of `d` has the pointer's finger: the primary touch,
+// while the pointer is a finger (tide_pointer_poll). Every other finger is
+// one of g->fingers.
+static bool pointer_finger(const tide_devices *d, const int i)
+{
+    const tide_touchscreen *s = &d->touchscreen;
+    return d->pointer.touch && s->primaryTouch.id != 0 && s->touches.at[i].id == s->primaryTouch.id;
+}
+
+// Where a touch is, in the GUI's pixels.
+static tide_float2 touch_place(const tide_gui *g, const tide_touch *t)
+{
+    return tide_f2(t->position.x, g->height - t->position.y);
+}
+
+// Whether the finger in touch slot `i` of `d`, one that isn't the pointer, is
+// the GUI's: by where it landed, until it lifts, so a thumb that slides off
+// its button doesn't start steering the game, nor one on the game's stick
+// press a button it slides over. One the GUI has yet to see, as a sample
+// comes before the frame, goes by where it is now against where the last
+// frame drew its widgets and areas, as the pointer does (see on_gui).
+static bool finger_on_gui(const tide_gui *g, const tide_devices *d, const int i)
+{
+    const tide_touch *t = &d->touchscreen.touches.at[i];
+    if (t->id == 0 || pointer_finger(d, i)) return false;
+    const tide_gui_finger *f = &g->fingers[i];
+    if (f->touch == t->id) return f->ours;
+    if (!t->press.held && !t->press.pressed) return false;
+    return place_on_gui(g, touch_place(g, t));
 }
 
 #define WIDGET UINT32_MAX // The `content` of a place that's a widget's: no place is its content
@@ -774,7 +823,14 @@ static void hide(const tide_gui *g, tide_devices *d)
         hide_keyboard(d);
         hide_gamepad(d);
     }
-    if (g->active || g->modal || on_gui(g, d)) hide_pointer(d);
+    if (g->active || g->modal || pointer_on_gui(g, d)) hide_pointer(d);
+    // The other fingers: those that landed on the GUI, and all of them under a modal
+    tide_touchscreen *s = &d->touchscreen;
+    for (int i = 0; i < TIDE_TOUCHES; i++) {
+        if (!g->modal && !finger_on_gui(g, d, i)) continue;
+        if (s->touches.at[i].id != 0 && s->touches.at[i].id == s->primaryTouch.id) RELEASE(s->primaryTouch.press)
+        RELEASE(s->touches.at[i].press)
+    }
     if (g->modal) {
         d->mouse.delta = tide_f2(0.0f, 0.0f);
         d->pointer.delta = tide_f2(0.0f, 0.0f);
@@ -788,6 +844,29 @@ static void hide_claimed(tide_devices *d, const uint32_t what)
 {
     if (what & TIDE_GUI_KEYBOARD) hide_keyboard(d);
     if (what & TIDE_GUI_POINTER) hide_pointer(d);
+}
+
+// ...and the fingers that aren't the pointer, each where it is: one on a
+// widget a view said is its own (GUI.ClaimPointer(rect)) is that view's, and
+// neither the game's nor another view's (`view`, or 0 for the game).
+static void hide_claimed_fingers(const tide_gui *g, tide_devices *d, const uint32_t view)
+{
+    if (!g->claim_rect_count) return;
+    tide_touchscreen *s = &d->touchscreen;
+    for (int i = 0; i < TIDE_TOUCHES; i++) {
+        tide_touch *t = &s->touches.at[i];
+        if (t->id == 0 || pointer_finger(d, i)) continue;
+        const tide_float2 at = touch_place(g, t);
+        bool taken = false, own = false;
+        for (uint32_t c = 0; c < g->claim_rect_count; c++) {
+            if (!contains(g->claim_rects[c].rect, at)) continue;
+            taken = true;
+            if (view && g->claim_rects[c].view == view) own = true;
+        }
+        if (!taken || own) continue;
+        if (t->id == s->primaryTouch.id) s->primaryTouch.press = (tide_button){0};
+        t->press = (tide_button){0};
+    }
 }
 
 // What views claimed that `view` doesn't read, or the game for 0, with the
@@ -810,6 +889,49 @@ static uint32_t claimed_from(const tide_gui *g, const tide_devices *d, const uin
         }
     }
     return taken & ~own;
+}
+
+// The fingers that aren't the pointer, as a frame begins: `now` are the
+// platform's devices, and g->last the ones the last frame had. A finger that
+// lands is on the widget on top there (on_top), which takes its press as it
+// runs (finger_on), and is the GUI's if it landed on a widget or an area, or
+// under a modal. One that was already down when it stopped being the pointer
+// (the mouse moved) presses nothing.
+static void frame_fingers(tide_gui *g, const tide_devices *now)
+{
+    for (int i = 0; i < TIDE_TOUCHES; i++) {
+        tide_gui_finger *f = &g->fingers[i];
+        const tide_touch *t = &now->touchscreen.touches.at[i];
+        if (t->id == 0 && f->touch != 0 && f->held) {
+            // It lifted, and a sample cleared its slot before this frame: the
+            // frame it lifts in all the same, for the widget it pressed
+            f->pressed = f->held = f->seen = false;
+            f->released = true;
+            continue;
+        }
+        if (t->id == 0 || pointer_finger(now, i)) {
+            *f = (tide_gui_finger){0};
+            continue;
+        }
+        const bool held = t->press.held;
+        if (f->touch != t->id) {
+            const tide_touch *before = &g->last.touchscreen.touches.at[i];
+            const bool landed = held && !(before->id == t->id && before->press.held);
+            *f = (tide_gui_finger){.touch = t->id, .held = held, .pressed = landed, .at = touch_place(g, t)};
+            if (landed) {
+                tide_rect where;
+                uint32_t scroll;
+                f->hot = g->rects_full ? 0 : on_top(g, f->at, &where, &scroll);
+                f->ours = g->modal != 0 || place_on_gui(g, f->at);
+            }
+            continue;
+        }
+        f->pressed = false;
+        f->released = f->held && !held;
+        f->held = held;
+        f->seen = false;
+        f->at = touch_place(g, t);
+    }
 }
 
 // Tab follows declaration order. Directional input searches geometry only on
@@ -940,6 +1062,13 @@ void tide_gui_begin(tide_gui *g, const tide_devices *devices, const tide_float2 
         g->drag_scroll = 0;
         g->scroll_dragging = false;
     }
+    // The pointer's finger, as it lands: whose it is until it lifts (pointer_on_gui)
+    const int32_t primary = devices->touchscreen.primaryTouch.id;
+    if (p->touch && primary != 0 && primary != g->touch_id) {
+        g->touch_id = primary;
+        g->touch_ours = g->modal != 0 || on_gui(g, devices);
+    }
+    frame_fingers(g, devices);
     const uint32_t keys = nav_keys(devices);
     g->keys_pressed = keys & ~g->keys;
     g->keys = keys;
@@ -976,6 +1105,7 @@ void tide_gui_begin(tide_gui *g, const tide_devices *devices, const tide_float2 
     // ...and what views claimed then, until a view runs (tide_gui_view).
     g->unclaimed = g->devices;
     hide_claimed(&g->devices, claimed_from(g, &g->unclaimed, 0));
+    hide_claimed_fingers(g, &g->devices, 0);
     g->view = 0;
 
     g->claimed = g->scroll_dragging;
@@ -1018,6 +1148,10 @@ void tide_gui_end(tide_gui *g, tide_draw_list *draw)
     if (!g->editing_seen) g->editing = 0;
     g->edit_left = 0; // A number whose field didn't run to keep it
     if (!g->active_seen || !g->mouse_held) g->active = 0;
+    for (int i = 0; i < TIDE_TOUCHES; i++) {
+        tide_gui_finger *f = &g->fingers[i];
+        if (!f->seen || !f->held) f->active = 0;
+    }
     g->hot = g->hot_next;
     g->hot_rect = g->hot_rect_next;
     g->hot_next = 0;
@@ -1138,6 +1272,7 @@ void tide_gui_hide(tide_gui *g, tide_devices *d)
     hide_kept_from_sample(g, d);
     hide(g, d);
     hide_claimed(d, claimed);
+    hide_claimed_fingers(g, d, 0);
     d->keyboard.text = (tide_typed){0}; // What's typed is a frame's: views read it
 }
 
@@ -1150,6 +1285,7 @@ void tide_gui_view(tide_gui *g, const uint32_t view)
     if (!g->taken && !g->claim_rect_count && !g->focus_reads) return; // Every view reads the same devices
     g->devices = g->unclaimed;
     hide_claimed(&g->devices, claimed_from(g, &g->unclaimed, view));
+    hide_claimed_fingers(g, &g->devices, view);
     if (g->focus_reads && view == g->focus_view) { // Its control has the focus
         g->devices.keyboard = g->focus_keyboard;
         g->devices.gamepad = g->focus_gamepad;
@@ -1353,14 +1489,43 @@ static bool focusable(tide_gui *g, const uint32_t id, const bool steps, const ti
     return true;
 }
 
+// The finger, of those that aren't the pointer, that presses the widget: one
+// that landed on it this frame takes it, where the widget works, and holds it
+// until it lifts. NULL for none. Not inside a Target block, where only the
+// pointer is mapped. After hovered, which remembers the widget's place.
+static tide_gui_finger *finger_on(tide_gui *g, const uint32_t id)
+{
+    if (g->in_target) return NULL;
+    tide_gui_finger *found = NULL;
+    for (int i = 0; i < TIDE_TOUCHES; i++) {
+        tide_gui_finger *f = &g->fingers[i];
+        if (f->touch == 0) continue;
+        if (f->pressed && f->hot == id && live(g) && (!g->scroll_clip || contains(g->input_clip, f->at))) f->active = id;
+        if (f->active != id) continue;
+        f->seen = true;
+        if (!found || (f->held && !found->held)) found = f;
+    }
+    return found;
+}
+
 // A button's press: a click that starts and ends on it, or Enter, Space or
-// the south button while it has the focus.
+// the south button while it has the focus. A finger that isn't the pointer
+// presses and clicks it the same way.
 static bool clicked(tide_gui *g, const uint32_t id, const tide_rect r, bool *hover, bool *down, bool *focused)
 {
     *hover = hovered(g, id, r);
     *down = held_down(g, id, *hover);
     *focused = focusable(g, id, false, r);
-    return (*down && g->mouse_released && *hover) || (*focused && pressed(g, KEY_ENTER | KEY_SPACE | PAD_ACCEPT));
+    bool click = (*down && g->mouse_released && *hover) || (*focused && pressed(g, KEY_ENTER | KEY_SPACE | PAD_ACCEPT));
+    tide_gui_finger *f = finger_on(g, id);
+    if (f && !live(g)) f->active = 0; // Disabled, or a modal came over it: the finger lets go
+    else if (f) {
+        const bool on = contains(r, f->at);
+        *down = true;
+        *hover = *hover || on;
+        if (f->released && on) click = true;
+    }
+    return click;
 }
 
 // ---------------------------------------------------------------------------
@@ -2098,8 +2263,11 @@ tide_control tide_gui_control(tide_gui *g, const uint32_t id, const tide_rect re
     const bool was_active = g->active == id;
     const bool gesture_cancelled = g->gesture_cancel == id;
     if (gesture_cancelled) g->gesture_cancel = 0;
-    bool hover, down, focused;
-    const bool click = clicked(g, id, rect, &hover, &down, &focused);
+    // The pointer and the keys, as a button's (clicked), and then a finger that isn't the pointer
+    const bool hover = hovered(g, id, rect);
+    const bool down = held_down(g, id, hover);
+    const bool focused = focusable(g, id, false, rect);
+    const bool click = (down && g->mouse_released && hover) || (focused && pressed(g, KEY_ENTER | KEY_SPACE | PAD_ACCEPT));
     if (focused) { // Its view goes on reading the keys the GUI doesn't use
         g->focus_control = id;
         g->focus_view = g->view;
@@ -2107,10 +2275,19 @@ tide_control tide_gui_control(tide_gui *g, const uint32_t id, const tide_rect re
     // Held until the pointer lets go: not in the frame it does, when a click says so
     const bool enabled = live(g);
     if (was_active && !enabled) g->active = 0;
-    tide_control c = {.hovered = hover, .pressed = down && g->mouse_held && enabled,
-                      .focused = focused, .clicked = click && enabled,
-                      .down = down && g->mouse_pressed && enabled, .up = down && g->mouse_released && enabled,
-                      .cancelled = (was_active && !enabled) || gesture_cancelled, .position = g->mouse};
+    tide_gui_finger *f = finger_on(g, id);
+    const bool finger_cancelled = f && !enabled;
+    if (finger_cancelled) {
+        f->active = 0;
+        f = NULL;
+    }
+    const bool on = f && contains(rect, f->at);
+    tide_control c = {.hovered = hover || on, .pressed = (down && g->mouse_held && enabled) || (f && f->held),
+                      .focused = focused, .clicked = (click && enabled) || (f && f->released && on),
+                      .down = (down && g->mouse_pressed && enabled) || (f && f->pressed),
+                      .up = (down && g->mouse_released && enabled) || (f && f->released),
+                      .cancelled = (was_active && !enabled) || gesture_cancelled || finger_cancelled,
+                      .position = f && !down ? f->at : g->mouse};
     // ...and as amounts, which ease over the theme's transition
     const float states[3] = {c.hovered ? 1.0f : 0.0f, c.pressed ? 1.0f : 0.0f, c.focused ? 1.0f : 0.0f};
     float amounts[3];

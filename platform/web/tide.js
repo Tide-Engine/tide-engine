@@ -516,6 +516,14 @@
     // The page can change it as the game runs.
     let embedded = config.embedded === undefined ? address.has('embedded') : !!config.embedded;
     let playing = false; // The player tapped the game, and hasn't gone elsewhere since
+    // A thumb held on a game's button is a long press to a phone's browser,
+    // which answers one by selecting what's under it, calling up its menu or
+    // flashing a highlight. Not on the canvas, whatever page it's in: a game's
+    // own shell needn't say so.
+    for (const [name, value] of [['userSelect', 'none'], ['webkitUserSelect', 'none'],
+        ['webkitTouchCallout', 'none'], ['webkitTapHighlightColor', 'transparent']]) {
+        canvas.style[name] = value;
+    }
     function followGestures() {
         const action = embedded && !playing ? 'pan-y pinch-zoom' : 'none';
         if (canvas.style.touchAction !== action) canvas.style.touchAction = action;

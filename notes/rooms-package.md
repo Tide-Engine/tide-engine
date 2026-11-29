@@ -74,6 +74,8 @@ button's corner.
   Escape then only dropped the focus. Checked in Two Forks with a script: Tab
   changes chef, no focus shows, Escape opens the room's page.
   Its target is 44 px high at the least, around the 36 px that's drawn.
+  It answers any finger since the GUI does (`notes/gui.md`, Every finger): a
+  tap on it with a thumb resting on the game's stick opens the menu.
 - Tag, Towers, Sumo and Two Forks say their tagline, players and how to play;
   Tag and Two Forks lost their own Menu button overrides. The prototypes'
   repository records each of its games' move onto the menu in that game's

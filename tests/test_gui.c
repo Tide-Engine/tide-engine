@@ -612,6 +612,312 @@ TIDE_TEST(gui_a_finger_on_a_button_is_never_the_games)
     TIDE_CHECK(sampled_frame() == 4);
 }
 
+// A finger's event at (x, y) from the top left, by the platform's number for it.
+static void touch(const tide_touch_phase phase, const uint32_t finger, const float x, const float y)
+{
+    tide_touch_event(&devices.touchscreen, phase, finger, tide_f2(x, 1080.0f - y));
+}
+
+// What a host does around those events: polls before them, and after them
+// follows the pointer and samples the game's input, less what's the GUI's.
+static tide_devices fingers_sampled;
+
+static void fingers_begin(void)
+{
+    tide_touches_poll(&devices.touchscreen);
+}
+
+static void fingers_sample(void)
+{
+    tide_pointer_poll(&devices, false);
+    fingers_sampled = devices;
+    tide_gui_hide(&gui, &fingers_sampled);
+    tide_devices_consume(&devices);
+}
+
+// The slot a finger has in the sample, by where it is: -1 for none there.
+static int slot_at(const tide_devices *d, const float x, const float y)
+{
+    for (int i = 0; i < TIDE_TOUCHES; i++) {
+        const tide_touch *t = &d->touchscreen.touches.at[i];
+        if (t->id != 0 && t->position.x == x && t->position.y == 1080.0f - y) return i;
+    }
+    return -1;
+}
+
+static bool pressed_at(const tide_devices *d, const float x, const float y)
+{
+    const int slot = slot_at(d, x, y);
+    return slot >= 0 && d->touchscreen.touches.at[slot].press.pressed;
+}
+
+// The pointer is one finger, and a phone has two thumbs: one rests on the
+// game's stick while the other taps a button, which was pressed by nobody.
+TIDE_TEST(gui_a_second_finger_presses_a_button_while_the_first_is_the_games)
+{
+    start();
+    fingers_begin();
+    fingers_sample();
+    TIDE_CHECK(sampled_frame() == 0);
+    // A thumb on the game, which is the pointer from here on
+    fingers_begin();
+    touch(TIDE_TOUCH_BEGAN, 1, 900.0f, 900.0f);
+    fingers_sample();
+    TIDE_CHECK(pressed_at(&fingers_sampled, 900.0f, 900.0f));
+    TIDE_CHECK(sampled_frame() == 4);
+    // Another on Quit: the GUI's from the sample it lands in, with the first still the game's
+    fingers_begin();
+    touch(TIDE_TOUCH_BEGAN, 2, 20.0f, 47.0f);
+    fingers_sample();
+    TIDE_CHECK(pressed_at(&fingers_sampled, 900.0f, 900.0f) && slot_at(&fingers_sampled, 20.0f, 47.0f) >= 0 && !pressed_at(&fingers_sampled, 20.0f, 47.0f));
+    tide_gui_begin(&gui, &devices, tide_f2(1920.0f, 1080.0f), NULL);
+    TIDE_CHECK(pressed_at(&gui.devices, 900.0f, 900.0f) && !pressed_at(&gui.devices, 20.0f, 47.0f));
+    TIDE_CHECK(!tide_gui_layout_button(&gui, 10, "Play") && !tide_gui_layout_button(&gui, 20, "Quit"));
+    end();
+    TIDE_CHECK(gui.active == 0 && gui.fingers[slot_at(&devices, 20.0f, 47.0f)].active == 20);
+    // Held, it stays the GUI's, and lifting on the button clicks it, though a sample cleared its slot first
+    fingers_begin();
+    fingers_sample();
+    TIDE_CHECK(pressed_at(&fingers_sampled, 900.0f, 900.0f) && !pressed_at(&fingers_sampled, 20.0f, 47.0f));
+    TIDE_CHECK(sampled_frame() == 4);
+    fingers_begin();
+    touch(TIDE_TOUCH_ENDED, 2, 20.0f, 47.0f);
+    fingers_sample();
+    TIDE_CHECK(pressed_at(&fingers_sampled, 900.0f, 900.0f) && !pressed_at(&fingers_sampled, 20.0f, 47.0f));
+    TIDE_CHECK(sampled_frame() == (2 | 4));
+    fingers_begin();
+    fingers_sample();
+    TIDE_CHECK(sampled_frame() == 4);
+    // A tap shorter than a frame clicks too, the frame after it
+    fingers_begin();
+    touch(TIDE_TOUCH_BEGAN, 3, 20.0f, 20.0f);
+    touch(TIDE_TOUCH_ENDED, 3, 20.0f, 20.0f);
+    fingers_sample();
+    TIDE_CHECK(sampled_frame() == 4);
+    fingers_begin();
+    fingers_sample();
+    TIDE_CHECK(sampled_frame() == (1 | 4));
+    fingers_begin();
+    fingers_sample();
+    TIDE_CHECK(sampled_frame() == 4);
+}
+
+// A finger does what it landed on until it lifts: one that came down on the
+// game presses no button it slides over, and one that came down on a button
+// is never the game's, wherever it goes.
+TIDE_TEST(gui_a_second_finger_keeps_to_what_it_landed_on)
+{
+    start();
+    fingers_begin();
+    fingers_sample();
+    TIDE_CHECK(sampled_frame() == 0);
+    fingers_begin();
+    touch(TIDE_TOUCH_BEGAN, 1, 900.0f, 900.0f);
+    fingers_sample();
+    TIDE_CHECK(sampled_frame() == 4);
+    // From the game onto Quit, and up there: nothing is clicked, and the game had it throughout
+    fingers_begin();
+    touch(TIDE_TOUCH_BEGAN, 2, 600.0f, 600.0f);
+    fingers_sample();
+    TIDE_CHECK(pressed_at(&fingers_sampled, 600.0f, 600.0f));
+    TIDE_CHECK(sampled_frame() == 4);
+    fingers_begin();
+    touch(TIDE_TOUCH_MOVED, 2, 20.0f, 47.0f);
+    fingers_sample();
+    TIDE_CHECK(pressed_at(&fingers_sampled, 20.0f, 47.0f));
+    TIDE_CHECK(sampled_frame() == 4);
+    fingers_begin();
+    touch(TIDE_TOUCH_ENDED, 2, 20.0f, 47.0f);
+    fingers_sample();
+    TIDE_CHECK(sampled_frame() == 4);
+    fingers_begin();
+    fingers_sample();
+    TIDE_CHECK(sampled_frame() == 4);
+    // From Quit onto the game: the game never has it, and lifting off the button clicks nothing
+    fingers_begin();
+    touch(TIDE_TOUCH_BEGAN, 3, 20.0f, 47.0f);
+    fingers_sample();
+    TIDE_CHECK(!pressed_at(&fingers_sampled, 20.0f, 47.0f));
+    TIDE_CHECK(sampled_frame() == 4);
+    fingers_begin();
+    touch(TIDE_TOUCH_MOVED, 3, 600.0f, 600.0f);
+    fingers_sample();
+    TIDE_CHECK(slot_at(&fingers_sampled, 600.0f, 600.0f) >= 0 && !pressed_at(&fingers_sampled, 600.0f, 600.0f));
+    TIDE_CHECK(sampled_frame() == 4);
+    fingers_begin();
+    touch(TIDE_TOUCH_ENDED, 3, 600.0f, 600.0f);
+    fingers_sample();
+    TIDE_CHECK(!pressed_at(&fingers_sampled, 600.0f, 600.0f));
+    TIDE_CHECK(sampled_frame() == 4);
+}
+
+// The pointer's finger keeps to what it landed on too: a thumb on the game's
+// stick that slides over a button is still the game's there, and presses
+// nothing. It was the GUI's wherever it was over a widget, as the mouse is,
+// which took the stick from the game for as long as it crossed one.
+TIDE_TEST(gui_the_first_finger_keeps_to_what_it_landed_on)
+{
+    start();
+    fingers_begin();
+    fingers_sample();
+    TIDE_CHECK(sampled_frame() == 0);
+    fingers_begin();
+    touch(TIDE_TOUCH_BEGAN, 1, 600.0f, 600.0f);
+    fingers_sample();
+    TIDE_CHECK(fingers_sampled.pointer.press.pressed && pressed_at(&fingers_sampled, 600.0f, 600.0f));
+    TIDE_CHECK(sampled_frame() == 4);
+    fingers_begin();
+    touch(TIDE_TOUCH_MOVED, 1, 20.0f, 47.0f); // Onto Quit
+    fingers_sample();
+    TIDE_CHECK(fingers_sampled.pointer.press.pressed && pressed_at(&fingers_sampled, 20.0f, 47.0f));
+    TIDE_CHECK(sampled_frame() == 4);
+    TIDE_CHECK(gui.active == 0);
+    fingers_begin();
+    touch(TIDE_TOUCH_ENDED, 1, 20.0f, 47.0f);
+    fingers_sample();
+    TIDE_CHECK((sampled_frame() & 3) == 0);
+    fingers_begin();
+    fingers_sample();
+    TIDE_CHECK(sampled_frame() == 0);
+    // One that lands on an area's panel, between its widgets, isn't the game's once it slides off it
+    for (int frame = 0; frame < 5; frame++) {
+        fingers_begin();
+        if (frame == 2) touch(TIDE_TOUCH_BEGAN, 2, 1000.0f, 505.0f);
+        if (frame == 3) touch(TIDE_TOUCH_MOVED, 2, 300.0f, 900.0f);
+        if (frame == 4) touch(TIDE_TOUCH_ENDED, 2, 300.0f, 900.0f);
+        fingers_sample();
+        TIDE_CHECK(!fingers_sampled.pointer.press.pressed && !pressed_at(&fingers_sampled, 300.0f, 900.0f)
+                   && !pressed_at(&fingers_sampled, 1000.0f, 505.0f));
+        tide_gui_begin(&gui, &devices, tide_f2(1920.0f, 1080.0f), NULL);
+        TIDE_CHECK(!views_read_a_press());
+        const int area = tide_gui_begin_area(&gui, 50, (tide_rect){900, 400, 300, 200});
+        tide_gui_layout_button(&gui, 60, "Resume");
+        tide_gui_close(&gui, area);
+        end();
+    }
+}
+
+// Two thumbs, a control each, as a game's own buttons are: both are held at
+// once, each says where its own finger is, and each lets go by itself.
+TIDE_TEST(gui_two_fingers_hold_a_control_each)
+{
+    start();
+    const tide_rect left = {100, 800, 120, 120}, right = {1600, 800, 120, 120};
+    tide_control a, b;
+#define CONTROLS()                                                       \
+    tide_gui_begin(&gui, &devices, tide_f2(1920.0f, 1080.0f), NULL);     \
+    a = tide_gui_control(&gui, 10, left);                                \
+    b = tide_gui_control(&gui, 20, right);                               \
+    end();
+    fingers_begin();
+    fingers_sample();
+    CONTROLS()
+    fingers_begin();
+    touch(TIDE_TOUCH_BEGAN, 1, 150.0f, 850.0f);
+    fingers_sample();
+    CONTROLS()
+    TIDE_CHECK(a.down && a.pressed && !b.pressed && !b.hovered);
+    fingers_begin();
+    touch(TIDE_TOUCH_BEGAN, 2, 1650.0f, 860.0f);
+    fingers_sample();
+    TIDE_CHECK(!pressed_at(&fingers_sampled, 150.0f, 850.0f) && !pressed_at(&fingers_sampled, 1650.0f, 860.0f));
+    CONTROLS()
+    TIDE_CHECK(a.pressed && !a.down && b.down && b.pressed && b.hovered && !b.clicked);
+    TIDE_CHECK(a.position.x == 150.0f && a.position.y == 850.0f && b.position.x == 1650.0f && b.position.y == 860.0f);
+    // The second slides off its control and still holds it, where it is now
+    fingers_begin();
+    touch(TIDE_TOUCH_MOVED, 2, 1500.0f, 700.0f);
+    fingers_sample();
+    CONTROLS()
+    TIDE_CHECK(a.pressed && b.pressed && !b.hovered && !b.down && b.position.x == 1500.0f && b.position.y == 700.0f);
+    // The first lifts on its control: a click, and the second holds on
+    fingers_begin();
+    touch(TIDE_TOUCH_ENDED, 1, 150.0f, 850.0f);
+    fingers_sample();
+    CONTROLS()
+    TIDE_CHECK(a.up && a.clicked && !a.pressed && b.pressed && !b.up);
+    // The second lifts off its control: up, and no click
+    fingers_begin();
+    touch(TIDE_TOUCH_ENDED, 2, 1500.0f, 700.0f);
+    fingers_sample();
+    CONTROLS()
+    TIDE_CHECK(!a.up && !a.clicked && b.up && !b.clicked && !b.pressed);
+    fingers_begin();
+    fingers_sample();
+    CONTROLS()
+    TIDE_CHECK(!a.pressed && !b.pressed && !a.up && !b.up);
+    // A control that's disabled under a finger that isn't the pointer lets go once
+    fingers_begin();
+    touch(TIDE_TOUCH_BEGAN, 3, 900.0f, 300.0f);
+    fingers_sample();
+    CONTROLS()
+    fingers_begin();
+    touch(TIDE_TOUCH_BEGAN, 4, 1650.0f, 860.0f);
+    fingers_sample();
+    CONTROLS()
+    TIDE_CHECK(b.pressed && !a.pressed);
+    fingers_begin();
+    fingers_sample();
+    tide_gui_begin(&gui, &devices, tide_f2(1920.0f, 1080.0f), NULL);
+    const int disabled = tide_gui_begin_disabled(&gui, true);
+    b = tide_gui_control(&gui, 20, right);
+    tide_gui_close(&gui, disabled);
+    end();
+    TIDE_CHECK(b.cancelled && !b.pressed && !b.clicked);
+    fingers_begin();
+    fingers_sample();
+    CONTROLS()
+    TIDE_CHECK(!b.cancelled && !b.pressed);
+#undef CONTROLS
+}
+
+// Under a modal the game and the views read nothing of the devices: no finger
+// of them, where only the pointer's was hidden.
+TIDE_TEST(gui_a_modal_hides_every_finger)
+{
+    start();
+    bool open = true;
+    for (int frame = 0; frame < 4; frame++) {
+        fingers_begin();
+        if (frame == 2) {
+            touch(TIDE_TOUCH_BEGAN, 1, 900.0f, 900.0f);
+            touch(TIDE_TOUCH_BEGAN, 2, 1200.0f, 300.0f);
+        }
+        fingers_sample();
+        if (frame >= 2) TIDE_CHECK(!pressed_at(&fingers_sampled, 900.0f, 900.0f) && !pressed_at(&fingers_sampled, 1200.0f, 300.0f));
+        tide_gui_begin(&gui, &devices, tide_f2(1920.0f, 1080.0f), NULL);
+        if (frame >= 2) TIDE_CHECK(!pressed_at(&gui.devices, 900.0f, 900.0f) && !pressed_at(&gui.devices, 1200.0f, 300.0f));
+        const int modal = tide_gui_begin_modal(&gui, 30, TIDE_ANCHOR_MIDDLE_CENTER, &open);
+        tide_gui_layout_button(&gui, 40, "Resume");
+        tide_gui_close(&gui, modal);
+        end();
+    }
+}
+
+// A widget a view said is its own (GUI.ClaimPointer(rect)) has every finger
+// on it for that view alone: a second thumb on it isn't the game's, nor
+// another view's.
+TIDE_TEST(gui_a_second_finger_on_a_views_widget_is_that_views)
+{
+    start();
+    const tide_rect pad = {1500, 700, 300, 300};
+    for (int frame = 0; frame < 4; frame++) {
+        fingers_begin();
+        if (frame == 2) touch(TIDE_TOUCH_BEGAN, 1, 300.0f, 800.0f);
+        if (frame == 3) touch(TIDE_TOUCH_BEGAN, 2, 1600.0f, 800.0f);
+        fingers_sample();
+        if (frame >= 2) TIDE_CHECK(pressed_at(&fingers_sampled, 300.0f, 800.0f));
+        if (frame == 3) TIDE_CHECK(slot_at(&fingers_sampled, 1600.0f, 800.0f) >= 0 && !pressed_at(&fingers_sampled, 1600.0f, 800.0f));
+        tide_gui_begin(&gui, &devices, tide_f2(1920.0f, 1080.0f), NULL);
+        tide_gui_view(&gui, 1);
+        if (frame == 3) TIDE_CHECK(pressed_at(&gui.devices, 300.0f, 800.0f) && !pressed_at(&gui.devices, 1600.0f, 800.0f));
+        tide_gui_view(&gui, 2);
+        tide_gui_claim_pointer_at(&gui, pad);
+        if (frame == 3) TIDE_CHECK(pressed_at(&gui.devices, 300.0f, 800.0f) && pressed_at(&gui.devices, 1600.0f, 800.0f));
+        end();
+    }
+}
+
 TIDE_TEST(gui_views_see_a_finger_lift_whenever_the_game_samples)
 {
     const tide_touch *primary = &gui.devices.touchscreen.primaryTouch;
@@ -747,7 +1053,17 @@ TIDE_TEST(gui_a_finger_on_an_area_or_a_disabled_widget_is_never_the_games)
     area_frame(false);
     TIDE_CHECK(finger_sample(TIDE_TOUCH_BEGAN, NONE, 962.0f, 518.0f));
     TIDE_CHECK(area_frame(true));
-    TIDE_CHECK(!finger_sample(NONE, NONE, 0.0f, 0.0f));
+    // The area came up under a finger that landed on the game: a finger does
+    // what it landed on, so it's the game's until it lifts, and presses nothing
+    TIDE_CHECK(finger_sample(NONE, NONE, 0.0f, 0.0f));
+    TIDE_CHECK(area_frame(true));
+    TIDE_CHECK(gui.active == 0);
+    finger_sample(TIDE_TOUCH_ENDED, NONE, 962.0f, 518.0f);
+    area_frame(true);
+    finger_sample(NONE, NONE, 0.0f, 0.0f);
+    area_frame(true);
+    // ...and the next one there is the GUI's
+    TIDE_CHECK(!finger_sample(TIDE_TOUCH_BEGAN, NONE, 962.0f, 518.0f));
     TIDE_CHECK(!area_frame(true));
 }
 

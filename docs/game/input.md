@@ -174,7 +174,7 @@ These changes apply to client guesses of other players and a remote server. Actu
   - `press`, a button: `.down` when the finger touched, and `.up` when it lifted
   - `id`, the same while the finger touches, and a new one for each touch
   - `position`, `delta` and `startPosition` (`float2`)
-- **Pointer:** `position`, `delta` and `press`: the mouse, with its left button, or the primary touch, whichever was used last. Once a finger lifts, the pointer stays where it lifted, until another finger touches or the mouse is used.
+- **Pointer:** `position`, `delta` and `press`: the mouse, with its left button, or the primary touch, whichever was used last. Once a finger lifts, the pointer stays where it lifted, until another finger touches or the mouse is used. `touch` says which it is: true while the pointer is a finger, so a view shows touch controls to a player who is on a touchscreen.
 
 Each part has a type of its own: `Keyboard`, `Mouse`, `Gamepad`, `Dpad`, `Touchscreen`, `Touch`, `Pointer` and `Button`. Functions take them, and `Devices`, as parameters to read:
 
@@ -201,7 +201,7 @@ foreach (var touch in devices.touchscreen.touches)
 }
 ```
 
-A finger is never the mouse, as in Unity's Input System: the mouse only sees mice. Code that should work with both reads the **pointer**, which follows the mouse or the primary touch, whichever was used last, as Unity's `Pointer.current` does. The GUI follows it too, so buttons work with a finger.
+A finger is never the mouse, as in Unity's Input System: the mouse only sees mice. Code that should work with both reads the **pointer**, which follows the mouse or the primary touch, whichever was used last, as Unity's `Pointer.current` does. The GUI follows it too, so buttons work with a finger, and every other finger presses buttons and controls as well: see [Fingers](./gui.md#fingers) for which fingers the GUI has, and so which a view or the input doesn't read.
 
 ```csharp
 input Brush

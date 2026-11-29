@@ -43,6 +43,17 @@ Validation: web-release `tide_web_runtime`, `tide_platform_host_wait`, `_draw`, 
 `tide_platform_draw`, `_compute` and `_prewarm` pass (configured with `TIDE_EXTERNAL_DIRS` empty: the prototypes'
 `fresh-coat` names a `test/test.c` that isn't there); the docs build passes. Firefox itself is unmeasured.
 
+## A held finger on the canvas (2026-11-29)
+
+For the demos made playable on phones that day. `tide.js` sets the canvas's own style as the page starts:
+`user-select` and `-webkit-user-select` none, `-webkit-touch-callout` none and a transparent
+`-webkit-tap-highlight-color`. A thumb held on a game's button is a long press to a phone's browser, which answered
+it by selecting, by its menu or by a flash, and two of the prototypes' own shells had the rules where the default
+shell hadn't. In the runtime it's every shell's. `touch-action` was the runtime's already (`followGestures`).
+`tide.release.js` regenerated (84,146 bytes). The default shell still doesn't ask for `viewport-fit=cover`: the
+browser keeps the page inside a notch's safe area, and nothing gives a game the insets yet (`notes/gui.md`, Every
+finger, gaps).
+
 ## Checkpoints on a page (2026-11-17)
 
 `tide.js` gives every program `checkpoint_save`, `checkpoint_saved`, `checkpoint_fetch`, `checkpoint_copy` and

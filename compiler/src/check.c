@@ -24374,6 +24374,7 @@ static void add_device_records(program *prog)
     TIDE_POINTER_AXES(POINTER_AXIS)
 #undef POINTER_AXIS
     record_field(pointer, "press", t_button);
+    record_field(pointer, "touch", t_bool); // It's a finger: the touchscreen was used last, not the mouse
     window_field(mouse, "position");
     window_field(pointer, "position");
 
