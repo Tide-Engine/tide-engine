@@ -121,6 +121,9 @@ uint32_t tide_shards_at(const tide_shards *s, const double p[3]);
 // A checkpoint says which build made it (the game's simulation identity, tide_shard_checkpoint_identity), and
 // loading, recovering and restarting refuse another build's: tide_shard_checkpoint_fits says so beforehand.
 uint8_t *tide_shards_save(const tide_shards *s, uint32_t *size);
+// A host kept what tide_shards_save last gave, for good: the orchestrator's next checkpoint is due at its next
+// change or `checkpoint_seconds` on, not at once for a world that starts or goes on (whose first it otherwise makes).
+void tide_shards_kept(tide_shards *s);
 // With a journal, the store hears of a tick only once its record is kept, and a checkpoint is kept only once the
 // store has everything asked before it. This returns once every shard's requests so far are carried out and on
 // the disk: for a host that saves a checkpoint itself (tide_shards_save). False where the store couldn't write.

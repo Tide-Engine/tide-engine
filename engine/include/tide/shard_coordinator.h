@@ -156,6 +156,10 @@ uint8_t *tide_shard_checkpoint_rewrite(const uint8_t *data, uint32_t size, tide_
 // every shard at hand (tide_shards_save). Bytes to free().
 typedef uint8_t *(*tide_shard_world_fn)(void *user, uint32_t shard, uint32_t *size, uint32_t *tick);
 uint8_t *tide_shard_coordinator_save(tide_shard_coordinator *c, tide_shard_world_fn world, void *user, uint32_t *size);
+// The host kept the last checkpoint tide_shard_coordinator_save made, for good, between steps: the world as it
+// starts or goes on needs no checkpoint of the coordinator's own, which is due at its next change or a period on.
+// Nothing while one of its own is under way, or a change waits for one.
+void tide_shard_coordinator_saved(tide_shard_coordinator *c);
 
 // A player joined the world, or left it: the root sends PlayerJoined or PlayerLeft.
 void tide_shard_coordinator_player(tide_shard_coordinator *c, tide_player_id player, bool joined);

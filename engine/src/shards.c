@@ -487,6 +487,11 @@ uint8_t *tide_shards_save(const tide_shards *s, uint32_t *size)
     return tide_shard_coordinator_save(s->coordinator, world_of, (void *)(uintptr_t)s, size);
 }
 
+void tide_shards_kept(tide_shards *s)
+{
+    tide_shard_coordinator_saved(s->coordinator);
+}
+
 uint8_t *tide_shards_seal(tide_shards *s, uint32_t *size)
 {
     *size = 0;

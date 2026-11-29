@@ -886,6 +886,9 @@ int tide_serve(const tide_serve_desc *desc)
             }
             serve_checkpoint(&kept, saved, size);
             free(saved);
+            // That's the world's first: the orchestrator makes none of its own after the first ticks, so they and
+            // what they saved stay in the journal until its next change or a minute on
+            tide_shards_kept(world);
             if (found == SERVE_GOES_ON) fprintf(stderr, "tide: the sharded world goes on from its journal in %s\n", journal);
             if (found == SERVE_UPGRADES) fprintf(stderr, "tide: the sharded world in %s goes on as this build's\n", journal);
         }

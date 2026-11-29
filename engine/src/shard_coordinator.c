@@ -1358,6 +1358,13 @@ uint8_t *tide_shard_coordinator_save(tide_shard_coordinator *c, const tide_shard
     return w.data;
 }
 
+void tide_shard_coordinator_saved(tide_shard_coordinator *c)
+{
+    if (!c || c->checkpoint != CHECKPOINT_IDLE || c->tell_after || c->players_after.size) return;
+    c->changed = false;
+    c->checkpointed = c->now;
+}
+
 bool tide_shard_checkpoint_world(const uint8_t *data, const uint32_t size, const uint32_t shard, const uint8_t **world,
                                  uint32_t *world_size, uint32_t *tick)
 {

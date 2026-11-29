@@ -1,5 +1,30 @@
 # Shards: one world across servers
 
+## `tide_server_shards_store` failed again: a second checkpoint at the start took the saving ticks out of the journal (2026-11-29)
+
+**What failed.** Build run 46298502421 (MinGW release, job 141458040625), after both fixes below: "after a killed
+server went on: mover 0's save isn't in .../store/Tide/store: no folder". Locally it passed 30 of 30.
+
+**Cause.** The coordinator marks a new world `changed` ("a first checkpoint, of the world as it starts"), and a
+recovered one too (`tell_map`), so it begins a checkpoint at its first drained step. `tide_serve` has already
+kept its own checkpoint of that world (`tide_shards_save`) before the first update, which the coordinator doesn't
+know of. When that first update runs no tick (this machine: the start's sync is quick), the coordinator's
+checkpoint is the same world again. When it runs one or more (a slow sync on CI), the root's tick 0 saves the
+movers first, and the coordinator's checkpoint holds them already saved and removes the logs with that tick.
+The store was settled before it, so nothing was lost: the test then removed saves that no crash could have
+lost, and the journal had no tick to make them again. A 100 ms pause before the first update made it fail 3 of 4.
+
+**Fix.** `tide_shards_kept(s)` (`tide/shards.h`), over `tide_shard_coordinator_saved(c)`: a host kept what
+`tide_shards_save` last gave, so the coordinator's next checkpoint is due at its next change or
+`checkpoint_seconds` on, not at once. It does nothing while one of the coordinator's own is under way, a reshape
+waits for one (`tell_after`), or player changes wait (`players_after`). `tide_serve` calls it after the checkpoint
+it keeps of a world that starts, goes on or is taken up. No world, hash, journal record or wire format changed;
+one whole-world checkpoint and its syncs fewer at each start. Hosts that don't save the start themselves
+(managed hosting, the e2e tests) call nothing and still get the coordinator's first checkpoint.
+
+With the pause: 6 of 6 pass. Without it, `tide_server_shards*` pass and the store test passes 20 of 20 looped
+(Windows sanitize). Linux, macOS and MinGW are CI's.
+
 ## A shard's tick run again asked the store what its thrown-away runs asked (2026-11-29)
 
 **What was wrong.** A sharded tick (`gen_shard_tick`) runs again, with the world copied back as the tick found it,
