@@ -281,10 +281,11 @@ view Look(Kitchen kitchen, Devices devices, mut Fx fx, mut Room room, mut Layout
 
     var screen = float2(Screen.width, Screen.height);
     layout.top = 24;
-    layout.bottom = pad.touched ? 156 : 18;
+    layout.bottom = pad.touched ? 196 : 18;
     var tall = Math.Max(screen.y - layout.top - layout.bottom, 80);
     layout.reach = Math.Clamp(Math.Min(screen.x, screen.y) * 0.075, 26, 36);
-    layout.pad = float2(screen.x - layout.reach * 2.2 - 10, screen.y - layout.reach * 2.2 - 14);
+    // Over the bottom right corner, which is the frame rate's
+    layout.pad = float2(screen.x - layout.reach * 2.2 - 10, screen.y - layout.reach * 2.2 - 54);
 
     var size = kitchen.board.size;
     var pitch = 0.98;
@@ -723,14 +724,23 @@ view Hud(Kitchen kitchen, Devices devices, Me me, Layout layout, mut Fx fx, Pad 
     }
 }
 
-// Connection and pause controls stay reachable; they take a small corner,
-// with no game title or status panel behind them.
-override Rect Rooms.MenuButton(float2 screen)
-{
-    return Rect(screen.x - 68, 10, 58, 34);
-}
-
 override string Rooms.Tagline()
 {
-    return "";
+    return "Two chefs, two forks, and sausages no chef can cook alone.";
+}
+
+override string Rooms.Players()
+{
+    return "1 or 2 players";
+}
+
+override string Rooms.HowToPlay()
+{
+    return "Cook every side of every sausage once.\n"
+         + "Arrows or WASD: step and turn\n"
+         + "Your fork pushes: across a sausage rolls it, along it slides it\n"
+         + "Space: the other chef, when you play alone\n"
+         + "Z: undo. R: start the kitchen again\n"
+         + "H: a hint for this kitchen\n"
+         + "Touch: the arrows step, their middle changes chef, ? has undo";
 }

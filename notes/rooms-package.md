@@ -1,5 +1,93 @@
 # The rooms package
 
+## One standard menu (2026-11-29)
+
+The owner, while five prototypes were being promoted to the public Samples
+gallery: "polish some of the menus to make it clear how to play or use the
+lobby", then "we should maybe standardize the menus so they all look the same
+(makes it easy to pickup and test)", "we should have the copy invite link
+thing, this is on the web" and "could we make these games mobile friendly?".
+So the package's pages are the one menu of every game that lists it, and say
+enough for a stranger with nobody to ask. That the menus are one and the same
+is the owner's; the pages' layout, words and look, and the names below, are
+Claude's picks. It replaces what the sections below say of the pages' look
+("in whatever theme the game sets"), of the title's **Play** and of the Menu
+button's corner.
+
+- **What a game says of itself is functions it overrides,** beside `Title()`
+  and `Tagline()`: `Players()` ("1 to 4 players"; nothing by default),
+  `PlaysAlone()` (true; false leaves **Play alone** out, makes **Host a room**
+  the filled button and has the title's last line say it takes friends) and
+  `HowToPlay()` (lines with `\n` between them, the goal first, then a control a
+  line; "" by default, and then nothing offers How to play).
+- **The title** is the name at 36 px, the tagline, who it's for, then **Play
+  alone** (filled with the look's accent), **Host a room**, **Join a room**,
+  **Settings**, and a quiet line on playing with friends, which gives way to
+  `lobby.message`. How to play is beside the buttons where the screen is at
+  least 800 by 560, under its own heading, and behind a **How to play** button
+  otherwise (`Page.Help`, `HelpPage`, `ShowHelp`, `LeaveHelp`,
+  `Lobby.helpFrom`). The room's page always has the button, so it's a press
+  away during a match.
+- **The room's page** has "Room code" over the code at 34 px, the copy button
+  (**Copy the invite link** where `session.invite` is a link, as on the web,
+  **Copy the code** elsewhere, as before), a quiet line on what to do with it
+  ("Send the link to a friend: opening it joins this room." / "Send the code to
+  a friend: they type it under Join a room."), who has each seat ("Player 2:
+  waiting for a friend" for an open seat of an open room; one line, "1 of 8
+  players here", past four seats), **Play** or **Resume** filled, then New
+  game, Bots, How to play, Settings and Leave.
+- **A screen under 600 px high** (`TIGHT`, a phone on its side) gets each
+  page's shortest form: no players line or friends line on the title, a 26 px
+  name; on the room's page no caption or sentence, the seats in one line, and
+  the lesser buttons side by side. Measured at 780 by 390: both fit.
+- **Sentences wrap** (`Words(text, quiet, width)`, `Wrapped`): broken at
+  spaces to `min(screen - 72, 340)`, drawn with `GUI.Draw` into a
+  `GUILayout.Reserve` at 1.45 line height, as a label a line was twice as
+  airy. Quiet text is the look's text at 62% alpha. `Words` and `HelpLines`
+  measure with the look's size and font.
+- **Every page is one width** (`Wide()`: a zero-height `Reserve` of
+  `min(screen - 72, 340)` under its heading; the owner, of the "Playing alone"
+  page, which was as wide as its longest button: "very thin, maybe we need a
+  min width to avoid it looking comically thin?").
+- **One look,** `Look()` (radius 8, padding 20, spacing 8, text 17): `Pages`
+  wraps every page and the Menu button in `GUI.Theme(Look())`, so a theme a
+  game sets for its own widgets no longer reaches them, and a game that wants
+  another look overrides `Look()`. `Primary()` is that look with the accent as
+  the button's fill.
+- **The Menu button's default place is the top right corner**
+  (`Rect(screen.x - 92, 8, 84, 36)`): the bottom of a screen is a game's hints'
+  and a phone's thumbs', and four of the five demos had moved it there
+  themselves. Towers and Sumo override it back to the bottom left, which
+  their HUDs are laid out around.
+- **A gamepad's Start opens the menu in a match,** as Escape does: a player
+  with a pad alone had no way to it (found moving GRAVEWAKE onto the menu).
+- **`ShowRoom(lobby)`** is what the Menu button does, as a call: a game that
+  claims the keyboard in play reads Escape itself (Inside Out set `lobby.page`
+  and `lobby.resume` by hand).
+- **A game that needs friends** (`PlaysAlone()` false) keeps its title up at
+  Escape, which went into its closed match, and its room's page with no room
+  is headed "No room yet", not "Playing alone".
+- **The Menu button in a match is the pointer's alone** (`MenuPressed`: a
+  `GUI.Control` drawn in the look, which calls `GUI.ClearFocus()` when Tab
+  hands it the focus). As a `GUI.Button` it took the focus at Tab, and a widget
+  with the focus has the keyboard: in FOLDLINE, whose Tab is the other body,
+  Escape then only dropped the focus. Checked in Two Forks with a script: Tab
+  changes chef, no focus shows, Escape opens the room's page.
+- Tag, Towers, Sumo and Two Forks say their tagline, players and how to play;
+  Tag and Two Forks lost their own Menu button overrides. The prototypes'
+  repository records each of its games' move onto the menu in that game's
+  note.
+- Not changed: what the buttons do, `Lobby`'s other fields, `Begin`, the
+  session events, and `packages/lobby`, whose menu is its own.
+- Tests: `tide_rooms_lobby`'s finger test no longer taps a fixed place: it
+  takes the mouse down the page to the panel's first line and its first
+  button, wherever the page puts them. `tide_rooms_lobby`, `tide_rooms_pages`,
+  `tide_lobby_menu`, `tide_lobby_own`, `tide_lobby_beside_rooms`,
+  `towers_tests`, `sumo_tests` and `two_forks_tests` pass on native debug and
+  web release. Looked at with no window in Two Forks at 1280 by 720, 390 by
+  780 and 780 by 390 (title, room, how to play, play by touch), and the titles
+  of Towers, Sumo and Tag at 1280 by 720.
+
 Web invite readiness (2026-10-22): the platform now leaves `Session.invite`
 empty until the relay confirms its host's room. `RoomPage` already disables
 copying an empty invite, so no package code changed; the early room code can

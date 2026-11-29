@@ -79,7 +79,7 @@ Merge procedure: fetch, merge `origin/dev` into the task branch, then push `HEAD
 
 The owner's prototype games are in `Tide-Engine/tide-prototypes` and the managed hosting and build services in `Tide-Engine/tide-services`, both private. Each follows this repo's `dev` with no pinned version and has its own guide, notes and `dev`; this repo never depends on them. A change spanning repos merges here first, then in the other.
 
-- Prototypes build as part of an engine checkout: configure with `-DTIDE_EXTERNAL_DIRS=<tide-prototypes checkout>` (or that environment variable, a path list). The Docs workflow builds them that way to stage the website's prototype pages and admin catalog (`docs/prototypes.js`).
+- Prototypes build as part of an engine checkout: configure with `-DTIDE_EXTERNAL_DIRS=<tide-prototypes checkout>` (or that environment variable, a path list). The Docs workflow builds them that way to stage the website's prototype pages, its admin catalog and the Samples gallery's public demos, which are the catalog's cards marked `public` (`docs/prototypes.js`).
 - Engine changes need no prototype or service validation unless the task names one. A task changing an interface they use (`tide_add_game`, `docs/static/prototypes/`, `relay/`, `tide deploy`/`tide publish`) also builds or tests that repository against the change and reports any breakage.
 - The split is described, with how to carry a branch made before it, in `notes/repository.md`.
 

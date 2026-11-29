@@ -6,6 +6,7 @@ import path from 'node:path';
 import { parse } from 'yaml';
 import { pages, type Link } from '#lib/nav.ts';
 import { benchmarkMarkdown } from '#lib/benchmarks.ts';
+import { publicPrototypes } from '../../../prototypes.js';
 import { language, render, type Heading } from './markdown.ts';
 
 const sources = import.meta.glob(['/**/*.md', '!/node_modules/**', '!/.svelte-kit/**', '!/build/**', '!/static/**'], {
@@ -48,9 +49,39 @@ function snippets(source: string, file: string): string {
     });
 }
 
+const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+// `<div data-tide-demos></div>` is the Samples gallery's games from the
+// prototypes' own repository: the cards its catalog marks public
+// (prototypes.js), each at its game's one address, in the gallery's own card.
+// A site built without that catalog has no such section.
+function demos(source: string): string {
+    return source.replace(/^<div data-tide-demos><\/div>[ \t]*\r?$/m, () => {
+        const cards = publicPrototypes();
+        if (!cards.length) return '';
+        const items = cards.map((card) => {
+            const title = escapeHtml(card.title);
+            const source = card.source
+                ? `<a class="sample-source" href="${escapeHtml(card.source)}" target="_blank" rel="noopener" aria-label="${title} source (opens in a new tab)">Source <span aria-hidden="true">↗</span></a>`
+                : '';
+            return `<li><a class="sample-card" data-sample="${card.id}" href="/prototypes/${card.id}/?stats" target="_blank" rel="noopener">
+<img src="/prototypes/${card.id}/thumbnail.png" alt="" width="960" height="540" loading="lazy" decoding="async">
+<span class="sample-copy"><span class="sample-kind">${escapeHtml(card.kind)} · ${escapeHtml(card.players)}</span><strong class="sample-name">${title}<span class="visually-hidden"> (opens in a new tab)</span></strong><span class="sample-description">${escapeHtml(card.summary ?? card.description)}</span><span class="sample-play">Play game <span aria-hidden="true">↗</span></span></span>
+</a>${source}</li>`;
+        });
+        return `## Games
+
+Whole games made with Tide. Each opens on the same menu: play alone where the game allows it, host a room for friends, or join theirs.
+
+<ul class="sample-grid" role="list" aria-label="Games">
+${items.join('\n')}
+</ul>`;
+    });
+}
+
 function renderFile(file: string) {
     const { data, body } = frontmatter(sources[file]);
-    return { data, ...render(snippets(body, file), file.slice(1), isPage) };
+    return { data, ...render(snippets(demos(body), file), file.slice(1), isPage) };
 }
 
 export interface SourcePage {
@@ -69,7 +100,7 @@ export function sourcePage(at: string): SourcePage | undefined {
     if (!file) return undefined;
     const { body } = frontmatter(sources[file]);
     // The browser supplies this editor's source separately from the Markdown.
-    let markdown = snippets(body.replace(/<div data-tide-playground><\/div>/g, '<<< @/playground/demo.tide'), file);
+    let markdown = snippets(demos(body).replace(/<div data-tide-playground><\/div>/g, '<<< @/playground/demo.tide'), file);
     if (at === '/benchmarks') markdown = markdown.replace('<div data-tide-benchmarks></div>', benchmarkMarkdown());
     const rendered = renderFile(file);
     const info = at === '/' ? home() : page(at.slice(1));

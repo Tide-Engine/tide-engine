@@ -1,5 +1,5 @@
 ---
-description: "Add the bundled Rooms package to a Tide game for Play, Host and Join menus, room codes and invite links, volume settings and customizable pages."
+description: "Add the bundled Rooms package to a Tide game for one standard menu: play alone, host and join rooms with codes and invite links, how to play, volume settings and customizable pages."
 ---
 
 # Rooms
@@ -14,13 +14,48 @@ A game needs all of the above before two people can play it, and a menu to reach
 rooms
 ```
 
-The game then opens on a title page, with its name over **Play**, **Host a room** and **Join a room**; a page to type a friend's code into, which Enter joins from; and the room's page, with its code and an invite to copy (on the web, **Copy the invite link**: a link to the game's page that joins the room when a friend opens it; elsewhere, **Copy the code**, for a friend to type in), who's in it, **Resume** and **Leave the room**. In the match, **Menu** in the bottom left corner, or Escape, brings the room's page back. It's drawn over a live match: `Main` stays the match's, so the game runs behind the title, and **Play** closes the menu. A game started with `--host` or `--join`, or a page opened with `?host` or `?join=`, has no menu in its way. A match that ends, or a room that can't be joined, puts the machine back on the title with a line that says why.
+The game then opens on a title page: its name, a line that says what it is, who it's for, and **Play alone**, **Host a room** and **Join a room**, with how it's played beside them. There's a page to type a friend's code into, which Enter joins from; and the room's page, with its code in large letters and an invite to copy (on the web, **Copy the invite link**: a link to the game's page that joins the room when a friend opens it; elsewhere, **Copy the code**, for a friend to type in), a line that says what to do with it, who's in the room, **Play** or **Resume**, **How to play** and **Leave the room**. In the match, **Menu** in the top right corner, Escape or a gamepad's Start brings the room's page back. It's drawn over a live match: `Main` stays the match's, so the game runs behind the title, and **Play alone** closes the menu. A game started with `--host` or `--join`, or a page opened with `?host` or `?join=`, has no menu in its way. A match that ends, or a room that can't be joined, puts the machine back on the title with a line that says why.
+
+Every game that lists the package has the same menu: the same pages, words and look. A player who has hosted a room in one knows how in the next, and a game says only what's its own.
+
+## What a game says
+
+The title is the game's `title` setting (`Application.title`). The rest is functions the game [overrides](../language/overrides.md), each with a default:
+
+```csharp
+using Rooms;
+
+override string Rooms.Tagline() { return "Race to stack falling bricks into the tallest tower."; }
+override string Rooms.Players() { return "1 to 4 players"; }
+
+override string Rooms.HowToPlay()
+{
+    return "Build higher than everyone else before the clock runs out.\n"
+         + "A and D, or the arrows: move the brick\n"
+         + "Q and E: turn it\n"
+         + "Space: drop it";
+}
+```
+
+| Function | What it says | Without an override |
+|---|---|---|
+| `Rooms.Title()` | The game's name | The `title` setting |
+| `Rooms.Tagline()` | What the game is, in a sentence | A line about playing alone or with friends |
+| `Rooms.Players()` | Who it's for: "1 to 4 players" | Nothing |
+| `Rooms.PlaysAlone()` | Whether one player has a game. `false` leaves **Play alone** out, and the title says to host a room or join one | `true` |
+| `Rooms.HowToPlay()` | How it's played, a line each with `\n` between them: what the game asks first, then its controls | Nothing, and no **How to play** |
+| `Rooms.Look()` | The pages' [theme](../game/gui.md#themes) | The package's look |
+| `Rooms.MenuButton(screen)` | Where **Menu** goes during a match | The top right corner: the bottom of the screen is the game's, for its hints and a phone's thumbs |
+
+How to play is beside the title's buttons where the screen has room for both, and behind a **How to play** button where it hasn't, as on a phone. The room's page has the button too, so it's a press away during a match. Long lines wrap.
+
+On a screen as short as a phone on its side, the pages take their shortest form: the name and the buttons on the title, and the room's code, its copy button and its buttons side by side on the room's page.
 
 On the web, copying the invite stays disabled until the relay confirms the room is registered. The code can already be visible while the room is opening.
 
 **Settings** on the title or room's page opens a **Volume** slider, from mute to full volume, for this machine's audio. Changes apply at once; **Back** or Escape returns to the page that opened it. The local `Lobby.volume` goes from `0` to `1` and starts at `1`. It stays through starting, joining and leaving matches while the game is open, and resets to full volume when the game restarts. The settings page has `Lobby.page == Page.Settings`, so the same HUD and input checks below cover it.
 
-The pages are the GUI's own widgets, in whatever [theme](../game/gui.md#themes) the game sets, and the devices are theirs while a page is up. What the game reads of it is one local singleton, `Lobby`, through `using Rooms;`:
+The pages are the GUI's own widgets, in the package's look whatever theme the game sets for its own (`Rooms.Look()` changes it), and the devices are theirs while a page is up. What the game reads of it is one local singleton, `Lobby`, through `using Rooms;`:
 
 ```csharp
 using Rooms;
@@ -43,11 +78,11 @@ view Hud(Lobby lobby)
 }
 ```
 
-A game can tell the room's page about its match, each frame, from a view that writes `Lobby`: `seats`, `manned` (a bit per seat a player has), `mine` and `bots` list who has each seat, and `offersNewGame` and `offersBots` put **New game** and **Bots: on/off** on the page, which set `newGame` and `toggleBots` for the frame they're pressed in, for the game to call its commands from. **Play** on the title sets `newGame` too. The title is the game's `title` setting (`Application.title`), and three functions are the game's to [override](../language/overrides.md): `Rooms.Title()`, `Rooms.Tagline()` (the line under it) and `Rooms.MenuButton(screen)` (where the button goes).
+A game can tell the room's page about its match, each frame, from a view that writes `Lobby`: `seats`, `manned` (a bit per seat a player has), `mine` and `bots` say who has each seat (a line a seat up to four, and one line for all of them past that), and `offersNewGame` and `offersBots` put **New game** and **Bots: on/off** on the page, which set `newGame` and `toggleBots` for the frame they're pressed in, for the game to call its commands from. **Play alone** on the title sets `newGame` too.
 
 ## Pages of your own
 
-Each page is a function too, which a game overrides to draw that page its own way while the others stay the package's: `Rooms.TitlePage(session, lobby)`, `Rooms.JoinPage(session, lobby)`, `Rooms.RoomPage(session, room, invite, lobby)` (`room` is the room's code, `session.room`, and `invite` what others open to join it, `session.invite`, which a function is handed) and `Rooms.SettingsPage(lobby)`. What a page's buttons do is a call each, so a page of the game's keeps the menu's way through its pages:
+Each page is a function too, which a game overrides to draw that page its own way while the others stay the package's: `Rooms.TitlePage(session, lobby)`, `Rooms.JoinPage(session, lobby)`, `Rooms.RoomPage(session, room, invite, lobby)` (`room` is the room's code, `session.room`, and `invite` what others open to join it, `session.invite`, which a function is handed), `Rooms.HelpPage(lobby)` and `Rooms.SettingsPage(lobby)`. A page of the game's is no longer the menu players know from other games, so it's for a game that has outgrown the standard one. What a page's buttons do is a call each, so a page of the game's keeps the menu's way through its pages:
 
 ```csharp
 using Rooms;
@@ -65,12 +100,14 @@ override void Rooms.TitlePage(Session session, mut Lobby lobby)
 |---|---|
 | `Play(lobby)` | Into the match, as a new game: the game sees `newGame` |
 | `Resume(lobby)` | Into the match as it is |
+| `ShowRoom(lobby)` | The room's page over the match, as **Menu** brings it |
 | `Host(lobby)` | Opens the match to others, and shows its room |
 | `Invite()` | Opens the match to others from the room's page |
 | `ShowJoin(lobby)` | To the page a code is typed into |
 | `Join(lobby, code)` | Asks to join the room with that code |
 | `LeaveJoin(session, lobby)` | From the Join page to the title, out of a match that was being joined |
 | `ShowSettings(lobby)`, `LeaveSettings(lobby)` | To the settings, and back to the page they came from |
+| `ShowHelp(lobby)`, `LeaveHelp(lobby)` | To how the game is played, and back to the page it came from |
 | `CopyInvite(lobby, invite)` | Copies the room's invite: on the web a link that joins it, elsewhere its code |
 | `CopyCode(lobby, room)` | Copies the room's code |
 | `Leave(session, lobby)` | Out of the room, to the title |

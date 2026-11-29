@@ -28,7 +28,7 @@
             <li class="prototype">
                 <div class="picture">
                     <img src={prototype.image} alt="" width="960" height="540" />
-                    <span class="prototype-label">Prototype</span>
+                    <span class="prototype-label">{prototype.public ? 'In the gallery' : 'Prototype'}</span>
                 </div>
                 <div class="copy">
                     <p class="kind">{prototype.kind}</p>
@@ -46,7 +46,7 @@
             </li>
         {/each}
     </ul>
-    <p class="note">Game links are public: share a prototype's Play link with anyone, with no admin sign-in needed. To play together, host a room and share its code.</p>
+    <p class="note">Game links are public: share a prototype's Play link with anyone, with no admin sign-in needed. To play together, host a room and share its invite link. A game marked In the gallery is on the public Samples page too.</p>
 </main>
 
 <style>

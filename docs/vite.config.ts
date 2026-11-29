@@ -96,8 +96,9 @@ export default defineConfig(({ command }) => ({
             prerender: {
                 handleHttpError: ({ path, message }) => {
                     // The games in static/ are built by CMake and copied in;
-                    // a build without them still works.
-                    if (['/sand/', '/duel/', '/towers/', '/sumo/', '/earth/'].includes(path) || /^\/(?:examples|samples)\/[a-z][a-z0-9-]*\/$/.test(path)) return;
+                    // a build without them still works. The gallery's public
+                    // prototypes are among them, at their own addresses.
+                    if (['/sand/', '/duel/', '/towers/', '/sumo/', '/earth/'].includes(path) || /^\/(?:examples|samples|prototypes)\/[a-z][a-z0-9-]*\/$/.test(path)) return;
                     throw new Error(message);
                 },
             },

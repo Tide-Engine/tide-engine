@@ -163,12 +163,25 @@ TIDE_TEST(rooms_a_finger_presses_play_with_the_mouse_on_the_title)
 {
     tide_world_init(&world, DT);
     machine(TIDE_SESSION_CONNECTED, 0, true, false, "");
-    devices.mouse.position = tide_f2(188.0f, 400.0f - 118.0f);
+    // Down the page with the mouse, wherever the page puts things: the
+    // panel's first line, then its first button, which is Play
+    float title = -1.0f, play = -1.0f;
+    for (float y = 0.0f; y < 400.0f && play < 0.0f; y += 2.0f)
+    {
+        devices.mouse.position = tide_f2(188.0f, 400.0f - y);
+        frame(&world);
+        frame(&world);
+        if (gui.hot == 0) continue;
+        if (gui.hot == gui.modal) { if (title < 0.0f) title = y + 6.0f; }
+        else play = y + 6.0f;
+    }
+    TIDE_CHECK(title > 0.0f && play > title);
+    devices.mouse.position = tide_f2(188.0f, 400.0f - title);
     for (int i = 0; i < 3; i++) frame(&world);
     TIDE_CHECK(local.Rooms_Lobby.page == Rooms_Page_Title && gui.hot == gui.modal);
-    finger(TIDE_TOUCH_BEGAN, 188.0f, 184.0f);
+    finger(TIDE_TOUCH_BEGAN, 188.0f, play);
     TIDE_CHECK(gui.active != 0);
-    finger(TIDE_TOUCH_ENDED, 188.0f, 184.0f);
+    finger(TIDE_TOUCH_ENDED, 188.0f, play);
     TIDE_CHECK(local.Rooms_Lobby.page == Rooms_Page_Playing && local.Seen.newGames == 1);
     frame(&world);
     frame(&world);

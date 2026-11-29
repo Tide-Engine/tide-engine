@@ -2609,6 +2609,31 @@ TIDE_TEST(gui_spatial_focus_uses_geometry_and_tab_keeps_declaration_order)
     TIDE_CHECK(gui.focus == 10);
 }
 
+// A wide button over a row of three, as a menu on a short screen has them:
+// right goes along the row, though the wide button's middle is further right
+// than the first of the row's and nearer than the second's.
+TIDE_TEST(gui_spatial_focus_stays_in_a_row_under_a_wide_control)
+{
+    start();
+    const tide_rect rects[] = {{0, 0, 260, 30}, {0, 38, 100, 30}, {108, 38, 80, 30}, {196, 38, 64, 30}};
+    for (int frame = 0; frame < 6; frame++) {
+        if (frame == 1) key(&devices.keyboard.tab, true);
+        if (frame == 2) { key(&devices.keyboard.tab, false); key(&devices.keyboard.downArrow, true); }
+        if (frame == 3) { key(&devices.keyboard.downArrow, false); key(&devices.keyboard.rightArrow, true); }
+        if (frame == 4) { key(&devices.keyboard.rightArrow, false); key(&devices.keyboard.leftArrow, true); }
+        if (frame == 5) { key(&devices.keyboard.leftArrow, false); key(&devices.keyboard.upArrow, true); }
+        begin();
+        for (uint32_t i = 0; i < 4; i++) tide_gui_control(&gui, i + 10, rects[i]);
+        end();
+        if (frame == 1) TIDE_CHECK(gui.focus == 10);
+        if (frame == 2) TIDE_CHECK(gui.focus == 11);
+        if (frame == 3) TIDE_CHECK(gui.focus == 12);
+        if (frame == 4) TIDE_CHECK(gui.focus == 11);
+        if (frame == 5) TIDE_CHECK(gui.focus == 10);
+    }
+    key(&devices.keyboard.upArrow, false);
+}
+
 static void scroll_buttons(tide_float2 *offset, const bool focus_last)
 {
     const int scroll = tide_gui_begin_scroll(&gui, 500, (tide_rect){100, 100, 120, 60}, offset);

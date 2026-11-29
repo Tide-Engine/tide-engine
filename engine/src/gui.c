@@ -841,6 +841,7 @@ static void navigate(tide_gui *g)
             else {
                 const tide_rect from = g->nav_rects[at];
                 double best = DBL_MAX;
+                bool beyond = false;
                 for (int i = 0; i < n; i++) {
                     if (i == at) continue;
                     const tide_rect r = g->nav_rects[i];
@@ -851,8 +852,16 @@ static void navigate(tide_gui *g)
                     const double half = x ? ((double)r.height + from.height) * 0.5 : ((double)r.width + from.width) * 0.5;
                     const double across = (cross < 0 ? -cross : cross) > half ? (cross < 0 ? -cross : cross) - half : 0;
                     if (!(along > 0.0)) continue;
+                    // A control wholly past this one's edge that way comes
+                    // before one that only reaches further: beside a wide
+                    // button over a row, right goes along the row, not up
+                    // to the button whose middle is further right.
+                    const double gap = x > 0 ? (double)r.x - from.x - from.width : x < 0 ? (double)from.x - r.x - r.width
+                                     : y > 0 ? (double)r.y - from.y - from.height : (double)from.y - r.y - r.height;
+                    const bool past = gap > -1.0;
+                    if (beyond && !past) continue;
                     const double score = along * along + across * across * 4.0;
-                    if (score < best) { best = score; to = i; }
+                    if (score < best || (past && !beyond)) { best = score; to = i; beyond = past; }
                 }
             }
         }

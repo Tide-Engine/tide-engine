@@ -2,9 +2,15 @@
 // build stages the cards here as prototypes.json (never served) and each game
 // beside its thumbnail under static/prototypes/<id>/. Without that file the
 // catalog is empty and no address is a prototype's.
+//
+// A card with `public: true` is a demo: the Samples gallery shows it to
+// everyone, so its name is in the site's search and exports. The others stay
+// in the admin catalog alone. On a public card, `summary` is the sentence its
+// gallery card says in place of the longer description, and `source` is where
+// its code can be read.
 import { readFileSync } from 'node:fs';
 
-/** @typedef {{id: string, title: string, kind: string, players: string, description: string}} Prototype */
+/** @typedef {{id: string, title: string, kind: string, players: string, description: string, public?: boolean, summary?: string, source?: string}} Prototype */
 
 /** @param {string} [file] @returns {Prototype[]} */
 export function readPrototypes(file = 'prototypes.json') {
@@ -23,8 +29,25 @@ export function readPrototypes(file = 'prototypes.json') {
         for (const field of ['title', 'kind', 'players', 'description']) {
             if (typeof card[field] !== 'string') throw new Error(`${file}: prototype ${card.id} has no ${field}`);
         }
+        if (card.public !== undefined && typeof card.public !== 'boolean') {
+            throw new Error(`${file}: prototype ${card.id}'s public must be true or false`);
+        }
+        if (card.summary !== undefined && typeof card.summary !== 'string') {
+            throw new Error(`${file}: prototype ${card.id}'s summary must be text`);
+        }
+        if (card.source !== undefined && (typeof card.source !== 'string' || !/^https:\/\/[^\s"<>]+$/.test(card.source))) {
+            throw new Error(`${file}: prototype ${card.id}'s source must be an https address`);
+        }
+        if (card.source !== undefined && !card.public) {
+            throw new Error(`${file}: prototype ${card.id} has a source and isn't public: only the gallery links to it`);
+        }
     }
     return cards;
+}
+
+/** The cards the Samples gallery shows everyone. @param {string} [file] */
+export function publicPrototypes(file = 'prototypes.json') {
+    return readPrototypes(file).filter((card) => card.public);
 }
 
 /**

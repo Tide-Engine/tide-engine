@@ -7,7 +7,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { createAnalytics } from '../analytics.js';
 import { createAdmin } from '../admin.js';
-import { prototypePatterns, readPrototypes } from '../prototypes.js';
+import { prototypePatterns, publicPrototypes, readPrototypes } from '../prototypes.js';
 
 const prototypeIds = ['two-forks', 'paper-boat', 'lantern'];
 const snake = (id) => id.replaceAll('-', '_');
@@ -227,6 +227,19 @@ test('the catalog comes from the staged file, and without one no address is a pr
     }
     await writeFile(file, JSON.stringify([{ ...card, title: undefined }]));
     assert.throws(() => readPrototypes(file), /no title/);
+    // A public card is the Samples gallery's too, and may say where its source is
+    const demo = { ...card, id: 'lantern', public: true, source: 'https://github.com/Tide-Engine/tide-engine/tree/dev/examples/samples/lantern' };
+    await writeFile(file, JSON.stringify([card, demo, { ...card, id: 'kept-back', public: false }]));
+    assert.deepEqual(publicPrototypes(file), [demo]);
+    assert.equal(readPrototypes(file).length, 3);
+    await writeFile(file, JSON.stringify([{ ...card, public: 'yes' }]));
+    assert.throws(() => readPrototypes(file), /public must be true or false/);
+    for (const source of ['http://example.org/game', 'javascript:alert(1)', 'https://example.org/a"b', 7]) {
+        await writeFile(file, JSON.stringify([{ ...card, public: true, source }]));
+        assert.throws(() => readPrototypes(file), /source must be an https address/, String(source));
+    }
+    await writeFile(file, JSON.stringify([{ ...card, source: demo.source }]));
+    assert.throws(() => readPrototypes(file), /isn't public/);
     const none = prototypePatterns([]);
     assert.ok(!none.path.test('/prototypes/paper-boat/') && !none.retired.test('/samples/paper-boat/'));
     const { path: root, retired } = prototypePatterns(['paper-boat']);

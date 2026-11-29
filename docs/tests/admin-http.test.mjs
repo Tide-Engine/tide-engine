@@ -238,10 +238,25 @@ Object.assign(mime_types, { '.html': 'text/html', '.wasm': 'application/wasm', '
     assert.ok(!kept.includes('127.0.0.1') && !kept.includes('QuietHarbor'));
     const sitemap = await (await fetch(`${origin}/sitemap.xml`)).text();
     assert.doesNotMatch(sitemap, /\/admin|\/prototypes\//);
+    // A card the catalog marks public is a demo in the Samples gallery, and
+    // found by search with it; every other card is the admin catalog's alone.
+    // The site was built from the staged catalog, which the stand-ins aren't.
     for (const route of ['/sitemap.xml', '/guide/samples', '/search.json']) {
         const text = await (await fetch(`${origin}${route}`)).text();
         for (const card of cards) {
+            if (staged.length && card.public && route !== '/sitemap.xml') continue;
             assert.ok(!text.includes(`prototypes/${card.id}`) && !text.includes(card.title), `${route} names ${card.title}`);
+        }
+    }
+    if (staged.length) {
+        const gallery = await (await fetch(`${origin}/guide/samples`)).text();
+        const search = await (await fetch(`${origin}/search.json`)).text();
+        const shown = [...gallery.matchAll(/data-sample="([^"]+)" href="\/prototypes\/([^"/]+)\/\?stats"/g)].map((match) => match[1]);
+        assert.deepEqual(shown, cards.filter((card) => card.public).map((card) => card.id), 'the gallery shows the public cards, in the catalog\'s order');
+        for (const card of cards.filter((item) => item.public)) {
+            assert.ok(gallery.includes(`src="/prototypes/${card.id}/thumbnail.png"`), `${card.title}'s thumbnail is in the gallery`);
+            assert.ok(search.includes(card.title), `search finds ${card.title}`);
+            assert.equal(gallery.includes(`href="${card.source}"`), Boolean(card.source), `${card.title}'s source link`);
         }
     }
     const logout = await fetch(`${origin}/admin/logout`, { method: 'POST', redirect: 'manual', headers: { cookie, origin } });

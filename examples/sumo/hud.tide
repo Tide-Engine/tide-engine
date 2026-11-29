@@ -450,3 +450,30 @@ view Confetti(Fx fx, mut Air air)
         i++;
     }
 }
+
+// The menu's button stays in the bottom left corner, which this game's HUD
+// is laid out around.
+override Rect Rooms.MenuButton(float2 screen)
+{
+    return Rect(8, screen.y - 52, 84, 44);
+}
+
+// What the menu says of this game.
+override string Rooms.Tagline()
+{
+    return "Ram heavy balls through crates and off a collapsing ring.";
+}
+
+override string Rooms.Players()
+{
+    return "1 to 8 players, with bots";
+}
+
+override string Rooms.HowToPlay()
+{
+    return "Knock the others off the ring, and stay on it yourself.\n"
+         + "WASD or the arrows: roll\n"
+         + "Space or the right mouse button: hold to wind a charge, let go to ram\n"
+         + "Mouse or finger: drag to roll, and the button charges\n"
+         + "Gamepad: the left stick rolls and A charges";
+}

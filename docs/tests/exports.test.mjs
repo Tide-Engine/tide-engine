@@ -13,6 +13,7 @@ import { parse } from 'yaml';
 import { createServer } from 'vite';
 import { pages, sidebar } from '../src/lib/nav.ts';
 import { headers } from '../headers.js';
+import { publicPrototypes } from '../prototypes.js';
 
 const docs = fileURLToPath(new URL('..', import.meta.url));
 // The docs pipeline resolves source includes/static assets from docs/, like npm.
@@ -132,18 +133,28 @@ async function exportsOverHttp(base, compareSource) {
         }
     }
 
+    // The gallery: the engine's five samples, each with its source, and
+    // before them the games the staged catalog marks public (none in a docs
+    // build of its own), of which only some say where their source is.
+    const demos = publicPrototypes(path.join(docs, 'prototypes.json'));
+    const sources = 5 + demos.filter((card) => card.source).length;
+    const games = 5 + demos.length;
     const samples = all.get('/guide/samples');
     const sourceLinks = destinations(samples.tokens).filter((href) => href.startsWith('https://github.com/Tide-Engine/tide-engine/tree/dev/'));
-    assert.equal(sourceLinks.length, 14, 'every sample keeps its source link in Markdown exports');
-    assert.equal(new Set(sourceLinks).size, 14, 'each sample links to its own source folder');
+    assert.equal(sourceLinks.length, sources, 'every sample keeps its source link in Markdown exports');
+    assert.equal(new Set(sourceLinks).size, sources, 'each sample links to its own source folder');
     const sampleLinks = destinations(samples.tokens).filter((href) => new URL(href, origin).origin === origin);
-    assert.equal(sampleLinks.length, 15, 'Samples keeps its 14 playable cards and the Earth guide link');
+    assert.equal(sampleLinks.length, games + 1, 'Samples keeps its playable cards and the Earth guide link');
     const guideLinks = sampleLinks.filter((href) => new URL(href, origin).pathname.endsWith('.md'));
     assert.deepEqual(guideLinks, [`${origin}/guide/earth.md`], 'Earth remains an ordinary Markdown guide link');
     const playLinks = sampleLinks.filter((href) => new URL(href, origin).pathname.endsWith('/'));
-    assert.equal(playLinks.length, 14, 'every sample keeps its playable link in Markdown exports');
-    assert.equal(new Set(playLinks).size, 14, 'each sample links to its own runtime game');
+    assert.equal(playLinks.length, games, 'every sample keeps its playable link in Markdown exports');
+    assert.equal(new Set(playLinks).size, games, 'each sample links to its own runtime game');
     for (const href of playLinks) assert.equal(new URL(href, origin).searchParams.getAll('stats').length, 1, 'exported sample enables stats once');
+    for (const card of demos) {
+        assert.ok(playLinks.includes(`${origin}/prototypes/${card.id}/?stats`), `${card.title} keeps its playable link in Markdown exports`);
+        assert.ok(samples.body.includes(card.title) && samples.body.includes(card.summary ?? card.description), `${card.title}'s card is in the Markdown export`);
+    }
 
     const earth = all.get('/guide/earth');
     assert.ok(!earth.body.includes('data-tide-earth'), 'Earth export removes its website placeholder');

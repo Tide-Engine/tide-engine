@@ -156,7 +156,13 @@ provisional in docs/spec.md; docs/game/gui.md and views.md show the calls.
   ceiling scroll blocks skip; the existing depth and cache limits remain.
 - Arrows/d-pad/stick search last-frame placed geometry on an input edge. The
   score prefers nearby controls along the requested axis and penalizes cross-axis
-  gaps. At an edge focus stays; Tab/Shift+Tab retain cyclic declaration order.
+  gaps. A control wholly past the focused one's edge in that direction comes
+  before any that only has its middle further that way (2026-11-29): under a
+  wide button, right from the first of a row of three went up to the wide
+  button, whose middle was nearer than the second's, so the Rooms menu's short
+  room page couldn't reach Settings by arrows
+  (`gui_spatial_focus_stays_in_a_row_under_a_wide_control`). With none wholly
+  past, the old choice stands. At an edge focus stays; Tab/Shift+Tab retain cyclic declaration order.
   GUI.FocusNext requests the next enabled control; GUI.ClearFocus clears it.
   Scrolls reveal navigation/requested focus, without undoing pointer wheel input.
   Shift turns a wheel with no sideways part sideways (2026-11-17, for the dev menu's tree), as browsers have it.

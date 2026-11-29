@@ -1,5 +1,67 @@
 # The docs site
 
+## Public demos in the gallery, and the trial samples removed (2026-11-29)
+
+The owner: "Lets make some of our prototypes demos and maybe clear some of the
+older demos that aren't very polished ... Underfoot, Inside Out, FOLDLINE,
+GRAVEWAKE, Two Forks all public demos ... the Tower Defense, Sumo Rung, etc can
+go, i dont have all of them in mind but some are really low effort." Which
+samples went past the two named, how a prototype becomes public, and the
+page's layout are Claude's picks.
+
+- **Removed:** the nine one-file games of the 2026-10-06 docs trial
+  (`examples/samples/`: pong, snake, tanks, bomberman, connect-four, asteroids,
+  sumo, tower-defense, marbles), with their cards and thumbnails. They were one
+  batch, made the same day from one-line prompts, and none stood beside the
+  games that stay. `sample_games` builds Tag and Two Forks. Their sources are
+  in git's history (last at `a40fdbffa`). The engine's own gallery is five
+  games: Sand, Duel, Towers, Sumo arena, Tag.
+- **A prototype is a public demo by its catalog card:** `"public": true` in
+  the prototypes' `catalog/catalog.json`, with `summary` (the sentence its
+  gallery card says, in place of the longer `description` the admin catalog
+  shows) and optionally `source` (an https address of its code; only Two Forks
+  has one, as the others' sources are in the private repository, which this
+  change leaves there: publishing them is the owner's decision).
+  `docs/prototypes.js` validates the three (`public` a boolean, `source` https
+  and only on a public card) and has `publicPrototypes()`. The engine still
+  names no prototype: the five are in the gallery because the staged catalog
+  says so.
+- **The Samples page** (`docs/guide/samples.md`) has `<div
+  data-tide-demos></div>`, which `demos()` in `docs/src/lib/server/content.ts`
+  replaces at build time with a "Games" section: a line of prose and a
+  `sample-grid` of the public cards in the catalog's order, each the gallery's
+  own card (`data-sample="<id>"`, `/prototypes/<id>/?stats`, the thumbnail
+  beside the game, `kind · players`, the summary, and Source when the card has
+  one). It runs for the page and for its Markdown export alike. Without a
+  staged catalog, or with no public card, the section isn't there. After it,
+  "Samples with source" has the engine's five. The page's first paragraphs now
+  say how to play together by the menu's words (Host a room, the invite link,
+  Join a room).
+- **Search, exports and the sitemap:** a public card's name and summary are on
+  the Samples page, so they're in `/search.json`, `llms-full.txt` and the
+  page's Markdown export. The sitemap still lists no game's address, and
+  `admin.js` still sends `noindex` for a game's own page, as for every sample:
+  search engines should land on the gallery. A card without `public` stays out
+  of all of it, as before.
+- **The build's link check** lets `/prototypes/<id>/` pass as it does
+  `/samples/<id>/` (`docs/vite.config.ts`): nothing serves `static/` while
+  pages prerender.
+- **The admin catalog** labels a public card "In the gallery".
+- **Addresses didn't move:** a public demo is still at `/prototypes/<id>/`,
+  so links already shared keep working, and the one-address rule (retired
+  aliases refused) is as it was.
+- **Tests:** `admin.test.mjs` covers the new fields and `publicPrototypes`;
+  `admin-http.test.mjs`, with a staged catalog, expects the gallery to show
+  exactly the public cards in order with their thumbnails and source links,
+  search to find them, and every other card to stay out of the gallery, search
+  and sitemap (with stand-in cards the site was built without them, and none
+  may appear); `exports.test.mjs` counts the gallery's cards and source links
+  from the staged catalog instead of fourteen. `examples.mjs` needed no
+  change: it opens every `a.sample-card[data-sample]` and waits for it to
+  draw, which now includes the public demos.
+- **The demos' menus and phones** are the Rooms package's and each game's:
+  `notes/rooms-package.md` (One standard menu) and the prototypes' notes.
+
 ## Discord navigation (2026-11-25)
 
 The shared site header links to the Tide Discord invite in both desktop
@@ -2222,9 +2284,9 @@ Build notes, moved here from `AGENTS.md` as they were: what's built, what code r
   - Further demo opportunities are fixed arrays with nested collection copies, and a room whose host leaves while another machine continues. Selective visibility has no demo because it isn't implemented. The existing rooms, prediction and physics examples already cover their current features.
 
 - Whole games are collected on `docs/guide/samples.md` (the owner, 2026-10-06: "a big samples page where they have a thumbnail and it opens the game in a full window", with the same room flow so people can play together). Its thumbnails open the game's own page in a new tab; the gallery starts no games. The smaller teaching examples stay in their docs pages.
-  - Two Forks left the Samples gallery on 2026-10-08 while the owner considered a standalone release. After briefly requiring admin sign-in on 2026-10-09, the owner's sharing request makes its game public at `https://tide-engine.dev/prototypes/two-forks/`. Old game addresses are unsupported. `sample_games` still builds it, staging beneath the public prototype path. See Shareable prototypes above for the serving contract and validation.
+  - (Since 2026-11-29 Two Forks is in the gallery again, as a public card of the prototypes' catalog, at the same address: see the entry at the top of this file.) Two Forks left the Samples gallery on 2026-10-08 while the owner considered a standalone release. After briefly requiring admin sign-in on 2026-10-09, the owner's sharing request makes its game public at `https://tide-engine.dev/prototypes/two-forks/`. Old game addresses are unsupported. `sample_games` still builds it, staging beneath the public prototype path. See Shareable prototypes above for the serving contract and validation.
   - A sample has a dedicated docs page only when it includes a tutorial, guide or code walkthrough (the owner's follow-up, 2026-10-06). Play-only examples belong in Samples. Duel has a code tour; Towers and Sumo have walkthroughs. Sand's former dedicated page was mostly play instructions and source listings, so it was removed.
-  - Nine games from the docs-driven trial live in `examples/samples/<name>/`, each a `game.tide` and a `tide.packages` that lists `rooms` (the menu that comes with tide: see Rooms, under Packaging and releases), so its folder works with `tide run`, and a game opens on Play, Host a room and Join a room with no code of its own for it. Until 2026-10-07 each carried a copy of one lobby file. Their original source and the earlier public draft remain in git's history; the owner's room-flow request authorizes adapting those samples.
+  - (Removed on 2026-11-29 with their cards: see the entry at the top of this file.) Nine games from the docs-driven trial lived in `examples/samples/<name>/`, each a `game.tide` and a `tide.packages` that lists `rooms` (the menu that comes with tide: see Rooms, under Packaging and releases), so its folder works with `tide run`, and a game opens on Play, Host a room and Join a room with no code of its own for it. Until 2026-10-07 each carried a copy of one lobby file. Their original source and the earlier public draft remain in git's history; the owner's room-flow request authorizes adapting those samples.
   - Tag (`examples/samples/tag/`) is a tenth, and not one of the trial's: playground tag for up to eight, with bots, made to show Tide to people who build game makers (the owner, 2026-10-08, for Google Labs' Playground, which had launched the day before with every game in its showcase single-player: "a demo game specifically for them", then "3D and impressive looking", "msaa", and "sound... textures, shaders can be much more complicated"). Claude wrote it in that session, from the docs and the other samples; its rules, its look and its place in the gallery (after Sumo arena) are picks the owner hasn't confirmed.
     - It's five files, where the other samples are one, and `examples/samples/CMakeLists.txt` builds every `.tide` file of a sample's folder for it, in the order of their names, as tide compiles a folder's: `game.tide` is the match, `light.tide` the light, the materials and every frag, `shapes.tide` how meshes are made and the meshes of what moves, `yard.tide` what stands still, and `show.tide` the views, the sounds and the scores.
     - Its match is flat, a kid a `float2` in a square yard, and what's drawn of it is 3D with the yard's `y` as the world's `z`, on the pattern of Sumo's `light.tide`: a frag lights each pixel and paints it by what it's made of (wood, stone, leaves, brick, tiles, glass, clouds, all from noise), with a 2,048 pixel shadow map, 7,000 blades of grass a vert bends, the frame in a `RenderTarget.Window(samples: 4)`, and nine Blits to the window (half and quarter size blurs for the tilt-shift and the glow).

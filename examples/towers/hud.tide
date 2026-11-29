@@ -445,3 +445,31 @@ view Confetti(mut Fx fx)
         i++;
     }
 }
+
+// The menu's button stays in the bottom left corner, which this game's HUD
+// is laid out around.
+override Rect Rooms.MenuButton(float2 screen)
+{
+    return Rect(8, screen.y - 52, 84, 44);
+}
+
+// What the menu says of this game.
+override string Rooms.Tagline()
+{
+    return "Race to stack falling bricks into the tallest tower.";
+}
+
+override string Rooms.Players()
+{
+    return "1 to 4 players, with bots";
+}
+
+override string Rooms.HowToPlay()
+{
+    return "The first tower to stand over the line for three seconds wins.\n"
+         + "Left and right, or A and D: move the falling brick\n"
+         + "Up or W: turn it\n"
+         + "Down, S or Space: drop it\n"
+         + "E: use the power your tower earned\n"
+         + "Finger: drag to move, tap to turn, swipe down to drop";
+}
