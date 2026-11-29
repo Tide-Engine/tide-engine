@@ -43,6 +43,11 @@ page's layout are Claude's picks.
   `admin.js` still sends `noindex` for a game's own page, as for every sample:
   search engines should land on the gallery. A card without `public` stays out
   of all of it, as before.
+- **Search finds a game by its card:** `render` in
+  `docs/src/lib/server/markdown.ts` adds each card of a `sample-grid` block to
+  its section's text as "name: kind. description". The index was made of
+  Markdown's inline text alone, so no gallery game had ever been found by
+  search, the engine's five included.
 - **The build's link check** lets `/prototypes/<id>/` pass as it does
   `/samples/<id>/` (`docs/vite.config.ts`): nothing serves `static/` while
   pages prerender.

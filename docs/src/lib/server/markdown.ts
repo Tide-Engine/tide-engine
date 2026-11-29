@@ -285,6 +285,15 @@ export function render(source: string, file: string, isPage: (path: string) => b
         } else if (token.type === 'inline') {
             const section = sections[sections.length - 1];
             section.text += (section.text ? ' ' : '') + plain(token);
+        } else if (token.type === 'html_block' && token.content.includes('class="sample-grid"')) {
+            // The gallery's cards are HTML, and search finds a game by what
+            // its card says: its name, its kind and its description.
+            const section = sections[sections.length - 1];
+            for (const [, kind, name, description] of token.content.matchAll(
+                /class="sample-kind">([^<]*)<[\s\S]*?class="sample-name">([^<]*)<[\s\S]*?class="sample-description">([^<]*)</g)) {
+                const words = md.utils.unescapeAll(`${name}: ${kind}. ${description}`);
+                section.text += (section.text ? ' ' : '') + words;
+            }
         }
     }
 
