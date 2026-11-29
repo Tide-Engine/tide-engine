@@ -374,8 +374,7 @@ describe('the graph editor in a browser', { skip }, () => {
         assert.equal(p.text, before, 'nothing changed');
 
         // Renaming the parameter (a double click on its name) renames its reads
-        await p.clickOn('.tg-entry-row .tg-entry-name');
-        await p.clickOn('.tg-entry-row .tg-entry-name');
+        await p.doubleClickOn('.tg-entry-row .tg-entry-name');
         await p.until(`document.activeElement?.classList.contains('tg-renaming')`, 'its name being typed');
         await p.type('w');
         await p.key('Enter');
@@ -520,8 +519,7 @@ describe('the graph editor in a browser', { skip }, () => {
 
         // A double click on a name renames it, and what the file says of it by that name follows
         const named = `.tg-card[data-id="${wobble.id}"] .tg-card-head .tg-name`;
-        await p.clickOn(named);
-        await p.clickOn(named);
+        await p.doubleClickOn(named);
         await p.until(`document.activeElement?.classList.contains('tg-renaming')`, 'the name to type');
         await p.type('Spring');
         await p.key('Enter');
@@ -994,8 +992,7 @@ describe('the graph editor in a browser', { skip }, () => {
         // A name typed with spaces is made one, not refused
         await p.evaluate(`app.reveal(1)`);
         const named = '.tg-card[data-id="1"] .tg-card-head .tg-name';
-        await p.clickOn(named);
-        await p.clickOn(named);
+        await p.doubleClickOn(named);
         await p.until(`document.activeElement?.classList.contains('tg-renaming')`, 'the name to type');
         await p.type('my wobble');
         await p.key('Enter');
@@ -1392,6 +1389,17 @@ describe('the graph editor in a browser', { skip }, () => {
                 return ops;
             };
             assert.deepEqual(await offered(), ['='], 'a Transform is only set whole');
+            // The sign pressed while a check is coming: what tidels says it takes is held until the check has drawn the
+            // node anew, as a check that comes then does; the menu opens under the sign drawn anew (it opened nothing)
+            await p.evaluate(`(() => { const ask = app.lang.operators; window.held = []; app.lang.operators = (...a) => new Promise(go => held.push(() => go(ask.apply(app.lang, a)))); window.ask = ask; })()`);
+            await p.clickOn('.tg-frame .tg-node.tg-exec .tg-op');
+            await p.until(`held.length > 0`, 'what it takes asked of tidels');
+            await p.evaluate(`window.pressed = document.querySelector('.tg-frame .tg-node.tg-exec .tg-op'); app.board.redrawFrames()`);
+            await p.until(`!pressed.isConnected && !!document.querySelector('.tg-frame .tg-node.tg-exec .tg-op')`, 'the node drawn anew');
+            await p.evaluate(`app.lang.operators = ask; held.splice(0).forEach(go => go())`);
+            await p.until(`!!document.querySelector('.tg-op-menu')`, 'the operators, after the node was drawn anew', 30000);
+            assert.ok(await p.evaluate(`(() => { const m = document.querySelector('.tg-op-menu').getBoundingClientRect(), s = document.querySelector('.tg-frame .tg-node.tg-exec .tg-op').getBoundingClientRect(); return Math.abs(m.left - s.left) < 2 && (m.top >= s.bottom || m.bottom <= s.top); })()`), 'at the sign as it is now');
+            await p.key('Escape');
             // transform.localScale by testFromGraph.frequency: a float3 changed by a float, by all but =. What it changes is
             // picked again from its name in the title (Set transform)
             assert.equal(await text(p, '.tg-frame .tg-set-target'), 'transform');

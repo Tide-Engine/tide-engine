@@ -1,3 +1,56 @@
+## Why `tide_graph_editor` failed on CI, 2026-11-25 to 11-29
+
+Every distinct failure in the failed Build runs on `dev` (logs of jobs 140060275139 to 141316887941), grouped by cause.
+Fixed earlier, by the commit named:
+
+- **My game's count drew warnings as errors** ("no count of errors left on its frame", Windows; 140060275139,
+  140060275421): b91319f4e (notes/visual-scripting.md, "the browser tests on CI").
+- **The Add menu on macOS, then a hang to ctest's 600 s** (140060275550): the card brought into view first, and
+  `--test-force-exit` (b91319f4e).
+- **The browser's profile still held by a Chrome helper on Windows** (EPERM in the suite's `after`, every test passed;
+  140981855128, 140985404243, 141024333474): a warning since c5bff9cfd. Correction: that retry was `maxRetries: 20,
+  retryDelay: 500`, and rmSync waits `retryDelay` longer each try (4 tries of 200 ms took 3 s here), so it could hold
+  the suite 105 s, not 10. Now 13 tries of 100 ms (about 10 s). Here the profile can be removed about 0.6 s after
+  Chrome ends, once its helpers (crashpad, GPU, utility, renderers) have.
+- **`dt` typed before `Frame.` opened** (linux sanitize, shaders; 140981855102, 141005908218, 141024333365): `read`
+  waits for each dot's list (c5bff9cfd).
+- **An input of a node just made, read before it was drawn** (macOS, events; 141063325539: "reading
+  'querySelector'"): a40fdbffa.
+- **A check's answer of "unavailable" cleared the injected diagnostics** ("the problems by kind", Windows; 140941108932,
+  141316887941): e2be6e2fc.
+
+Fixed now:
+
+- **A double click was two clicks sent one after the other** ("Timed out waiting for the name to type", mingw;
+  140725712289). The board takes a second press within 0.5 s as a double click (`board.js` `down`, by the events'
+  `timeStamp`); on a slow runner two `clickOn`s were further apart than that. `browser.mjs` `doubleClick`/`doubleClickOn`
+  send the second press 0.1 s after the first by the events' own `timestamp` (Chrome takes it for `timeStamp`),
+  however long the page takes; the three renames by double click use it.
+- **A product bug: the sign's menu opened nothing when a check came meanwhile** (macOS, shaders, "the ways to change
+  it"; 140985404487). `opMenu` (`frames.js`) asks tidels what the Set or operator takes and then returned when the node
+  had been drawn again (a check's answer redraws frames), so a press while a check was coming did nothing. It now
+  opens under the sign as drawn now (`.tg-op[data-node]`), unless the node is gone (an undo, a reload). The rebuild's
+  `pickOp`, which pressed again until the menu came (c5bff9cfd), presses once. Browser test "Set changes only what can
+  be changed": tidels's answer held while the node is redrawn, then the menu is at the new sign (fails without the fix).
+  JetBrains snapshot copied.
+- **tidels gone, said as EPIPE** (Windows release, "checked by tidels"; 140725712395, 140941109011): a write to tidels'
+  closed input, so tidels had ended, with nothing said of why. Not reproduced: 25 runs of both tidels browser tests with
+  the ASan tidels (Windows) passed with no sanitizer report and tidels never ended; no failure of it since 34c15de73.
+  `lsp.mjs` now says it: requests waiting and later ones fail with "tidels ended (exit code N)" and its last stderr, a
+  write error isn't thrown at the test, and `until` stops with that as soon as tidels has ended.
+
+Test machinery: `TIDE_GRAPH_SLOWDOWN=n` runs the page n times slower (`Emulation.setCPUThrottlingRate`), which
+reproduces a slow runner: at 40 the old double click failed the Blueprint test 6 of 6 times with CI's message, the new
+one passed 6 of 6. `TIDE_GRAPH_SHOTS` names a folder that's made if it isn't there (a failed rebuild's file and the
+pictures had failed with ENOENT, hiding the test's own error).
+
+**The rebuild was mostly fixed sleeps.** Measured with the ASan tidels here: of 670 s, 603 s were `sleep`s (first-ball
+48.2 of 52.6 s, shaders 218.6 of 245.8 s, events 336.7 of 371.2 s). The value picker's 1 s after it opened (333 of those seconds)
+now waits for what it stands for, its status line going once tidels' entries are there: 508 s, 270 s of it sleeps. What
+remains, by place: `pickIn`'s 400 ms after a pick 128 s, `read`'s 200 ms per typed part 42 s, `number`'s 400 ms after
+Enter 39.6 s, `see`'s 400 ms 14.4 s, the rest under 9 s each. Each stands for something the next step needs and is
+worth a condition of its own; until then they make the suite about 700 s on CI.
+
 ## Primitive shader completion (2026-11-27)
 
 After the required arguments of a solid 3D primitive, the language server offers drawing shaders that take

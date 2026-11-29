@@ -92,6 +92,9 @@ export async function launch(browser, { width = 1400, height = 900 } = {}) {
     await command('Input.setInterceptDrags', { enabled: true });
     // The page has the focus, as a person's would: a macOS runner gives a headless window none
     await command('Emulation.setFocusEmulationEnabled', { enabled: true });
+    // TIDE_GRAPH_SLOWDOWN=n runs the page n times slower, as a slow runner's: what fails only on CI fails here
+    const slowdown = Number(process.env.TIDE_GRAPH_SLOWDOWN);
+    if (slowdown > 1) await command('Emulation.setCPUThrottlingRate', { rate: slowdown });
     return {
         command, evaluate, errors, width, height,
         on(method, listener) {
@@ -108,9 +111,10 @@ export async function launch(browser, { width = 1400, height = 900 } = {}) {
             child.stderr.destroy();
             child.unref();
             // (a helper of Chrome's can hold its profile a while after it ends, on Windows: what's left of it then is
-            // a temporary folder, not a failure of what was tested)
+            // a temporary folder, not a failure of what was tested. It's tried again until it goes, for about 10 s:
+            // rmSync waits retryDelay longer each time, so 13 tries of 100 ms; 20 of 500 ms held the suite 105 s)
             try {
-                fs.rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
+                fs.rmSync(profile, { recursive: true, force: true, maxRetries: 13, retryDelay: 100 });
             } catch (e) {
                 if (e?.code !== 'EPERM' && e?.code !== 'EBUSY') throw e;
                 console.warn(`The browser's profile is still held, left in place: ${profile}`);
@@ -195,6 +199,7 @@ window.app = TideGraph.start({ post(m) { posted.push(m); tideHost(JSON.stringify
                 const value = await b.evaluate(expression);
                 if (value) return value;
                 if (b.errors.length) throw new Error(`The page failed while waiting for ${label}:\n${b.errors.join('\n')}`);
+                if (server?.ended) throw new Error(`While waiting for ${label}, ${server.ended}`);
                 if (Date.now() > end) {
                     // What the page looked like, for whoever reads the failure (TIDE_GRAPH_SHOTS names a folder)
                     if (process.env.TIDE_GRAPH_SHOTS) await tools.shot(path.join(process.env.TIDE_GRAPH_SHOTS, `timeout-${label.replace(/[^A-Za-z0-9]+/g, '-')}.png`)).catch(() => {});
@@ -219,13 +224,33 @@ window.app = TideGraph.start({ post(m) { posted.push(m); tideHost(JSON.stringify
             await b.command('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button, buttons: button === 'right' ? 2 : 1, clickCount: count, modifiers });
             await b.command('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button, clickCount: count, modifiers });
         },
-        async clickOn(selector, options) {
+        // The middle of what a selector finds, where a click there reaches it: one that something else would take (a
+        // panel, a popup, off the page) says so, not what it missed
+        async aim(selector) {
             const at = await tools.center(selector);
-            // A click that something else would take (a panel, a popup, off the page) says so, not what it missed
             const hit = await b.evaluate(`(() => { const e = document.querySelector(${JSON.stringify(selector)}), h = document.elementFromPoint(${at.x}, ${at.y});
                 return e.contains(h) ? '' : (h ? h.tagName.toLowerCase() + '.' + [...h.classList].join('.') : 'nothing'); })()`);
             if (hit) throw new Error(`${selector} at ${Math.round(at.x)}, ${Math.round(at.y)} is under ${hit} (${await tools.state()})`);
+            return at;
+        },
+        async clickOn(selector, options) {
+            const at = await tools.aim(selector);
             await tools.click(at.x, at.y, options);
+        },
+        // A double click as a person's hand makes it: by the events' own times, its second press is 0.1 s after the
+        // first, however long the page took over the first (two clicks sent one after the other were further apart
+        // than the board's 0.5 s on a slow runner, so it took them for two)
+        async doubleClick(x, y) {
+            const t = Date.now() / 1000;
+            await b.command('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none' });
+            for (const [i, clickCount] of [[0, 1], [1, 2]]) {
+                await b.command('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount, timestamp: t + i * 0.1 });
+                await b.command('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount, timestamp: t + i * 0.1 + 0.03 });
+            }
+        },
+        async doubleClickOn(selector) {
+            const at = await tools.aim(selector);
+            await tools.doubleClick(at.x, at.y);
         },
         // What the page is like, for a failure's message: its size and focus, what has the cursor, what's open
         state() {
@@ -262,6 +287,7 @@ window.app = TideGraph.start({ post(m) { posted.push(m); tideHost(JSON.stringify
         },
         async shot(to) {
             const { data } = await b.command('Page.captureScreenshot', { format: 'png' });
+            fs.mkdirSync(path.dirname(to), { recursive: true });
             fs.writeFileSync(to, Buffer.from(data, 'base64'));
             return to;
         },

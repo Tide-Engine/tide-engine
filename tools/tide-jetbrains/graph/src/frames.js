@@ -598,6 +598,7 @@
                         const words = s.assignLabel(shown.op);
                         op = button(shown.op ?? '=', e => this.opMenu(shown, e.currentTarget, pick), words ? W('op.assign.tip', { words }) : W('op.assign'), 'tg-op.tg-op-button');
                         op.dataset.op = shown.op ?? '';
+                        op.dataset.node = shown.id;
                         continue;
                     }
                     if (named) {
@@ -605,6 +606,7 @@
                         op = button(null, e => this.opMenu(shown, e.currentTarget, pick), W('op.title.tip'), 'tg-op.tg-op-title');
                         G.ui.put(op, el('span', { text: s.opTitle(shown.op, shown.k === 'unary') }), el('span.tg-op-sign', { text: shown.op ?? '' }));
                         op.dataset.op = shown.op ?? '';
+                        op.dataset.node = shown.id;
                         continue;
                     }
                     op = select(shown.op ?? '', ops, pick, 'How it changes it', 'tg-select.tg-op');
@@ -1355,9 +1357,15 @@
             const s = this.schema;
             const assign = n.k === 'assign';
             const all = s.ops(n) || [];
-            const r = anchor.getBoundingClientRect();
             const valid = await this.validOps(n);
-            if (!anchor.isConnected) return;
+            // A check that came while tidels was asked drew the node again: the menu goes under its sign as it is now
+            // (it had opened nothing, so a press while a check was coming did nothing); not once the node is gone
+            if (!anchor.isConnected) {
+                if (this.app.editor.doc.get(n.id) !== n) return;
+                anchor = document.querySelector(`.tg-op[data-node="${n.id}"]`);
+                if (!anchor) return;
+            }
+            const r = anchor.getBoundingClientRect();
             const shown = valid ? all.filter(o => valid.has(o) || o === n.op) : all;
             const label = o => (assign ? s.assignLabel(o) || o : s.opTitle(o, n.k === 'unary'));
             menu(r.left, r.bottom, shown.map(o => ({

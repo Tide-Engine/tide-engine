@@ -24,6 +24,8 @@ const schema = JSON.parse(fs.readFileSync(path.join(repo, 'compiler/src/graph_sc
 const EMPTY = '{"tidegraph": 1, "nextId": 1, "decls": []}\n';
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'tide-graph-rebuild-'));
 const skip = (!browser && 'no Chrome or Edge (set TIDE_BROWSER)') || (!tidels && 'no tidels built');
+// (the folder the pictures and files made go in, when one is named: written to as the test goes, and when it fails)
+if (process.env.TIDE_GRAPH_SHOTS) fs.mkdirSync(process.env.TIDE_GRAPH_SHOTS, { recursive: true });
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 // Tide with its spaces and line breaks gone, to compare what was made with what was meant
 const squeeze = text => text.replace(/\s+/g, '');
@@ -169,22 +171,15 @@ describe('a game made in the editor alone', { skip }, () => {
                     await until(`!!document.querySelector('.tg-context [data-name="pick"]')`, "the pin's menu");
                     await p.evaluate(`document.querySelector('.tg-context [data-name="pick"]').click()`);
                 }
-                await until(`!!document.querySelector('.tg-value-picker')`, 'the value picker');
-                await sleep(1000);
+                // (with what tidels says this code has: its status line goes once that's there)
+                await until(`document.querySelector('.tg-value-picker .tg-picker-status')?.style.display === 'none'`, 'the value picker, with what tidels says');
             }
-            // How a Set changes what it sets, from its sign's menu: pressed again while the node is drawn anew (a check
-            // that just came redraws it, and a press on the one it replaced opens nothing)
+            // How a Set changes what it sets, from its sign's menu (which opens under the sign drawn anew when a check
+            // redraws the node while tidels is asked what it takes)
             async function pickOp(sign, op) {
                 const item = `document.querySelector('.tg-menu-item[data-name="op:${op}"]')`;
-                for (let tries = 0; ; tries++) {
-                    await p.evaluate(`${sign}.click()`);
-                    try {
-                        await p.until(`!!${item}`, 'the ways to change it', 2000);
-                        break;
-                    } catch (e) {
-                        if (tries >= 10) throw e;
-                    }
-                }
+                await p.evaluate(`${sign}.click()`);
+                await until(`!!${item}`, 'the ways to change it');
                 await p.evaluate(`${item}.click()`);
             }
             // What this code has, a dot going into what each part has: body. velocity. x

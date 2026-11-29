@@ -1373,8 +1373,8 @@ saves its file (`<name>-failed.tidegraph`) beside the pictures.
 CI (Build on dev was red since the morning, every time in `tide_graph_editor`): the sanitizer build's tidels answers
 slower than the waits allowed. `read` waits for each part's dot to open what it has before typing the next (it typed
 `dt` before `Frame.` opened); the rebuild's waits allow 30 s (a met wait goes on at once); a Set's sign is pressed
-again until its menu opens (`pickOp`: a check redrawing the node takes the press); the browser's profile, still held
-by a Chrome helper on Windows, is retried for 10 s and then left with a warning (EPERM failed the suite after every
+again until its menu opens (`pickOp`: a check redrawing the node took the press, an editor bug since fixed: notes/editors.md, top); the browser's profile, still held
+by a Chrome helper on Windows, is retried (for up to 105 s, it turned out; about 10 s since: notes/editors.md, top) and then left with a warning (EPERM failed the suite after every
 test had passed). The suite's CTest limit is 2700 s for three games. The drawn reference `stars.json` has the settings
 card with no title.
 

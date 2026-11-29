@@ -10,6 +10,16 @@ export function startServer(file, root) {
     const watchers = new Set();
     let stderr = '';
     child.stderr.on('data', d => { stderr = (stderr + d).slice(-8000); });
+    // tidels ending is said as that, with what it wrote last, to every request waiting and each one after (not as a
+    // write to its closed input, which is all a test said of it before)
+    let ended = null;
+    const gone = () => new Error(`${ended}${stderr ? ':\n' + stderr : ''}`);
+    child.stdin.on('error', () => {});
+    child.on('exit', (code, signal) => {
+        ended = `tidels ended (${signal ?? 'exit code ' + code})`;
+        for (const w of waiting.values()) w.reject(gone());
+        waiting.clear();
+    });
     child.stdout.on('data', data => {
         buffer = Buffer.concat([buffer, data]);
         for (;;) {
@@ -33,6 +43,7 @@ export function startServer(file, root) {
         }
     });
     function send(message) {
+        if (ended) throw gone();
         const body = Buffer.from(JSON.stringify(message), 'utf8');
         child.stdin.write(`Content-Length: ${body.length}\r\n\r\n`);
         child.stdin.write(body);
@@ -41,10 +52,14 @@ export function startServer(file, root) {
         child,
         notifications,
         get stderr() { return stderr; },
+        // Why tidels isn't there any more, once it isn't
+        get ended() { return ended && gone().message; },
         request(method, params) {
             const id = next++;
+            if (ended) return Promise.reject(gone());
+            const answer = new Promise((resolve, reject) => waiting.set(id, { resolve, reject }));
             send({ jsonrpc: '2.0', id, method, params });
-            return new Promise((resolve, reject) => waiting.set(id, { resolve, reject }));
+            return answer;
         },
         notify(method, params) {
             send({ jsonrpc: '2.0', method, params });
