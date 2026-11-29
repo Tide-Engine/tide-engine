@@ -336,9 +336,11 @@ A phone has two thumbs, and every finger presses buttons and [controls](#widgets
 A finger does what it landed on until it lifts:
 
 - **One that came down on a widget, a control or an area's panel is the GUI's**, wherever it slides: the game and the views read nothing of it, not even for the frame it lands in, so a thumb that slips off its button doesn't start steering.
-- **One that came down on the game is the game's**, though it slides over a button, and presses nothing there: a thumb on a stick of the game's own keeps its stick.
+- **One that came down on the game is the game's**, though it slides over a button, and hovers and presses nothing there, nor a menu that opens under it: a thumb on a stick of the game's own keeps its stick.
 
 Sliders, fields and scrolling follow the pointer alone, which is the first finger down (the primary touch). Under a [modal](#modals), the game and the views read no finger at all.
+
+A view's own widget, one it [claims the pointer on](#widgets-that-read-the-devices-themselves) with `GUI.ClaimPointer(rect)`, has its fingers the same way: one that came down on the rect is that view's alone until it lifts, though a thumb rolls past the edge.
 
 A HUD that shows touch controls only to a player who is on a touchscreen asks the pointer: `devices.pointer.touch` is true while the pointer is a finger, from the first touch until the mouse is used again, and whether or not the GUI has that finger's press.
 
@@ -417,6 +419,7 @@ It works as a button of the GUI's does, and the GUI draws nothing for it, so sho
 
 - **The pointer on it is the GUI's.** A press there never reaches the input's `Sample` or the other views, from the frame it lands in, a finger's too. The view needs no claim.
 - **It takes the focus with the other widgets.** Tab, the arrows, the d-pad and the left stick move the focus to it and from it, alongside the GUI's own widgets, in the order they're called. A click doesn't give it the focus, as it doesn't a button.
+- **Unless it says it takes none:** `GUI.Control(rect, false)` is the pointer's and the fingers' alone. Tab, the arrows and the d-pad pass it by, so it never has the keyboard. That's a touch button over a match, like JUMP: its action has a key of its own, and a widget with the focus would take the keyboard from the game.
 - **`GUI.Disabled` and modals stop it.** In a disabled block, or outside the modal that's up, nothing of it is true and the focus skips it. Draw it faded yourself.
 - **A button looks down while it's `pressed` and `hovered`.** `pressed` alone stays true while the pointer drags away, which is what a handle or a slider of your own follows.
 

@@ -195,7 +195,20 @@
         }
     }
     // A program that ended before it drew, without a mistake, leaves nothing to wait for
-    firstFrame.then(() => progress('done'), () => { if (!failed) progress('done'); });
+    firstFrame.then(() => { reveal(); progress('done'); }, () => { if (!failed) { reveal(); progress('done'); } });
+    // The game is unseen until its first whole frame: one that left no draw out for a pipeline still being
+    // made (see frame()). Its menus' shaders are ready before its scene's, and a canvas shown from the start
+    // showed a menu over nothing, half laid out, under the loader's "Compiling shaders". The loader goes at
+    // once, so none of its words are ever over the game, and the game fades in where it was; at once in a
+    // page that frames it, which shows the frame itself when Tide.start() says. Once, for the page's first
+    // build: a hot reload goes on in the running one's place.
+    if (canvas) canvas.style.opacity = '0';
+    function reveal() {
+        if (loader) loader.style.transition = 'none';
+        if (!canvas) return;
+        if (loader && !config.embedded && !address.has('embedded')) canvas.style.transition = 'opacity .3s';
+        canvas.style.opacity = '';
+    }
     config.start = () => {
         release();
         return firstFrame;

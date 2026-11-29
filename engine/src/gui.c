@@ -846,9 +846,10 @@ static void hide_claimed(tide_devices *d, const uint32_t what)
     if (what & TIDE_GUI_POINTER) hide_pointer(d);
 }
 
-// ...and the fingers that aren't the pointer, each where it is: one on a
-// widget a view said is its own (GUI.ClaimPointer(rect)) is that view's, and
-// neither the game's nor another view's (`view`, or 0 for the game).
+// ...and the fingers that aren't the pointer, each by where it came down: one
+// that landed on a widget a view said is its own (GUI.ClaimPointer(rect)) is
+// that view's until it lifts, and neither the game's nor another view's
+// (`view`, or 0 for the game).
 static void hide_claimed_fingers(const tide_gui *g, tide_devices *d, const uint32_t view)
 {
     if (!g->claim_rect_count) return;
@@ -856,7 +857,7 @@ static void hide_claimed_fingers(const tide_gui *g, tide_devices *d, const uint3
     for (int i = 0; i < TIDE_TOUCHES; i++) {
         tide_touch *t = &s->touches.at[i];
         if (t->id == 0 || pointer_finger(d, i)) continue;
-        const tide_float2 at = touch_place(g, t);
+        const tide_float2 at = tide_f2(t->startPosition.x, g->height - t->startPosition.y);
         bool taken = false, own = false;
         for (uint32_t c = 0; c < g->claim_rect_count; c++) {
             if (!contains(g->claim_rects[c].rect, at)) continue;
@@ -882,6 +883,9 @@ static uint32_t claimed_from(const tide_gui *g, const tide_devices *d, const uin
     }
     tide_float2 at;
     if (g->claim_rect_count && pointer_place(g, d, &at)) {
+        // A finger does what it landed on: it's on a view's widget by where it came down
+        const tide_touch *primary = &d->touchscreen.primaryTouch;
+        if (d->pointer.touch && primary->id != 0) at = tide_f2(primary->startPosition.x, g->height - primary->startPosition.y);
         for (uint32_t i = 0; i < g->claim_rect_count; i++) {
             if (!contains(g->claim_rects[i].rect, at)) continue;
             taken |= TIDE_GUI_POINTER;
@@ -1014,7 +1018,20 @@ void tide_gui_begin(tide_gui *g, const tide_devices *devices, const tide_float2 
     // held as the cursor comes back was pressed for the game, not on a widget.
     const tide_pointer *p = &devices->pointer;
     const tide_float2 nowhere = tide_f2(-1e30f, -1e30f);
-    const bool hidden = cursor_hidden(devices);
+    // The pointer's finger, as it lands: whose it is until it lifts
+    // (pointer_on_gui). One that landed on the game is on no widget from the
+    // frame after, so it hovers and presses nothing it slides over, nor a
+    // menu that opens under it. In the frame it lands, a widget drawn there
+    // for the first time still takes it, as it takes a mouse's press, and
+    // then it's the GUI's (tide_gui_end).
+    const int32_t primary = devices->touchscreen.primaryTouch.id;
+    g->touch_landing = p->touch && primary != 0 && primary != g->touch_id;
+    if (g->touch_landing) {
+        g->touch_id = primary;
+        g->touch_ours = g->modal != 0 || on_gui(g, devices);
+    }
+    const bool games = p->touch && primary == g->touch_id && primary != 0 && !g->touch_ours && !g->touch_landing;
+    const bool hidden = cursor_hidden(devices) || games;
     g->mouse = hidden ? nowhere : tide_f2(p->position.x, screen.y - p->position.y);
     g->mouse_held = p->press.held && !hidden;
     if (p->touch && !g->mouse_held && !g->mouse_was_held) g->mouse = nowhere;
@@ -1061,12 +1078,6 @@ void tide_gui_begin(tide_gui *g, const tide_devices *devices, const tide_float2 
     } else if (!g->mouse_held) {
         g->drag_scroll = 0;
         g->scroll_dragging = false;
-    }
-    // The pointer's finger, as it lands: whose it is until it lifts (pointer_on_gui)
-    const int32_t primary = devices->touchscreen.primaryTouch.id;
-    if (p->touch && primary != 0 && primary != g->touch_id) {
-        g->touch_id = primary;
-        g->touch_ours = g->modal != 0 || on_gui(g, devices);
     }
     frame_fingers(g, devices);
     const uint32_t keys = nav_keys(devices);
@@ -1147,6 +1158,9 @@ void tide_gui_end(tide_gui *g, tide_draw_list *draw)
     if (!g->focus_seen) g->focus = 0;
     if (!g->editing_seen) g->editing = 0;
     g->edit_left = 0; // A number whose field didn't run to keep it
+    // A widget drawn for the first time where the pointer's finger landed took its press
+    if (g->touch_landing && g->active && g->active_seen) g->touch_ours = true;
+    g->touch_landing = false;
     if (!g->active_seen || !g->mouse_held) g->active = 0;
     for (int i = 0; i < TIDE_TOUCHES; i++) {
         tide_gui_finger *f = &g->fingers[i];
@@ -2259,6 +2273,11 @@ void tide_gui_describe(tide_gui *g, const uint32_t id, const tide_gui_kind kind,
 
 tide_control tide_gui_control(tide_gui *g, const uint32_t id, const tide_rect rect)
 {
+    return tide_gui_control_focus(g, id, rect, true);
+}
+
+tide_control tide_gui_control_focus(tide_gui *g, const uint32_t id, const tide_rect rect, const bool focus)
+{
     describe(g, id, TIDE_GUI_KIND_CONTROL, NULL);
     const bool was_active = g->active == id;
     const bool gesture_cancelled = g->gesture_cancel == id;
@@ -2266,7 +2285,7 @@ tide_control tide_gui_control(tide_gui *g, const uint32_t id, const tide_rect re
     // The pointer and the keys, as a button's (clicked), and then a finger that isn't the pointer
     const bool hover = hovered(g, id, rect);
     const bool down = held_down(g, id, hover);
-    const bool focused = focusable(g, id, false, rect);
+    const bool focused = focus && focusable(g, id, false, rect);
     const bool click = (down && g->mouse_released && hover) || (focused && pressed(g, KEY_ENTER | KEY_SPACE | PAD_ACCEPT));
     if (focused) { // Its view goes on reading the keys the GUI doesn't use
         g->focus_control = id;

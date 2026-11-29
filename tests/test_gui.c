@@ -751,6 +751,99 @@ TIDE_TEST(gui_a_second_finger_keeps_to_what_it_landed_on)
     TIDE_CHECK(sampled_frame() == 4);
 }
 
+// A control that takes no focus is the pointer's and the fingers' alone: Tab
+// and the arrows pass it by, so a touch button over a match never has the
+// keyboard, and the pointer still clicks it.
+TIDE_TEST(gui_a_control_without_focus_is_passed_by)
+{
+    start();
+    const tide_rect a = {10, 10, 100, 40}, b = {10, 60, 100, 40};
+    tide_control touchy = {0}, plain = {0};
+    for (int frame = 0; frame < 4; frame++) {
+        if (frame == 1) key(&devices.keyboard.tab, true);
+        if (frame == 2) key(&devices.keyboard.tab, false);
+        if (frame == 3) key(&devices.keyboard.tab, true);
+        begin();
+        touchy = tide_gui_control_focus(&gui, 10, a, false);
+        plain = tide_gui_control(&gui, 20, b);
+        TIDE_CHECK(gui.nav_count == 1 && gui.nav[0] == 20);
+        end();
+        TIDE_CHECK(!touchy.focused && gui.focus != 10);
+        if (frame == 1 || frame == 3) TIDE_CHECK(plain.focused && gui.focus == 20);
+    }
+    key(&devices.keyboard.tab, false);
+    mouse(20, 20, true);
+    begin();
+    touchy = tide_gui_control_focus(&gui, 10, a, false);
+    tide_gui_control(&gui, 20, b);
+    end();
+    TIDE_CHECK(touchy.down && touchy.pressed && !touchy.focused);
+    mouse(20, 20, false);
+    begin();
+    touchy = tide_gui_control_focus(&gui, 10, a, false);
+    tide_gui_control(&gui, 20, b);
+    end();
+    TIDE_CHECK(touchy.clicked && touchy.up);
+}
+
+// A view's own widget (GUI.ClaimPointer(rect)) has a finger by where it came
+// down, as the GUI's widgets do: a thumb that rolls past its pad's edge is
+// still that view's alone, and one that slides onto the pad from the game is
+// still the game's.
+TIDE_TEST(gui_a_finger_is_a_views_by_where_it_landed)
+{
+    start();
+    const tide_rect pad = {1500, 700, 300, 300};
+#define CLAIMED()                                                        \
+    tide_gui_begin(&gui, &devices, tide_f2(1920.0f, 1080.0f), NULL);     \
+    tide_gui_view(&gui, 1);                                              \
+    const bool others = pressed_at(&gui.devices, x, y);                  \
+    tide_gui_view(&gui, 2);                                              \
+    tide_gui_claim_pointer_at(&gui, pad);                                \
+    const bool own = pressed_at(&gui.devices, x, y);                     \
+    end();
+    float x = 0.0f, y = 0.0f;
+    for (int frame = 0; frame < 2; frame++) {
+        fingers_begin();
+        fingers_sample();
+        CLAIMED()
+        TIDE_CHECK(!others && !own);
+    }
+    // The first finger, the pointer: onto the pad, then off its edge
+    x = 1600.0f, y = 800.0f;
+    fingers_begin();
+    touch(TIDE_TOUCH_BEGAN, 1, x, y);
+    fingers_sample();
+    TIDE_CHECK(!pressed_at(&fingers_sampled, x, y) && !fingers_sampled.pointer.press.pressed);
+    { CLAIMED() TIDE_CHECK(!others && own); }
+    x = 1300.0f, y = 600.0f;
+    fingers_begin();
+    touch(TIDE_TOUCH_MOVED, 1, x, y);
+    fingers_sample();
+    TIDE_CHECK(!pressed_at(&fingers_sampled, x, y) && !fingers_sampled.pointer.press.pressed);
+    { CLAIMED() TIDE_CHECK(!others && own); }
+    // A second finger, from the game onto the pad: the game's and every view's throughout
+    float x2 = 400.0f, y2 = 400.0f;
+    fingers_begin();
+    touch(TIDE_TOUCH_BEGAN, 2, x2, y2);
+    fingers_sample();
+    TIDE_CHECK(pressed_at(&fingers_sampled, x2, y2));
+    { CLAIMED() (void)others; (void)own; TIDE_CHECK(pressed_at(&gui.devices, x2, y2)); }
+    x2 = 1700.0f, y2 = 900.0f;
+    fingers_begin();
+    touch(TIDE_TOUCH_MOVED, 2, x2, y2);
+    fingers_sample();
+    TIDE_CHECK(pressed_at(&fingers_sampled, x2, y2) && !pressed_at(&fingers_sampled, x, y));
+    tide_gui_begin(&gui, &devices, tide_f2(1920.0f, 1080.0f), NULL);
+    tide_gui_view(&gui, 1);
+    TIDE_CHECK(pressed_at(&gui.devices, x2, y2) && !pressed_at(&gui.devices, x, y));
+    tide_gui_view(&gui, 2);
+    tide_gui_claim_pointer_at(&gui, pad);
+    TIDE_CHECK(pressed_at(&gui.devices, x2, y2) && pressed_at(&gui.devices, x, y));
+    end();
+#undef CLAIMED
+}
+
 // The pointer's finger keeps to what it landed on too: a thumb on the game's
 // stick that slides over a button is still the game's there, and presses
 // nothing. It was the GUI's wherever it was over a widget, as the mouse is,
@@ -795,6 +888,55 @@ TIDE_TEST(gui_the_first_finger_keeps_to_what_it_landed_on)
         tide_gui_close(&gui, area);
         end();
     }
+}
+
+// A thumb resting on the game is on no widget: a menu that opens under it
+// shows nothing hovered and takes no click when it lifts there, where the
+// pointer, which follows that thumb, lit the row under it.
+TIDE_TEST(gui_a_finger_that_landed_on_the_game_hovers_nothing)
+{
+    start();
+    const tide_rect row = {500, 500, 300, 60};
+    fingers_begin();
+    fingers_sample();
+    tide_gui_begin(&gui, &devices, tide_f2(1920.0f, 1080.0f), NULL);
+    end();
+    fingers_begin();
+    touch(TIDE_TOUCH_BEGAN, 1, 600.0f, 530.0f);
+    fingers_sample();
+    tide_gui_begin(&gui, &devices, tide_f2(1920.0f, 1080.0f), NULL);
+    end();
+    tide_control c = {0};
+    for (int frame = 0; frame < 3; frame++) { // The row comes up under it
+        fingers_begin();
+        fingers_sample();
+        TIDE_CHECK(pressed_at(&fingers_sampled, 600.0f, 530.0f));
+        tide_gui_begin(&gui, &devices, tide_f2(1920.0f, 1080.0f), NULL);
+        c = tide_gui_control(&gui, 10, row);
+        end();
+        TIDE_CHECK(!c.hovered && !c.pressed && !c.down && c.hover == 0.0f && gui.hot == 0 && gui.active == 0);
+    }
+    fingers_begin();
+    touch(TIDE_TOUCH_ENDED, 1, 600.0f, 530.0f);
+    fingers_sample();
+    tide_gui_begin(&gui, &devices, tide_f2(1920.0f, 1080.0f), NULL);
+    c = tide_gui_control(&gui, 10, row);
+    end();
+    TIDE_CHECK(!c.clicked && !c.up && !c.hovered);
+    // The next finger there is on it
+    fingers_begin();
+    fingers_sample();
+    tide_gui_begin(&gui, &devices, tide_f2(1920.0f, 1080.0f), NULL);
+    c = tide_gui_control(&gui, 10, row);
+    end();
+    fingers_begin();
+    touch(TIDE_TOUCH_BEGAN, 2, 600.0f, 530.0f);
+    fingers_sample();
+    TIDE_CHECK(!pressed_at(&fingers_sampled, 600.0f, 530.0f));
+    tide_gui_begin(&gui, &devices, tide_f2(1920.0f, 1080.0f), NULL);
+    c = tide_gui_control(&gui, 10, row);
+    end();
+    TIDE_CHECK(c.hovered && c.pressed && c.down);
 }
 
 // Two thumbs, a control each, as a game's own buttons are: both are held at
@@ -1268,8 +1410,10 @@ TIDE_TEST(gui_a_press_on_a_views_own_widget_is_the_views)
     TIDE_CHECK(widget_frame(widget) == 1);
     TIDE_CHECK(!finger_sample(NONE, NONE, 0.0f, 0.0f));
     TIDE_CHECK(widget_frame(widget) == 1);
-    TIDE_CHECK(finger_sample(TIDE_TOUCH_MOVED, NONE, 900.0f, 900.0f));
-    TIDE_CHECK(widget_frame(widget) == 3);
+    // Off the widget, the finger that landed on it is still the view's alone:
+    // a finger does what it landed on (the mouse goes by where it is)
+    TIDE_CHECK(!finger_sample(TIDE_TOUCH_MOVED, NONE, 900.0f, 900.0f));
+    TIDE_CHECK(widget_frame(widget) == 1);
     finger_sample(TIDE_TOUCH_ENDED, NONE, 900.0f, 900.0f);
     widget_frame(widget);
 

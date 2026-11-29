@@ -419,6 +419,7 @@ typedef struct tide_gui {
     // which it's then the GUI's or the game's by until it lifts
     int32_t touch_id;
     bool touch_ours;
+    bool touch_landing; // This frame is the first to see it
     uint32_t focus;                   // The widget the keyboard and gamepad are on
     bool focus_seen;
     // The control that has the focus and the view that called it, which goes
@@ -611,6 +612,11 @@ void tide_gui_set_theme(tide_gui *g, tide_gui_theme theme);
 // Space and Escape, and the d-pad, the left stick and the south and east
 // buttons.
 tide_control tide_gui_control(tide_gui *g, uint32_t id, tide_rect rect);
+// The same, and whether the keyboard and the gamepad can be on it. With
+// `focus` false it's the pointer's and the fingers' alone: Tab, the arrows and
+// a d-pad pass it by, it never has the focus, and so never takes the keyboard
+// from the game. A touch button over a match, which has a key of its own.
+tide_control tide_gui_control_focus(tide_gui *g, uint32_t id, tide_rect rect, bool focus);
 // What the GUI's listing (tide_gui_controls) says widget `id` is, and its label, which scripts click it by: said just
 // before the call that makes it, for a GUI.Control that stands for a button or a tab, which has none of its own
 void tide_gui_describe(tide_gui *g, uint32_t id, tide_gui_kind kind, const char *label);

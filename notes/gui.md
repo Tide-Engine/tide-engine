@@ -47,11 +47,37 @@ level". The rules below are Claude's picks (Provisional in the spec, GUI).
     (`gui_a_finger_on_an_area_or_a_disabled_widget_is_never_the_games`): by
     the new one that finger is the game's until it lifts, and the next one
     there is the GUI's, which the test now says.
+  - **A finger that landed on the game is on no widget** from the frame after
+    (`games` in `tide_gui_begin`: `g->mouse` nowhere and not held, as for a
+    locked cursor). FOLDLINE's cleanup found its list of stops lighting the row
+    under a thumb that rested on the game as the list opened: the pointer
+    follows the primary touch, and the GUI hovered by it though the finger
+    was the game's. In the frame it lands (`touch_landing`) a widget drawn
+    there for the first time still takes the press, as tests that begin with a
+    press rely on, and `tide_gui_end` then makes the finger the GUI's.
+    `gui_a_finger_that_landed_on_the_game_hovers_nothing`.
 - **A view's own widgets** (`GUI.ClaimPointer(rect)`): a finger other than the
-  pointer on a claimed rect is hidden from the game and from every view but
-  the claimer (`hide_claimed_fingers`, beside `hide_claimed` in
-  `tide_gui_begin`, `tide_gui_hide` and `tide_gui_view`), by where it is now,
-  as the pointer on one is. A claim with no rect is the pointer's alone.
+  pointer that landed on a claimed rect is hidden from the game and from every
+  view but the claimer (`hide_claimed_fingers`, beside `hide_claimed` in
+  `tide_gui_begin`, `tide_gui_hide` and `tide_gui_view`). Fingers go by where
+  they came down here too (`tide_touch.startPosition`, in `claimed_from` for
+  the pointer's finger and in `hide_claimed_fingers`), which two of the
+  prototypes' cleanups asked for: a thumb that rolled past its pad's claimed
+  edge became everyone's. The mouse still goes by where it is.
+  `gui_a_press_on_a_views_own_widget_is_the_views` pinned the old rule for a
+  finger that slides off, and says the new one;
+  `gui_a_finger_is_a_views_by_where_it_landed` has both fingers. A claim with
+  no rect is the pointer's alone.
+- **A control that takes no focus:** `GUI.Control(rect, false)`
+  (`tide_gui_control_focus`, a second version of the builtin in
+  `compiler/src/builtins.c`, `tide_gui_control_value_focus` in generated C).
+  It skips `focusable`, so it's in no navigation order and never has the
+  keyboard. Touch buttons over a match needed it: as plain controls they
+  became stops for Tab and a gamepad's d-pad, and a widget with the focus
+  takes the keyboard from the game (GRAVEWAKE's buttons and the rooms
+  package's Menu button handed the focus back with `GUI.ClearFocus()`, and
+  Underfoot's couldn't become controls at all). Both use it now.
+  `gui_a_control_without_focus_is_passed_by`.
 - **`devices.pointer.touch`** is Tide's now (`record_field` in
   `compiler/src/check.c`; the C field was there): the pointer is a finger,
   from a touch until the mouse is used, and `hide_pointer` never clears it,
@@ -81,7 +107,9 @@ level". The rules below are Claude's picks (Provisional in the spec, GUI).
   Out with two players, Underfoot, GRAVEWAKE; FOLDLINE's but for a two-pixel
   move of two buttons its own code had made since).
 - Gaps: hover, sliders, fields and scrolling by a second finger; fingers in a
-  `GUI.Target`; a safe area (a notch's insets) for `Screen`, which is the
+  `GUI.Target`; a control is a rect, so round buttons whose squares overlap
+  can't be exact (Underfoot's HANDS and SWAP stay read from `touches` for
+  that); a safe area (a notch's insets) for `Screen`, which is the
   owner's to decide and which the default web shell sidesteps by not asking
   for `viewport-fit=cover`; the screen's size in an input's `Sample`, which
   the checker refuses as it does every frame value (a view puts it in local

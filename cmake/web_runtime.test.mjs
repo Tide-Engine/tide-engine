@@ -222,6 +222,35 @@ test('web loader reports shader counts without repeating unchanged progress', as
     assert.equal(events.at(-1).stage, 'done', 'later pipelines do not reopen initial loading');
 });
 
+test('web pages keep the canvas unseen until the first whole frame, and fade it in only on their own', async () => {
+    const source = await readFile(resolve(root, 'platform/web/tide.js'), 'utf8');
+    const begin = source.indexOf('    // The game is unseen until its first whole frame');
+    const end = source.indexOf('    config.start = () =>', begin);
+    assert.ok(begin >= 0 && end > begin);
+    const run = (loader, embedded, search) => {
+        const canvas = { style: {} };
+        const reveal = vm.runInNewContext(`(() => { ${source.slice(begin, end)}; return reveal; })()`, {
+            canvas, loader, config: { embedded }, address: new URLSearchParams(search),
+        });
+        return { canvas, reveal };
+    };
+    const own = run({ style: {} }, undefined, '');
+    assert.equal(own.canvas.style.opacity, '0', 'unseen while the first frame is being made');
+    own.reveal();
+    assert.equal(own.canvas.style.opacity, '');
+    assert.equal(own.canvas.style.transition, 'opacity .3s', 'a page of its own fades it in where its loader was');
+    for (const [loader, embedded, search] of [[{ style: {} }, true, ''], [{ style: {} }, undefined, '?embedded'], [null, undefined, '']]) {
+        const framed = run(loader, embedded, search);
+        assert.equal(framed.canvas.style.opacity, '0');
+        framed.reveal();
+        assert.equal(framed.canvas.style.opacity, '');
+        assert.equal(framed.canvas.style.transition, undefined, 'at once in a frame, or with no loader to go with');
+    }
+    const loader = { style: {} };
+    run(loader, undefined, '').reveal();
+    assert.equal(loader.style.transition, 'none', 'the loader goes at once: none of its words over the game');
+});
+
 test('docs embeds relay shader progress and restore the page callback', async () => {
     const source = await readFile(resolve(root, 'docs/src/lib/examples.ts'), 'utf8');
     const begin = source.indexOf('        async function show(');

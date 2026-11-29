@@ -588,17 +588,16 @@ virtual void SettingsPage(mut Lobby lobby)
     if (!open) LeaveSettings(lobby);
 }
 
-// The Menu button during a match, in the pages' look: the pointer's alone.
-// Escape and a gamepad's Start open the menu, so it needs no focus, and gives
-// back what Tab hands it: a widget with the focus has the keyboard, which is
-// the game's while it's played.
+// The Menu button during a match, in the pages' look: the pointer's and the
+// fingers' alone. Escape and a gamepad's Start open the menu, so it takes no
+// focus: a widget with the focus has the keyboard, which is the game's while
+// it's played.
 bool MenuPressed(Rect rect)
 {
     var look = Look();
     // A finger's target is 44 pixels high at the least, whatever is drawn
     var more = Math.Max(0, 44 - rect.height) * 0.5;
-    var control = GUI.Control(Rect(rect.x, rect.y - more, rect.width, rect.height + more * 2));
-    if (control.focused) GUI.ClearFocus();
+    var control = GUI.Control(Rect(rect.x, rect.y - more, rect.width, rect.height + more * 2), false);
     GUI.Draw()
     {
         Draw.Rect(rect, look.radius, control.pressed ? look.pressed : control.hovered ? look.hot : look.control);

@@ -43,6 +43,38 @@ Validation: web-release `tide_web_runtime`, `tide_platform_host_wait`, `_draw`, 
 `tide_platform_draw`, `_compute` and `_prewarm` pass (configured with `TIDE_EXTERNAL_DIRS` empty: the prototypes'
 `fresh-coat` names a `test/test.c` that isn't there); the docs build passes. Firefox itself is unmeasured.
 
+## The game is unseen until its first whole frame (2026-11-29)
+
+The owner, of GRAVEWAKE's public page with its menu drawn and "Compiling shaders 10 / 27" over it: "the compiling
+shaders is present while the game is rendering which looks unprofessional; ideally the game should only show/initialize
+once this compiling shaders stage is done no?". The loader (`#tide-loading`) is over the canvas, and the canvas showed
+every frame from the first: a game's menu shaders are ready before its scene's, so the menu drew, half laid out (its
+buttons at their words' width until a frame remembered the column), over a black scene, with the loader's words on
+top. `frame()` already waited for the first whole frame (no draw left out for a pipeline still being made) to resolve
+`Tide.start()` and say `done`; only the canvas didn't wait.
+
+- `tide.js` sets the canvas's `opacity` to 0 as the page starts, and `reveal()` takes it away when the first frame
+  settles (`firstFrame`, as `progress('done')`; also for a program that ended before it drew, never for one that
+  failed, where the loader says why). Once: a hot reload's `begin` goes on in the running build's place and never
+  hides it again. Still drawn and still taking input meanwhile (opacity, not `display` or `visibility`), so nothing
+  about frames, WebGPU's canvas or events changes, and a tap there during loading reaches the game as before.
+- The loader goes at once (`transition: none`), so none of its words are ever over the game, and on a page of its own
+  (a loader, and not `embedded`) the canvas fades in over 0.3 s where the loader was. In a frame (`?embedded` or
+  `Tide.embedded`) it's at once: the page around shows the frame itself on `Tide.start()`'s promise, and the docs'
+  camera examples compare pictures once their frame's opacity is 1.
+- A custom shell with no `#tide-loading` shows its background until the game is whole. The prototypes' Underfoot and
+  Inside Out shells had none and got the engine shell's loader in their own colors (tide-prototypes, 2026-11-29).
+- Test: `tide_web_runtime`'s "web pages keep the canvas unseen until the first whole frame, and fade it in only on
+  their own" (the slice of `tide.js` run in a VM: unseen, revealed; fade on its own page, at once embedded by option
+  or address and with no loader; the loader made to go at once). Looked at in muted headless Chrome on this machine's
+  GPU, a picture every 0.4 s: GRAVEWAKE showed the loader alone through "Compiling shaders 53 / 64", then the whole
+  menu over its scene, and Underfoot its new loader, then the game. `tide.release.js` regenerated (84,342 bytes).
+- Passed: `tide_web_runtime`, `tide_platform_web_keys`, `_web_touch`, `_web_embedded`, `_web_lag`, `_readback`,
+  `_readback_depth_fallback`; the prototypes' `underfoot_play_webgpu` and `inside_out_materials_webgpu`, which
+  screenshot pages; the docs build, `test:admin-http` and `test:exports`; and `docs/tests/examples.mjs` whole
+  (`TIDE_DOC_EXAMPLES` and `TIDE_DOC_PLAYGROUND` on): every teaching example, the gallery's eleven, Earth, the
+  playground and the graph playground, with `test:playground` 19 of 19.
+
 ## A held finger on the canvas (2026-11-29)
 
 For the demos made playable on phones that day. `tide.js` sets the canvas's own style as the page starts:

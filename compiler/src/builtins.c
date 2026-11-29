@@ -1338,6 +1338,10 @@ static void build_signatures(void)
             "gamepad are on it) and `clicked`. A press on it never reaches the input's `Sample` or the other views; "
             "Tab, the arrows, the d-pad and the left stick move the focus to it with the other widgets, and Enter, "
             "Space and the south button click it. `GUI.Disabled` and modals stop it like any widget.");
+    add_gui("GUI", "Control", T_CONTROL, "tide_gui_control_value_focus", "Rect rect, bool focus", GUI_ID,
+            "The same, and whether the keyboard and the gamepad can be on it. With `focus` false it's the pointer's "
+            "and the fingers' alone: Tab, the arrows and the d-pad pass it by, and it never takes the keyboard from "
+            "the game. A touch button over a match, whose action has a key of its own.");
     // Values eased from frame to frame, told apart as widgets are: by where they're called, a loop's turn
     // and GUI.Key
     static const char *const animate_doc =

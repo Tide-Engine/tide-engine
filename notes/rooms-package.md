@@ -68,8 +68,9 @@ button's corner.
   Escape, which went into its closed match, and its room's page with no room
   is headed "No room yet", not "Playing alone".
 - **The Menu button in a match is the pointer's alone** (`MenuPressed`: a
-  `GUI.Control` drawn in the look, which calls `GUI.ClearFocus()` when Tab
-  hands it the focus). As a `GUI.Button` it took the focus at Tab, and a widget
+  control that takes no focus, `GUI.Control(rect, false)`, drawn in the look;
+  until the GUI had those it called `GUI.ClearFocus()` when Tab handed it the
+  focus). As a `GUI.Button` it took the focus at Tab, and a widget
   with the focus has the keyboard: in FOLDLINE, whose Tab is the other body,
   Escape then only dropped the focus. Checked in Two Forks with a script: Tab
   changes chef, no focus shows, Escape opens the room's page.
