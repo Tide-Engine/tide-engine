@@ -39,6 +39,12 @@ Fixed now:
   `lsp.mjs` now says it: requests waiting and later ones fail with "tidels ended (exit code N)" and its last stderr, a
   write error isn't thrown at the test, and `until` stops with that as soon as tidels has ended.
 
+- **A knot on a wire wasn't made** (mingw, "Timed out waiting for a knot on the wire", 2026-11-30; 141775337856).
+  The Blueprint test pressed the middle of a wire twice with `click` (the board's `dblclick` takes what's under the
+  pointer then), measured right after an undo, which draws the frame again. Not reproduced here (it passed at
+  `TIDE_GRAPH_SLOWDOWN=40` before and after); the test now waits until that wire is what's under its middle
+  (`midOf`) and sends one `doubleClick`.
+
 Test machinery: `TIDE_GRAPH_SLOWDOWN=n` runs the page n times slower (`Emulation.setCPUThrottlingRate`), which
 reproduces a slow runner: at 40 the old double click failed the Blueprint test 6 of 6 times with CI's message, the new
 one passed 6 of 6. `TIDE_GRAPH_SHOTS` names a folder that's made if it isn't there (a failed rebuild's file and the

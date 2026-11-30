@@ -809,10 +809,16 @@ describe('the graph editor in a browser', { skip }, () => {
 
         // Reroutes: a double click on a data wire puts a knot there; it's dragged like a node; deleted, the wire is
         // whole again, in one edit
-        const midOf = (node, path) => p.evaluate(`(() => { const h = [...document.querySelectorAll('.tg-wire-hit')].find(x => x.dataset.wire === ${JSON.stringify(JSON.stringify({ node, path }))}); const pt = h.getPointAtLength(h.getTotalLength() / 2); const m = h.getScreenCTM(); return { x: m.a * pt.x + m.e, y: m.d * pt.y + m.f }; })()`);
+        // (the middle of a wire as it's drawn now, once what's under it there is that wire: a frame drawn again after
+        // the undo before moves it, and a press there would then miss it)
+        const midOf = async (node, path) => {
+            const wire = JSON.stringify(JSON.stringify({ node, path }));
+            const at = `(() => { const h = [...document.querySelectorAll('.tg-wire-hit')].find(x => x.dataset.wire === ${wire}); if (!h) return null; const pt = h.getPointAtLength(h.getTotalLength() / 2); const m = h.getScreenCTM(); const x = m.a * pt.x + m.e, y = m.d * pt.y + m.f; return document.elementFromPoint(x, y) === h ? { x, y } : null; })()`;
+            await p.until(`!!${at}`, `the wire into ${node}'s ${path.join('.')} under its middle`);
+            return p.evaluate(at);
+        };
         let mid = await midOf(13, ['value']);
-        await p.click(mid.x, mid.y);
-        await p.click(mid.x, mid.y, { count: 2 });
+        await p.doubleClick(mid.x, mid.y);
         await p.until(`app.editor.doc.root.decls[1].body.nodes.some(n => n.k === 'reroute')`, 'a knot on the wire');
         const knot = (await nodes()).find(n => n.k === 'reroute');
         assert.deepEqual([knot.value, (await nodes()).find(n => n.id === 13).value], [12, knot.id]);
