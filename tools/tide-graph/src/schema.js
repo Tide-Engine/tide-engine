@@ -61,6 +61,9 @@
             });
             this.numbersOf = new Set(json.inline?.numbersOf || []);
             this.titledKinds = new Set(json.inline?.titled || []);
+            // ...and the kinds that, read by a member alone as what it's a member of, are in that member's Get
+            // (`chained`: transform.localRotation, graph_schema_chained)
+            this.chainedKinds = new Set(json.inline?.chained || []);
             // Which control edits a type's value
             this.controlOf = new Map();
             for (const c of json.valueControls || []) for (const t of c.types || []) this.controlOf.set(t, c.control);
@@ -107,6 +110,8 @@
         inlineKind(k) { return this.inlineKinds.get(k) || 0; }
         // Whether what a node of this kind changes is drawn in its title
         titled(k) { return this.titledKinds.has(k); }
+        // Whether a node of this kind, read by a member alone as what it's a member of, is drawn in that member's Get
+        chained(k) { return this.chainedKinds.has(k); }
         // The control that edits a type's value ('whole', 'decimal', 'tick', 'text', 'char', 'vector', 'colour'), or
         // undefined for a type with none of its own (an enum's is `enumControl`, by what the game declares)
         control(type) { return this.controlOf.get(String(type || '').replace(/\?$/, '')); }

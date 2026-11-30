@@ -63,6 +63,9 @@ int graph_schema_inline(str kind);
 bool graph_schema_numbers(str name);
 // Whether what a node of this kind changes (its first input, a name or a member read by it alone) is in its title
 bool graph_schema_titled(str kind);
+// Whether a node of `kind`, read by a member alone as what it's a member of, is in that member's Get (the schema's
+// inline.chained: transform.localRotation is one Get); a name that starts with a capital is `named` instead
+bool graph_schema_chained(str kind);
 // Where each node goes, from `root`: a body's first statement, or a value's node
 void graph_layout_place(graph_layout_node *nodes, int count, int root, bool body);
 // A graph's JSON ({"entry"|"root", "nodes"}, and the sizes an editor drew its nodes at, `sizes`: {"<id>": [w, h]},

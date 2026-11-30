@@ -568,7 +568,10 @@ test('what never changes is shown in the input that reads it; a variable is a Ge
     doc.addNode(g, 'call', 300, 900, { name: 'Show', args: [self.id, pi.id, ofA.id] });
     a = doc.analyse(g);
     assert.ok(a.folded.has(self.id) && a.folded.has(math.id) && a.folded.has(pi.id), 'self and Math.PI are in their inputs');
-    assert.ok(!a.folded.has(ofA.id) && !a.folded.has(ofA.object), 'a.x is a Get of a, and a Get of its x with a as its Target');
+    assert.ok(!a.folded.has(ofA.id) && a.folded.has(ofA.object) && a.chained.has(ofA.object), 'a.x is one Get, a in it');
+    assert.equal(doc.chainStart(g, ofA, a).text, 'a.x');
+    assert.equal(doc.chainStart(g, ofA, a).target, null, 'with no Target pin: it starts at a variable');
+    assert.ok(!a.chained.has(math.id) && !a.chained.has(pi.id), 'Math.PI is in its input, as before');
     assert.equal(doc.valueText(g, self.id), 'self');
     // A Set of a local is titled by it: Set x
     const setX = doc.addNode(g, 'assign', 600, 900, { op: '=' });
@@ -637,17 +640,23 @@ test('a value is put in an input, a path is changed from one of its parts, and w
     const set = doc.addNode(g, 'assign', 300, 0, { op: '+=' });
     doc.setEntry(g, set.id);
     const count = () => Doc.nodes(g).length;
-    // Set phase += wobble.frequency: "Set phase" with a Get of wobble as its Target, and a Get of wobble and of its
-    // frequency for its value; five nodes in the file, four on the board
+    // Set phase += wobble.frequency: "Set wobble.phase", and one Get, wobble.frequency, for its value; five nodes in
+    // the file, two on the board
     assert.equal(doc.setInput(g, set.id, ['target'], (d, graph) => d.makePath(graph, { name: 'wobble' }, ['phase'], set)), null);
     assert.equal(doc.setInput(g, set.id, ['value'], (d, graph) => d.makePath(graph, { name: 'wobble' }, ['frequency'], set)), null);
     doc.reindex();
     assert.equal(count(), 5);
     let a = doc.analyse(g);
-    assert.deepEqual([...a.folded], [set.target], 'what it changes, in its title');
+    const phaseOf = Doc.nodeIn(g, set.target).object, frequencyOf = Doc.nodeIn(g, set.value).object;
+    assert.deepEqual([...a.folded].sort(), [set.target, phaseOf, frequencyOf].sort(), 'what it changes, in its title, and the variables in their paths');
+    assert.deepEqual([...a.chained].sort(), [phaseOf, frequencyOf].sort());
     assert.equal(a.titled.get(set.id), set.target);
     assert.deepEqual(a.shown.get(set.target), { node: set.id, path: ['target'] });
-    assert.deepEqual([...doc.sizes(g, a).keys()].sort(), Doc.nodes(g).filter(n => n.id !== set.target).map(n => n.id).sort());
+    assert.deepEqual(a.shown.get(phaseOf), { node: set.id, path: ['target'] });
+    assert.deepEqual([...doc.sizes(g, a).keys()].sort(), [set.id, set.value].sort());
+    // (at least as wide as its path; never narrower than a Get of its last part with a Target pin, as tidec's
+    // estimate, which an editor's drawn size replaces)
+    assert.equal(doc.sizes(g, a).get(set.value).w, Math.max(48 + 'frequency'.length * 8 + 60, 48 + 'wobble.frequency'.length * 8), 'one Get, as wide as its path');
     assert.equal(doc.valueText(g, set.target), 'wobble.phase');
     assert.deepEqual(doc.pathNodes(g, set.value).map(n => n.k), ['name', 'member']);
     assert.match(graphText(doc, 'spin'), /system Spin\(mut Wobble wobble\)\s*\{\s*wobble\.phase \+= wobble\.frequency;\s*\}/);
@@ -687,13 +696,23 @@ test('a value is put in an input, a path is changed from one of its parts, and w
     doc.reindex();
     assert.equal(Doc.nodes(g).filter(n => n.k === 'member' && n.member === 'frequency').length, 1, 'the Gets a pick replaced went; the ones left unwired before stay');
     doc.deleteNodes(g, [frequency, Doc.nodeIn(g, frequency).object]);
-    // A target another node reads too isn't in the title: it's a Get wired into the Set's 'what'
+    // A target another node reads too isn't in the title: it's a Get wired into the Set's 'what'. The editors never
+    // leave it so (unshare, after every edit): the Set gets a Get of its own, and keeps its title
     const shared = Doc.nodeIn(g, set.target);
     const other = doc.addNode(g, 'binary', 0, 300, { op: '+' });
     doc.connect(g, other.id, ['lhs'], shared.id);
     a = doc.analyse(g);
     assert.ok(!a.titled.has(set.id) && !a.folded.has(shared.id));
-    doc.deleteNodes(g, [other.id]);
+    const before = graphText(doc, 'spin');
+    assert.ok(doc.unshare());
+    doc.reindex();
+    a = doc.analyse(g);
+    assert.ok(a.titled.has(set.id) && set.target !== shared.id && other.lhs === shared.id, 'Set wobble.phase, and a Get of its own for the +');
+    assert.ok(Doc.nodeIn(g, set.target).object !== shared.object, 'its path is its own too');
+    assert.equal(doc.chainStart(g, Doc.nodeIn(g, other.lhs), a).text, 'wobble.phase');
+    assert.equal(graphText(doc, 'spin'), before, 'the same Tide');
+    assert.ok(!doc.unshare(), 'nothing more to do');
+    doc.deleteNodes(g, [other.id, shared.id, shared.object]);
     assert.equal(doc.setInput(g, set.id, ['value'], (d, graph) => d.makeLiteral(graph, 'int', '1', set)), null);
     doc.reindex();
     assert.ok(Doc.nodeIn(g, times.id), 'what was worked out stays, to be wired again');

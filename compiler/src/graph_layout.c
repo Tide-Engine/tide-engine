@@ -68,8 +68,22 @@ static void index_nodes(layout *l)
 
 // Whether a node is shown in the input that reads it: 1 yes, 0 no, worked out once (`state`: 0 not yet, 1 being
 // worked out, 2 no, 3 yes)
-static bool folds(const layout *l, const graph_layout_node *n, const int *readers, char *state)
+// `object_of[i]`: node i is read as a member's object; `chained[i]`: it's in that member's Get (graph_schema_chained)
+typedef struct fold_state {
+    const int *readers;
+    const char *object_of;
+    char *state, *chained;
+} fold_state;
+
+static bool capital_name(const graph_layout_node *n)
 {
+    return n->name.len && n->name.ptr[0] >= 'A' && n->name.ptr[0] <= 'Z';
+}
+
+static bool folds(const layout *l, const graph_layout_node *n, const fold_state *f)
+{
+    const int *readers = f->readers;
+    char *state = f->state;
     const int at = (int)(n - l->nodes);
     if (state[at]) return state[at] == 3;
     state[at] = 1;
@@ -77,16 +91,21 @@ static bool folds(const layout *l, const graph_layout_node *n, const int *reader
     const int shown = readers[at] == 1 ? graph_schema_inline(n->kind) : 0;
     const graph_layout_node *of = n->inputs.count == 1 ? find(l, n->inputs.items[0]) : NULL;
     if (shown == 1) yes = n->inputs.count == 0;
-    else if (shown == 2) yes = n->inputs.count == 0 || (of && graph_schema_inline(of->kind) != 3 && folds(l, of, readers, state));
-    else if (shown == 5) yes = n->inputs.count == 0 && n->name.len && n->name.ptr[0] >= 'A' && n->name.ptr[0] <= 'Z';
-    else if (shown == 3) yes = str_eq_c(n->op, "-") && of && (str_eq_c(of->kind, "int") || str_eq_c(of->kind, "float")) && folds(l, of, readers, state);
+    else if (shown == 2) yes = n->inputs.count == 0 || (of && graph_schema_inline(of->kind) != 3 && folds(l, of, f) && !f->chained[of - l->nodes]);
+    else if (shown == 5) yes = n->inputs.count == 0 && capital_name(n);
+    else if (shown == 3) yes = str_eq_c(n->op, "-") && of && (str_eq_c(of->kind, "int") || str_eq_c(of->kind, "float")) && folds(l, of, f);
     else if (shown == 4 && graph_schema_numbers(n->name)) { // float2(16, -14): each argument a number shown there
         yes = n->inputs.count > 0;
         for (int i = 0; yes && i < n->inputs.count; i++) {
             const graph_layout_node *arg = find(l, n->inputs.items[i]);
             const int number = arg ? graph_schema_inline(arg->kind) : 0;
-            yes = arg && (str_eq_c(arg->kind, "int") || str_eq_c(arg->kind, "float") || number == 3) && folds(l, arg, readers, state);
+            yes = arg && (str_eq_c(arg->kind, "int") || str_eq_c(arg->kind, "float") || number == 3) && folds(l, arg, f);
         }
+    }
+    // A variable read by a member alone, as what it's a member of, is in that member's Get (transform.localRotation)
+    if (!yes && readers[at] == 1 && f->object_of[at] && graph_schema_chained(n->kind) && !(str_eq_c(n->kind, "name") && capital_name(n))) {
+        yes = true;
+        f->chained[at] = 1;
     }
     state[at] = yes ? 3 : 2;
     return yes;
@@ -106,14 +125,22 @@ void graph_layout_fold(graph_layout_node *nodes, const int count)
     index_nodes(&l);
     int *readers = arena_alloc(sizeof(int) * (size_t)(count ? count : 1));
     char *state = arena_alloc((size_t)(count ? count : 1));
+    char *object_of = arena_alloc((size_t)(count ? count : 1));
+    char *chained = arena_alloc((size_t)(count ? count : 1));
     memset(readers, 0, sizeof(int) * (size_t)count);
     memset(state, 0, (size_t)count);
+    memset(object_of, 0, (size_t)count);
+    memset(chained, 0, (size_t)count);
     for (int i = 0; i < count; i++) {
+        const bool member = str_eq_c(nodes[i].kind, "member");
         for (int k = 0; k < nodes[i].inputs.count; k++) {
             const graph_layout_node *read = find(&l, nodes[i].inputs.items[k]);
-            if (read) readers[read - nodes]++;
+            if (!read) continue;
+            readers[read - nodes]++;
+            if (member) object_of[read - nodes] = 1; // (a member's one input is its object)
         }
     }
+    const fold_state f = {readers, object_of, state, chained};
     // What a Set changes, read by it alone, is in its title: Set score, Set speed, Set scale (what it's a member
     // of is wired in)
     for (int i = 0; i < count; i++) {
@@ -123,7 +150,24 @@ void graph_layout_fold(graph_layout_node *nodes, const int count)
             state[target - nodes] = 3;
         }
     }
-    for (int i = 0; i < count; i++) nodes[i].folded = folds(&l, &nodes[i], readers, state);
+    for (int i = 0; i < count; i++) nodes[i].folded = folds(&l, &nodes[i], &f);
+    // A path of variables is one Get, as wide as all of it, with a Target pin where it starts from what's worked out
+    for (int i = 0; i < count; i++) {
+        if (nodes[i].folded || !str_eq_c(nodes[i].kind, "member") || nodes[i].inputs.count != 1) continue;
+        const graph_layout_node *of = find(&l, nodes[i].inputs.items[0]);
+        if (!of || !chained[of - nodes]) continue;
+        const graph_layout_node *start = &nodes[i];
+        for (int depth = 0; depth < 256 && start->inputs.count == 1; depth++) {
+            const graph_layout_node *o = find(&l, start->inputs.items[0]);
+            if (!o || !chained[o - nodes]) break;
+            start = o;
+        }
+        const bool target = str_eq_c(start->kind, "member") && start->inputs.count == 1;
+        int text = folded_text(&l, &nodes[i], 0) * 8;
+        if (text > 200) text = 200;
+        const int w = 48 + text + (target ? 60 : 0);
+        if (nodes[i].w < w) nodes[i].w = w;
+    }
     // A reader is as wide as its widest input's row: the input's name, then what's shown in it
     for (int i = 0; i < count; i++) {
         if (nodes[i].folded) continue;

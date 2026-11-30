@@ -257,20 +257,19 @@ describe('the graph editor in a browser', { skip }, () => {
         const set = nodes.find(n => n.k === 'assign');
         let target = nodes.find(n => n.id === set.target);
         assert.deepEqual([target.k, target.member, nodes.find(n => n.id === target.object).name], ['member', 'phase', 'wobble']);
-        // "Set phase": what it changes is in its title, and what it's a field of is a Get of wobble wired into its Target
-        assert.deepEqual(await drawn(p), { nodes: 2, wires: 1 }, 'the Set and a Get of wobble, wired');
+        // "Set wobble.phase": what it changes is in its title, the variable it's a field of too
+        assert.deepEqual(await drawn(p), { nodes: 1, wires: 0 }, 'the Set alone');
         const setNode = `document.querySelector('.tg-frame .tg-node[data-id="${set.id}"]')`;
-        assert.equal(await p.evaluate(`${setNode}.querySelector('.tg-set-target').textContent`), 'phase');
-        assert.equal(await p.evaluate(`document.querySelector('.tg-frame .tg-get .tg-get-name').textContent`), 'wobble');
-        assert.ok(await p.evaluate(`!!${row('Target')}`), 'its Target');
+        assert.equal(await p.evaluate(`${setNode}.querySelector('.tg-set-target').textContent`), 'wobble.phase');
+        assert.ok(await p.evaluate(`!${row('Target')}`), 'no Target: it starts at a variable');
         // value: the parameter's pin dragged onto the input: a Get of it beside the input, wired
         const pin = await p.center('.tg-entry-row .tg-pin .tg-dot');
         await p.drag(pin, await dot(p, `${setNode}.querySelector('.tg-pick')`));
         await p.until(`app.editor.doc.root.decls[1].body.nodes.length === 4`, 'the Get of the parameter');
-        assert.deepEqual(await drawn(p), { nodes: 3, wires: 2 });
+        assert.deepEqual(await drawn(p), { nodes: 2, wires: 1 });
         const valueRow = `${setNode}.querySelector('.tg-port.tg-in:has(.tg-op)')`;
         const gets = () => p.evaluate(`[...document.querySelectorAll('.tg-frame .tg-get')].map(g => { const r = g.getBoundingClientRect(), s = ${setNode}.getBoundingClientRect(); return [g.querySelector('.tg-get-name').textContent, r.right <= s.left + 1]; })`);
-        assert.deepEqual(await gets(), [['wobble', true], ['wobble', true]], 'each Get left of what reads it');
+        assert.deepEqual(await gets(), [['wobble', true]], 'the Get left of what reads it');
         // ...and its field from there: picked for the input ("wobble." typed, the field picked); the Get it replaces goes
         const valuePin = await dot(p, `${valueRow}.querySelector('.tg-dot')`);
         await p.click(valuePin.x, valuePin.y, { button: 'right' });
@@ -282,9 +281,9 @@ describe('the graph editor in a browser', { skip }, () => {
         await p.type('freq');
         await p.key('Enter');
         await picked(p);
-        await p.until(`[...document.querySelectorAll('.tg-frame .tg-get-member .tg-get-name')].some(n => n.textContent === 'frequency')`, 'a Get of wobble.frequency wired in');
+        await p.until(`[...document.querySelectorAll('.tg-frame .tg-get .tg-get-name')].some(n => n.textContent === 'wobble.frequency')`, 'a Get of wobble.frequency wired in');
         assert.equal((await doc(p)).decls[1].body.nodes.length, 5, 'Set wobble.phase = wobble.frequency: five nodes in the file');
-        assert.deepEqual(await drawn(p), { nodes: 4, wires: 3 }, 'the Set, a Get of wobble for its Target, and Gets of wobble and its frequency for its value');
+        assert.deepEqual(await drawn(p), { nodes: 2, wires: 1 }, 'the Set, and one Get, wobble.frequency, for its value');
         // How Set changes it: its sign, said in words, and picked from a menu of what each does
         const info = schema.operators.assignInfo;
         assert.deepEqual(await p.evaluate(`(() => { const b = document.querySelector('.tg-frame .tg-node.tg-exec .tg-op'); return [b.textContent, b.title]; })()`), ['=', `It ${info['='].label}: pick another way`]);
@@ -294,11 +293,11 @@ describe('the graph editor in a browser', { skip }, () => {
         await p.evaluate(`document.querySelector('.tg-menu-item[data-name="op:+="]').click()`);
         await p.until(`document.querySelector('.tg-frame .tg-node.tg-exec .tg-op')?.textContent === '+='`, 'Set wobble.phase += wobble.frequency');
         assert.equal(await p.evaluate(`[...${setNode}.querySelectorAll(':is(.tg-node-title, .tg-set-target, .tg-port-label, .tg-op)')].map(e => e.textContent).join(' ')`),
-            'Set phase Target +=', 'the node reads as what it does');
+            'Set wobble.phase +=', 'the node reads as what it does');
         // Over a Get, where its variable comes from lights (the entry's row), and its other Gets
         const get = await p.center('.tg-frame .tg-get:not(.tg-get-member) .tg-get-name');
         await p.move(get.x, get.y);
-        await p.until(`document.querySelectorAll('.tg-get.tg-lit').length === 2 && !!document.querySelector('.tg-entry-row.tg-lit')`, 'the Gets of wobble lit with its row');
+        await p.until(`document.querySelectorAll('.tg-get.tg-lit').length === 1 && !!document.querySelector('.tg-set-target.tg-lit') && !!document.querySelector('.tg-entry-row.tg-lit')`, 'what reads wobble lit with its row');
         // What it changes is picked again from its name in the title: of what this code can change
         await p.evaluate(`${setNode}.querySelector('.tg-set-target').click()`);
         await picker(p);
@@ -308,7 +307,7 @@ describe('the graph editor in a browser', { skip }, () => {
         await p.type('freq');
         await p.key('Enter');
         await picked(p);
-        await p.until(`${setNode}.querySelector('.tg-set-target').textContent === 'frequency'`, 'Set frequency');
+        await p.until(`${setNode}.querySelector('.tg-set-target').textContent === 'wobble.frequency'`, 'Set wobble.frequency');
         assert.equal((await doc(p)).decls[1].body.nodes.length, 5, "the Gets it was made of went with what it changed");
         // A number typed in the picker is the value, in place of the Gets; then it's edited where it is
         await p.evaluate(`${valueRow}.querySelector('.tg-dot').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 10, clientY: 10 }))`);
@@ -325,7 +324,7 @@ describe('the graph editor in a browser', { skip }, () => {
         await p.key('Enter');
         await p.until(`app.editor.doc.root.decls[1].body.nodes.some(n => n.k === 'unary')`, 'a negative number: a minus over it');
         assert.deepEqual((await doc(p)).decls[1].body.nodes.map(n => n.k).sort(), ['assign', 'float', 'member', 'name', 'unary']);
-        assert.deepEqual(await drawn(p), { nodes: 2, wires: 1 }, 'the Set and the Get of its Target');
+        assert.deepEqual(await drawn(p), { nodes: 1, wires: 0 }, 'the Set alone');
         // Work it out: Multiply is a node wired in, with what was there as its first input and its second to pick
         await p.evaluate(`${valueRow}.querySelector('.tg-row-pick').click()`);
         await picker(p);
@@ -333,14 +332,14 @@ describe('the graph editor in a browser', { skip }, () => {
         await p.type('Multiply');
         await p.key('Enter');
         await p.until(`document.querySelectorAll('.tg-frame .tg-node.tg-data:not(.tg-get)').length === 1`, 'a Multiply node');
-        assert.deepEqual(await drawn(p), { nodes: 3, wires: 2 });
+        assert.deepEqual(await drawn(p), { nodes: 2, wires: 1 });
         d = await doc(p);
         nodes = d.decls[1].body.nodes;
         const times = nodes.find(n => n.k === 'binary');
         assert.deepEqual([times.op, nodes.find(n => n.id === times.lhs).k, times.rhs ?? null, nodes.find(n => n.k === 'assign').value], ['*', 'unary', null, times.id]);
         // Every input has its pin, filled when something is in it and hollow when nothing is
-        assert.equal(await p.evaluate(`getComputedStyle(${row('Target')}.querySelector('.tg-dot')).visibility`), 'visible');
-        assert.equal(await p.evaluate(`${row('Target')}.querySelector('.tg-dot').classList.contains('tg-dot-empty')`), false);
+        assert.equal(await p.evaluate(`getComputedStyle(${row(schema.portInfo.lhs.label)}.querySelector('.tg-dot')).visibility`), 'visible');
+        assert.equal(await p.evaluate(`${row(schema.portInfo.lhs.label)}.querySelector('.tg-dot').classList.contains('tg-dot-empty')`), false);
         assert.equal(await p.evaluate(`${row('b')}.querySelector('.tg-dot').classList.contains('tg-dot-empty')`), true);
         assert.equal(await p.evaluate(`document.querySelector('.tg-frame .tg-node.tg-data .tg-op-title').textContent`), 'Multiply*', 'an operator is titled by what it is called');
         assert.deepEqual(await p.evaluate(`[...document.querySelectorAll('.tg-frame .tg-node.tg-data:not(.tg-get) .tg-port-label')].map(l => l.textContent)`), [schema.portInfo.lhs.label, schema.portInfo.rhs.label]);
@@ -380,7 +379,7 @@ describe('the graph editor in a browser', { skip }, () => {
         await p.key('Enter');
         await p.until(`app.editor.doc.root.decls[1].params[0].name === 'w'`, 'the parameter renamed');
         assert.equal((await doc(p)).decls[1].body.nodes.find(n => n.k === 'name').name, 'w');
-        assert.equal(await p.evaluate(`document.querySelector('.tg-frame .tg-get .tg-get-name').textContent`), 'w', 'its Get says its new name');
+        assert.equal(await p.evaluate(`${setNode}.querySelector('.tg-set-target').textContent`), 'w.frequency', 'what reads it says its new name');
 
         // A problem is on its element, with the compiler's words and its note, and goes with the next check: one
         // about what a Set changes is on its name in the title
@@ -702,14 +701,12 @@ describe('the graph editor in a browser', { skip }, () => {
         assert.ok([10, 11].every(id => (p.text.match(new RegExp(`"id": ${id},`)) || []).length === 1), 'the Gets stay, unwired');
         assert.ok(await p.evaluate(`!!app.editor.doc.get(13)`), 'the selected node kept');
         await p.evaluate(`app.command('undo')`);
-        // ...and Backspace on a Set's Target
-        const target = `${node(13)} .tg-port.tg-in[data-port="8|i|d|object"]`;
-        const label = await p.center(`${target} .tg-port-label`);
-        assert.equal(await p.evaluate(`document.querySelector(${JSON.stringify(target)}).querySelector('.tg-port-label').textContent`), 'Target');
+        // ...and Backspace on a Set's value, a node wired in
+        const label = await p.center(`${port(13, 'value')} .tg-dot`);
         await p.move(label.x, label.y);
         await p.key('Backspace');
-        await p.until(`!app.editor.doc.get(8).object`, 'the Target emptied by Backspace');
-        assert.ok(await p.evaluate(`!!app.editor.doc.get(7)`), 'the Get of wobble stays');
+        await p.until(`!app.editor.doc.get(13).value`, 'the value emptied by Backspace');
+        assert.ok(await p.evaluate(`!!app.editor.doc.get(12)`), 'the node stays');
         await p.evaluate(`app.command('undo')`);
         assert.equal(p.text, start);
 
@@ -753,32 +750,54 @@ describe('the graph editor in a browser', { skip }, () => {
             const boxes = await p.evaluate(`[...document.querySelectorAll('.tg-frame .tg-node')].map(n => { const r = n.getBoundingClientRect(); return [n.dataset.id, r.left, r.top, r.right, r.bottom]; })`);
             return boxes.filter((a, i) => boxes.some((c, j) => i < j && a[1] < c[3] - 1 && c[1] < a[3] - 1 && a[2] < c[4] - 1 && c[2] < a[4] - 1)).map(a => a[0]);
         };
-        // Gets are compact (no title bar: the variable's name and its pin), a field's with its Target on the left;
-        // a Set says what it changes in its title
+        // Gets are compact (no title bar: the variable's name and its pin); a path of variables is one Get,
+        // wobble.frequency, with no Target; a Set says what it changes in its title, its path too
         assert.deepEqual(await p.evaluate(`[...document.querySelectorAll('.tg-frame .tg-get')].map(g => [g.dataset.id, g.querySelector('.tg-get-name').textContent, !!g.querySelector('.tg-node-header'), g.querySelector('.tg-port-label')?.textContent ?? ''])`),
-            [['7', 'wobble', false, ''], ['10', 'wobble', false, ''], ['11', 'frequency', false, 'Target'], ['14', 'wobble', false, ''], ['16', 'wobble', false, ''], ['17', 'phase', false, 'Target']]);
-        assert.deepEqual(await p.evaluate(`[13, 18].map(id => document.querySelector('.tg-frame .tg-node[data-id="' + id + '"] .tg-set-target').textContent)`), ['phase', 'frequency']);
+            [['11', 'wobble.frequency', false, ''], ['17', 'wobble.phase', false, '']]);
+        assert.deepEqual(await p.evaluate(`[13, 18].map(id => document.querySelector('.tg-frame .tg-node[data-id="' + id + '"] .tg-set-target').textContent)`), ['wobble.phase', 'wobble.frequency']);
         assert.deepEqual(await overlaps(), [], 'nothing on top of anything');
 
-        // A Get's pin dragged to another input adds a wire: one Get, read by both Sets' Targets
-        const from = await p.center(`${node(7)} .tg-get-out .tg-dot`);
-        await p.drag(from, await p.center('[data-port="15|i|d|object"] .tg-dot'), { steps: 10 });
-        await p.until(`app.editor.doc.get(15).object === 7 && app.editor.doc.get(8).object === 7`, 'one Get wired to two Targets');
-        // Over it, where wobble comes from lights (its row on the entry), and its other Gets
-        const over = await p.center(`${node(7)} .tg-get-name`);
+        // A Get's pin dragged to another input adds a wire: one Get, read by the second Set and the +
+        const from = await p.center(`${node(17)} .tg-get-out .tg-dot`);
+        await p.drag(from, await p.center('[data-port="12|i|d|lhs"] .tg-dot'), { steps: 10 });
+        await p.until(`app.editor.doc.get(12).lhs === 17 && app.editor.doc.get(18).value === 17`, 'one Get wired to two inputs');
+        // Over it, where wobble comes from lights (its row on the entry), and what else reads wobble
+        const over = await p.center(`${node(17)} .tg-get-name`);
         await p.move(over.x, over.y);
-        await p.until(`document.querySelectorAll('.tg-get.tg-lit').length === 4 && !!document.querySelector('.tg-entry-row.tg-lit')`, 'the Gets of wobble lit with its row');
+        await p.until(`document.querySelectorAll('.tg-get.tg-lit').length === 2 && document.querySelectorAll('.tg-set-target.tg-lit').length === 2 && !!document.querySelector('.tg-entry-row.tg-lit')`, 'what reads wobble lit with its row');
         await p.move(5, 400);
         await back();
 
-        // A wire dragged from a Get's pin into empty space: what wobble has comes first, each a Get with it as Target
+        // What a Set changes, wired to another input too: the Set keeps it, and the other input gets it as a Get of
+        // its own; emptying that input again changes nothing of the Set (owner, 2026-11-30)
+        await p.evaluate(`app.edit(d => d.connect(d.find(12).graph, 12, ['lhs'], 8))`);
+        await p.until(`app.editor.doc.get(12).lhs === 8 && app.editor.doc.get(13).target !== 8`, 'the Set given a Get of its own');
+        assert.equal(await text(p, `${node(13)} .tg-set-target`), 'wobble.phase', 'Set wobble.phase, as it was');
+        assert.equal(await text(p, `${node(8)} .tg-get-name`), 'wobble.phase', 'and a Get of wobble.phase for the +');
+        const setBox = () => p.evaluate(`(() => { const r = document.querySelector(${JSON.stringify(node(13))}).getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })()`);
+        const box0 = await setBox();
+        await p.evaluate(`app.edit(d => d.disconnect(d.find(12).graph, 12, ['lhs']))`);
+        await p.until(`!app.editor.doc.get(12).lhs`, 'the + emptied');
+        assert.equal(await text(p, `${node(13)} .tg-set-target`), 'wobble.phase');
+        assert.deepEqual(await setBox(), box0, 'the Set the same size');
+        await back();
+
+        // A wire dragged from a Get's pin into empty space: what wobble has comes first, each a Get of a path of its
+        // own (the Get stays what the + reads)
         const space = await p.evaluate(`(() => { const r = document.querySelector('.tg-frame .tg-frame-body').getBoundingClientRect(); return { x: r.left + 396 + 140, y: r.bottom - 34 }; })()`);
-        await p.drag(await p.center(`${node(7)} .tg-get-out .tg-dot`), space, { steps: 8 });
+        await p.evaluate(`app.edit(d => { const g = d.find(12).graph; d.connect(g, 12, ['lhs'], d.addNode(g, 'name', 100, 230, { name: 'wobble' }).id); })`);
+        const loose = await p.evaluate('app.editor.doc.get(12).lhs');
+        await p.until(`!!document.querySelector(${JSON.stringify(node(loose) + ' .tg-get-out .tg-dot')})`, 'a Get of wobble');
+        await p.drag(await p.center(`${node(loose)} .tg-get-out .tg-dot`), space, { steps: 8 });
         await p.until(`!!document.querySelector('.tg-node-search')`, 'the node search for the value');
         assert.deepEqual((await entries(p)).slice(0, 2).map(e => e.title), ['frequency', 'phase']);
         assert.equal((await groups(p))[0], 'Of Wobble');
         await p.key('Enter');
-        await p.until(`app.editor.doc.root.decls[1].body.nodes.some(n => n.k === 'member' && n.object === 7 && n.id > 18)`, 'a Get of frequency, its Target wobble');
+        await p.until(`app.editor.doc.root.decls[1].body.nodes.some(n => n.k === 'member' && n.member === 'frequency' && n.id > ${loose})`, 'a Get of frequency');
+        const madeGet = (await nodes()).find(n => n.k === 'member' && n.member === 'frequency' && n.id > loose);
+        assert.ok(madeGet.object !== loose && (await nodes()).find(n => n.id === madeGet.object)?.name === 'wobble', 'its own wobble');
+        assert.equal(await p.evaluate('app.editor.doc.get(12).lhs'), loose, 'the + reads the Get as before');
+        await p.until(`document.querySelector(${JSON.stringify(node(madeGet.id) + ' .tg-get-name')})?.textContent === 'wobble.frequency'`, 'one Get, wobble.frequency');
         await back();
         // ...and one dragged from an input into empty space: what this code has comes first
         await p.evaluate(`app.edit(d => d.disconnect(d.find(12).graph, 12, ['rhs']))`);
@@ -823,7 +842,7 @@ describe('the graph editor in a browser', { skip }, () => {
         await back();
 
         // Keep it as a local: from a worked-out value's pin; a Local before the Set that reads it, a Get of it there
-        const getPin = await p.center(`${node(7)} .tg-get-out .tg-dot`);
+        const getPin = await p.center(`${node(11)} .tg-get-out .tg-dot`);
         await p.click(getPin.x, getPin.y, { button: 'right' });
         await p.until(`!!document.querySelector('.tg-context')`, "a Get's pin menu");
         assert.ok(await p.evaluate(`!document.querySelector('.tg-context [data-name="keep-local"]')`), 'a Get is no worked-out value');
@@ -863,7 +882,7 @@ describe('the graph editor in a browser', { skip }, () => {
         const made = all.find(n => n.k === 'assign' && n.id > 18);
         const changes = all.find(n => n.id === made.target);
         assert.deepEqual([made.op, changes.k, changes.member, all.find(n => n.id === changes.object).name], ['=', 'member', 'phase', 'wobble']);
-        assert.equal(await text(p, `${node(made.id)} .tg-set-target`), 'phase', 'Set phase');
+        assert.equal(await text(p, `${node(made.id)} .tg-set-target`), 'wobble.phase', 'Set wobble.phase');
         await p.drag(await row('wobble'), { x: space.x + 520, y: space.y }, { steps: 8 });
         await p.until(`!!document.querySelector('.tg-context [data-name="get"]')`, 'Get or Set asked');
         assert.deepEqual(await p.evaluate(`[...document.querySelectorAll('.tg-context .tg-menu-label')].map(l => l.textContent)`), ['Get wobble', 'Set wobble']);
@@ -874,7 +893,8 @@ describe('the graph editor in a browser', { skip }, () => {
         await p.until(`app.editor.doc.get(app.editor.doc.get(12).lhs)?.member === 'frequency'`, 'a Get wired to the input');
         all = await nodes();
         const wired = all.find(n => n.id === all.find(m => m.id === 12).lhs);
-        assert.ok(wired.x < all.find(n => n.id === 12).x && all.find(n => n.id === wired.object).x < wired.x, 'the Gets left of the input, in a chain');
+        assert.ok(wired.x < all.find(n => n.id === 12).x, 'the Get left of the input');
+        assert.equal(await text(p, `${node(wired.id)} .tg-get-name`), 'wobble.frequency', 'one Get of the path');
         assert.deepEqual(await overlaps(), [], 'nothing on top of anything');
         await back();
         assert.deepEqual(b.errors, []);
@@ -894,8 +914,9 @@ describe('the graph editor in a browser', { skip }, () => {
         assert.match(await p.evaluate(`${call}.querySelector('.tg-node-header').textContent`), /^Clamp/, 'Clamp');
         assert.equal(await p.evaluate(`${call}.querySelector('.tg-node-sub').textContent.replace('×', '')`), 'Math', '"Math" beneath it');
         assert.ok(await p.evaluate(`[...${call}.querySelectorAll('.tg-path')].some(c => c.textContent === 'Math.PI')`), 'Math.PI in its input');
-        assert.equal(await text(p, '.tg-frame .tg-set-target'), 'x', 'Set x');
-        assert.ok(await p.evaluate(`[...document.querySelectorAll('.tg-frame .tg-get-member .tg-get-name')].filter(n => n.textContent === 'localScale').length === 2`), 'Gets of localScale, their Target a Get of transform');
+        assert.equal(await text(p, '.tg-frame .tg-set-target'), 'transform.localScale.x', 'Set transform.localScale.x');
+        assert.deepEqual(await p.evaluate(`[...document.querySelectorAll('.tg-frame .tg-get')].map(g => [g.querySelector('.tg-get-name').textContent, !!g.querySelector('.tg-port.tg-in')])`),
+            [['transform.localScale.y', false]], 'one Get of the path, with no Target');
         assert.deepEqual(b.errors, []);
     });
 
@@ -961,7 +982,7 @@ describe('the graph editor in a browser', { skip }, () => {
         await p.until(`!!document.querySelector('.tg-mygame-var[data-var="wobble"]')`, 'the variables');
         const variable = await p.center('.tg-mygame-var[data-var="wobble"] .tg-mygame-name');
         await p.move(variable.x, variable.y);
-        await p.until(`document.querySelectorAll('.tg-get.tg-lit').length === 4 && !!document.querySelector('.tg-entry-row.tg-lit')`, "wobble's Gets lit from My game");
+        await p.until(`document.querySelectorAll('.tg-get.tg-lit').length === 2 && document.querySelectorAll('.tg-set-target.tg-lit').length === 2 && !!document.querySelector('.tg-entry-row.tg-lit')`, "what reads wobble lit from My game");
         await p.click(variable.x, variable.y);
         await p.until(`app.editor.row === 6`, "wobble's row on the entry selected");
 
@@ -1255,7 +1276,7 @@ describe('the graph editor in a browser', { skip }, () => {
             await p.type('Twice');
             await p.key('Enter');
             await p.until(`document.querySelectorAll('.tg-frame .tg-node.tg-data:not(.tg-get)').length === 1`, 'the call, a node wired in');
-            assert.deepEqual(await drawn(p), { nodes: 3, wires: 2 }, 'the Set, the Get of its Target, the call');
+            assert.deepEqual(await drawn(p), { nodes: 2, wires: 1 }, 'the Set (wobble.frequency in its title) and the call');
             // Its argument is called what the function calls it (tide/graphCalls), and the hole on it says so
             await p.until(`!!${row('amount')}`, "the argument by its parameter's name");
             await p.until(`${row('amount')}.dataset.problem === "EPick what goes in 'amount'"`, 'the hole on the argument');
@@ -1410,9 +1431,9 @@ describe('the graph editor in a browser', { skip }, () => {
             await p.type('localSc');
             await p.key('Enter');
             await picked(p);
-            // Set localScale, its Target a Get of transform
-            await p.until(`document.querySelector('.tg-frame .tg-set-target')?.textContent === 'localScale' && document.querySelector('.tg-frame .tg-get .tg-get-name')?.textContent === 'transform'`, 'Set localScale, Target transform');
-            assert.ok(await p.evaluate(`!!${row('Target')} && !${row('Target')}.querySelector('.tg-dot').classList.contains('tg-dot-empty')`), 'its Target wired');
+            // Set transform.localScale: all of it in the title, with no Target
+            await p.until(`document.querySelector('.tg-frame .tg-set-target')?.textContent === 'transform.localScale'`, 'Set transform.localScale');
+            assert.ok(await p.evaluate(`!${row('Target')} && !document.querySelector('.tg-frame .tg-get')`), 'no Target and no Get');
             await p.evaluate(`document.querySelector('.tg-frame .tg-node.tg-exec .tg-pick').click()`);
             await picker(p);
             await p.type('testFromGraph.');

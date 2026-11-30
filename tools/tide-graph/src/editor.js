@@ -79,6 +79,7 @@
             if (this.error) return undefined;
             const result = change(this.doc);
             this.doc.reindex();
+            if (this.doc.unshare()) this.doc.reindex();
             this.commit();
             return result;
         }

@@ -683,14 +683,25 @@ bool graph_schema_numbers(const str name)
     return false;
 }
 
-bool graph_schema_titled(const str kind)
+// Whether `kind` is in the schema's inline list `list`
+static bool inline_listed(const char *list, const str kind)
 {
     const graph_json *shown = graph_json_get(schema_root ? schema_root : read_schema_root(), "inline");
-    const graph_json *kinds = shown ? graph_json_get(shown, "titled") : NULL;
+    const graph_json *kinds = shown ? graph_json_get(shown, list) : NULL;
     for (int i = 0; kinds && kinds->kind == GJ_ARRAY && i < kinds->count; i++) {
         if (kinds->items[i]->kind == GJ_STRING && str_eq(kinds->items[i]->text, kind)) return true;
     }
     return false;
+}
+
+bool graph_schema_titled(const str kind)
+{
+    return inline_listed("titled", kind);
+}
+
+bool graph_schema_chained(const str kind)
+{
+    return inline_listed("chained", kind);
 }
 
 int graph_schema_inline(const str kind)

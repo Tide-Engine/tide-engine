@@ -237,6 +237,72 @@
             return n;
         }
 
+        // A Set's target and a member's object are each read by it alone (notes/visual-scripting.md, "A Set keeps
+        // its shape"): where another node reads the same Get too, the Set or the member gets a Get of its own, so
+        // what's drawn never depends on how many read a Get (Set transform.localRotation stays so when a wire from
+        // the same Get to a Multiply goes). The Tide is the same: a Get is read where it's wired. True when it
+        // changed the file.
+        unshare() {
+            let changed = false;
+            for (const { slot } of this.graphs()) {
+                const g = this.graph(slot);
+                if (g && Array.isArray(g.nodes) && this.unshareIn(g)) changed = true;
+            }
+            return changed;
+        }
+
+        unshareIn(g) {
+            const s = this.schema;
+            const nodes = Doc.nodes(g);
+            const byId = new Map(nodes.filter(Boolean).map(n => [n.id, n]));
+            const reads = new Map(); // A node's id -> who reads it: [{ node, path, folding }]
+            const read = (id, r) => {
+                if (!reads.has(id)) reads.set(id, []);
+                reads.get(id).push(r);
+            };
+            for (const n of nodes) {
+                if (!n) continue;
+                for (const p of s.ports(n)) {
+                    if (!p.input || p.exec || !p.path) continue;
+                    const w = s.wire(n, p.path);
+                    if (!w) continue;
+                    const folding = (s.titled(n.k) && G.samePath(p.path, ['target'])) || (n.k === 'member' && !n.shorthand && G.samePath(p.path, ['object']));
+                    read(w, { node: n, path: p.path, folding });
+                }
+            }
+            if (typeof g.root === 'number') read(g.root, { node: null, path: null, folding: false });
+            let changed = false;
+            for (const [id, list] of reads) {
+                const x = byId.get(id);
+                if (!isGet(x) || list.length < 2) continue;
+                const folding = list.filter(r => r.folding);
+                if (!folding.length) continue;
+                // (read by these alone, the first keeps it)
+                for (const r of folding.length === list.length ? folding.slice(1) : folding) {
+                    s.setWire(r.node, r.path, this.cloneGet(g, x, byId).id);
+                    changed = true;
+                }
+            }
+            return changed;
+        }
+
+        // A copy of a Get, and of the Gets of its path (a member's object), in the same graph
+        cloneGet(g, x, byId, depth = 0) {
+            const s = this.schema;
+            const fields = {};
+            for (const [key, v] of Object.entries(x)) {
+                if (!['id', 'k', 'x', 'y', 'object'].includes(key)) fields[key] = v !== null && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v;
+            }
+            const copy = this.newNode(x.k, x.x ?? 0, x.y ?? 0, fields);
+            const of = x.k === 'member' && !x.shorthand ? s.wire(x, ['object']) : 0;
+            if (of) {
+                const o = byId.get(of);
+                s.setWire(copy, ['object'], isGet(o) && depth < 64 ? this.cloneGet(g, o, byId, depth + 1).id : of);
+            }
+            Doc.nodes(g).push(copy);
+            return copy;
+        }
+
         addNode(g, k, x, y, fields) {
             const n = this.newNode(k, x, y, fields);
             Doc.nodes(g).push(n);
@@ -770,6 +836,15 @@
                 state.set(at, 3);
                 titled.set(n.id, at);
             }
+            // A variable read by a member alone, as what it's a member of, is in that member's Get: transform and
+            // localRotation are one Get, transform.localRotation (`chained`)
+            const chained = new Set();
+            const chains = n => {
+                if (readers.get(n.id) !== 1 || !s.chained(n.k) || (n.k === 'name' && capital(n.name))) return false;
+                const by = readBy.get(n.id);
+                const reader = by ? byId.get(by.node) : null;
+                return !!reader && reader.k === 'member' && !reader.shorthand && G.samePath(by.path, ['object']);
+            };
             const folds = n => {
                 if (state.has(n.id)) return state.get(n.id) === 3;
                 state.set(n.id, 1);
@@ -778,7 +853,7 @@
                 const of = inputs.length === 1 ? byId.get(inputs[0]) : null;
                 let yes = false;
                 if (kind === 1) yes = inputs.length === 0;
-                else if (kind === 2) yes = inputs.length === 0 || (!!of && s.inlineKind(of.k) !== 3 && folds(of));
+                else if (kind === 2) yes = inputs.length === 0 || (!!of && s.inlineKind(of.k) !== 3 && folds(of) && !chained.has(of.id));
                 else if (kind === 5) yes = inputs.length === 0 && capital(n.name);
                 else if (kind === 3) yes = n.op === '-' && !!of && (of.k === 'int' || of.k === 'float') && folds(of);
                 else if (kind === 4 && s.numbersOf.has(n.name)) { // float2(16, -14): each argument a number shown there
@@ -788,6 +863,10 @@
                         const arg = byId.get(inputs[i]);
                         yes = !!arg && (arg.k === 'int' || arg.k === 'float' || s.inlineKind(arg.k) === 3) && folds(arg);
                     }
+                }
+                if (!yes && chains(n)) {
+                    chained.add(n.id);
+                    yes = true;
                 }
                 state.set(n.id, yes ? 3 : 2);
                 return yes;
@@ -808,7 +887,7 @@
                 merged.set(n.id, call.id);
                 mergedInto.set(call.id, n.id);
             }
-            return { folded, shown, titled, merged, mergedInto, readers, byId };
+            return { folded, chained, shown, titled, merged, mergedInto, readers, byId };
         }
 
         // How big tidec takes a graph's nodes to be (graph_layout_measure, graph_layout_fold): what's laid out and what
@@ -835,7 +914,21 @@
                     continue;
                 }
                 if (n.k === 'name' || n.k === 'local' || n.k === 'member' || n.k === 'this') { // A Get, and a member's Target pin
-                    sizes.set(n.id, { w: 48 + Math.min(200, text(n) * 8) + (n.k === 'member' && wires.length ? 60 : 0), h: 32 });
+                    let w = 48 + Math.min(200, text(n) * 8) + (n.k === 'member' && wires.length ? 60 : 0);
+                    // A path of variables in one Get (transform.localRotation): all of it, and a Target pin where
+                    // what it starts from is worked out
+                    const of = n.k === 'member' && wires.length === 1 ? wires[0] : 0;
+                    if (of && analysis.chained.has(of)) {
+                        let start = n; // (sizes needs no more of a Doc than its schema: frames.js's estimate)
+                        for (let depth = 0; depth < 256; depth++) {
+                            const at = schema.dataWires(start);
+                            if (at.length !== 1 || !analysis.chained.has(at[0])) break;
+                            start = analysis.byId.get(at[0]);
+                        }
+                        const target = start.k === 'member' && schema.dataWires(start).length === 1;
+                        w = Math.max(w, 48 + Math.min(200, shown(n, 0) * 8) + (target ? 60 : 0));
+                    }
+                    sizes.set(n.id, { w, h: 32 });
                     continue;
                 }
                 let w = 140 + Math.min(260, text(n) * 8);
@@ -865,6 +958,21 @@
                 case 'call': return `${n.name ?? ''}(${(Array.isArray(n.args) ? n.args : []).map(a => this.valueText(g, a, depth + 1)).join(', ')})`;
                 default: return this.schema.title(n.k);
             }
+        }
+
+        // A Get's path of variables (transform.localRotation: `n` the member localRotation, its object transform in
+        // it, analysis.chained): its words, and the member whose object is wired in as its Target (`target`, its
+        // node; null when the path starts at a variable)
+        chainStart(g, n, analysis = this.analyse(g)) {
+            const parts = [];
+            let at = n;
+            for (let depth = 0; at && depth < 256; depth++) {
+                parts.unshift(at.k === 'member' ? (at.shorthand ? '.' : '') + (at.member ?? '') : this.valueText(g, at.id));
+                const of = at.k === 'member' && !at.shorthand ? this.schema.wire(at, ['object']) : 0;
+                if (!of || !analysis.chained.has(of)) return { text: parts.join('.').replace(/\.\./g, '.'), target: of ? at : null };
+                at = analysis.byId.get(of);
+            }
+            return { text: parts.join('.'), target: null };
         }
 
         // The nodes of a path, from what it starts at to its last member: [name wobble, member phase]
@@ -1247,6 +1355,8 @@
     }
 
     // Whether a name is written with a capital first, as Tide names a type, a namespace, an enum or a constant
+    // A Get: a variable read (a name, a local, a member of one)
+    const isGet = n => !!n && (n.k === 'name' || n.k === 'local' || n.k === 'member');
     function capital(name) {
         return /^[A-Z]/.test(String(name ?? ''));
     }

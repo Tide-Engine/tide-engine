@@ -70,7 +70,7 @@
             if (item) this.item = item;
             this.pins = this.isValue ? [] : this.doc.pinsOfSlot(this.slot);
             const g = this.graph;
-            this.analysis = g ? this.doc.analyse(g, { rootReads: this.isValue }) : { folded: new Set(), shown: new Map(), titled: new Map(), merged: new Map(), mergedInto: new Map(), readers: new Map(), byId: new Map() };
+            this.analysis = g ? this.doc.analyse(g, { rootReads: this.isValue }) : { folded: new Set(), chained: new Set(), shown: new Map(), titled: new Map(), merged: new Map(), mergedInto: new Map(), readers: new Map(), byId: new Map() };
             this.reached = g ? this.doc.reached(g) : new Set();
             this.sizes = g ? estimate(this.schema, g, this.analysis) : new Map();
             this.estimateSize();
@@ -707,7 +707,11 @@
             // Target, what it's a field of, is the first row ("Set scale", Target wired from a Get of transform)
             const changes = a.titled.has(shown.id) ? a.byId.get(a.titled.get(shown.id)) : null;
             const targetPort = changes ? inputs.find(p => p.key === 'target') : null;
-            const ofTarget = changes?.k === 'member' && !changes.shorthand ? { node: changes.id, input: true, exec: false, path: ['object'], key: 'object', label: W('target') } : null;
+            // (a path of variables is all in the title, Set transform.localScale; one that starts from what's worked
+            // out has that as its Target)
+            const changesChain = changes ? this.chainOf(changes) : null;
+            const ofNode = changesChain ? changesChain.target : changes?.k === 'member' && !changes.shorthand ? changes : null;
+            const ofTarget = ofNode ? { node: ofNode.id, input: true, exec: false, path: ['object'], key: 'object', label: W('target') } : null;
             const rowInputs = [...(ofTarget ? [ofTarget] : []), ...inputs.filter(p => p !== targetPort && !(objectShown && p === objectPort))];
             // A value made of one other with nothing else to set: its input on the title's row, one line in all
             const headIn = !objectPort && !changes && !execIn && !op && rowInputs.length === 1 && !rowInputs[0].group && !fields.length && !spec.lists && !spec.items && !spec.map && this.wireOf(rowInputs[0]) && !a.folded.has(this.wireOf(rowInputs[0])) ? rowInputs[0] : null;
@@ -778,12 +782,30 @@
 
         // What a Set changes, in its title: its name, in its type's colour, clicked to pick another of what this code
         // can change
+        // A member whose object is in it (analysis.chained): its path's words, where it starts (`start`, the
+        // variable, for what lights with it) and the member whose object is its Target (`target`, or null); null
+        // for anything else
+        chainOf(n) {
+            const a = this.analysis;
+            const of = n?.k === 'member' && !n.shorthand ? this.schema.wire(n, ['object']) : 0;
+            if (!of || !a.chained?.has(of)) return null;
+            const c = this.doc.chainStart(this.graph, n, a);
+            let start = n;
+            for (let depth = 0; start?.k === 'member' && depth < 256; depth++) {
+                const o = start.shorthand ? 0 : this.schema.wire(start, ['object']);
+                if (!o || !a.chained.has(o)) break;
+                start = a.byId.get(o);
+            }
+            return { text: c.text, target: c.target, start };
+        }
+
         changesButton(port, n) {
-            const text = n.k === 'member' ? (n.shorthand ? '.' : '') + (n.member ?? '') : this.doc.valueText(this.graph, n.id);
+            const chain = this.chainOf(n);
+            const text = chain ? chain.text : n.k === 'member' ? (n.shorthand ? '.' : '') + (n.member ?? '') : this.doc.valueText(this.graph, n.id);
             const type = this.typeOfValue(n.id);
             const b = button(text, e => this.pickValue(port, e.currentTarget), W(type ? 'set.target.typed' : 'set.target', { article: article(type || ''), type }), 'tg-set-target');
             b.dataset.changes = String(n.id);
-            const read = n.k === 'member' ? null : this.readOf(n);
+            const read = chain ? this.readOf(chain.start) : n.k === 'member' ? null : this.readOf(n);
             if (read) b.dataset.read = read;
             if (typeColor(type)) b.style.setProperty('--tg-type', typeColor(type));
             return b;
@@ -796,13 +818,16 @@
             const s = this.schema;
             const record = { el: null, node: n, x: this.dx(n), y: this.dy(n), ids: [n.id] };
             const ports = this.portsOf(n, null);
-            const target = ports.find(p => p.input && !p.exec);
+            // A path of variables is one Get (transform.localRotation): its Target is where it starts, when that's
+            // worked out
+            const chain = this.chainOf(n);
+            const target = chain ? (chain.target ? this.portsOf(chain.target, null).find(p => p.input && !p.exec) : null) : ports.find(p => p.input && !p.exec);
             const out = ports.find(p => !p.input && !p.exec);
             const type = this.typeOfValue(n.id);
-            const text = n.k === 'member' ? (n.shorthand ? '.' : '') + (n.member ?? '') : this.doc.valueText(this.graph, n.id);
-            const read = this.readOf(n);
+            const text = chain ? chain.text : n.k === 'member' ? (n.shorthand ? '.' : '') + (n.member ?? '') : this.doc.valueText(this.graph, n.id);
+            const read = this.readOf(chain ? chain.start : n);
             const reached = this.reached.has(n.id);
-            const said = n.k === 'member' && !n.shorthand ? W('get.member', { name: text }) : W('title.get', { name: text });
+            const said = n.k === 'member' && !n.shorthand && !(chain && !chain.target) ? W('get.member', { name: text }) : W('title.get', { name: text });
             const view = el('div.tg-node.tg-data.tg-get' + (target ? '.tg-get-member' : '') + (reached ? '' : '.tg-dim'), {
                 dataset: read ? { id: n.id, read } : { id: n.id },
                 style: { left: record.x + 'px', top: record.y + 'px', '--tg-type': typeColor(type) || s.color(n.k) },
