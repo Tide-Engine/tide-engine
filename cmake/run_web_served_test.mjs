@@ -230,8 +230,18 @@ async function open() {
     session = result.sessionId;
     await Promise.all(['Page', 'Runtime', 'Log', 'Network', 'Inspector'].map(domain => ask(`${domain}.enable`)));
     note('the browser is up, and sent to the page');
-    const went = await ask('Page.navigate', { url: address });
-    if (went.error || went.result.errorText) note(`it couldn't go there: ${went.error ? went.error.message : went.result.errorText}`);
+    // Windows on a busy runner can be out of socket buffers for a moment (WSAENOBUFS, 10055: Chrome's
+    // ERR_NO_BUFFER_SPACE, ERR_INSUFFICIENT_RESOURCES), which says nothing of the page: it's sent again, a few
+    // times, a second apart; anything else that stops it going there is the test's failure, as before
+    for (let attempt = 1; ; attempt++) {
+        const went = await ask('Page.navigate', { url: address });
+        const why = went.error ? went.error.message : went.result.errorText;
+        if (!why) break;
+        note(`it couldn't go there: ${why}`);
+        if (attempt >= 5 || !/ERR_NO_BUFFER_SPACE|ERR_INSUFFICIENT_RESOURCES/.test(why)) break;
+        await new Promise(go => setTimeout(go, 1000));
+        note(`out of the machine's network buffers, so sent to the page again (try ${attempt + 1} of 5)`);
+    }
 }
 open().catch(error => {
     note(`DevTools didn't take the page: ${error.message}`);
