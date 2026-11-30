@@ -153,6 +153,20 @@ TIDE_TEST(math_quaternions_and_matrices)
     TIDE_CHECK(near(b.rotation.value.y, sinf(TIDE_PI_F / 4.0f)));
 }
 
+TIDE_TEST(math_quaternion_operators_are_mul_and_rotate)
+{
+    const Results r = results();
+    TIDE_REQUIRE(tide_has_Results(&world, THING));
+    TIDE_CHECK(memcmp(&r.productOperator, &r.productCall, sizeof r.productCall) == 0);
+    TIDE_CHECK(memcmp(&r.productAssigned, &r.productCall, sizeof r.productCall) == 0);
+    TIDE_CHECK(memcmp(&r.turnedOperator, &r.turnedCall, sizeof r.turnedCall) == 0);
+    TIDE_CHECK(memcmp(&r.turnedInts, &r.turnedIntsCall, sizeof r.turnedIntsCall) == 0);
+    // Not a component-wise product: b's rotation, then a's
+    const tide_quaternion tilt = tide_euler_q(tide_f3(0.3f, -1.1f, 0.7f));
+    const tide_quaternion expected = tide_mul_q(tilt, tide_get_Body(&world, THING).initialEuler);
+    TIDE_CHECK(memcmp(&r.productCall, &expected, sizeof expected) == 0);
+}
+
 TIDE_TEST(math_swizzle_writes)
 {
     const Results r = results();

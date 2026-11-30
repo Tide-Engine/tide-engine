@@ -14357,6 +14357,10 @@ TIDE_TEST(lsp_graphs)
     TIDE_CHECK(has(GRAPH_OPERATORS("\"type\":\"Score\""), "\"assign\":[\"=\"],\"step\":[]"));
     TIDE_CHECK(has(GRAPH_OPERATORS("\"type\":\"int\""), "\"step\":[\"++\",\"--\"]"));
     TIDE_CHECK(has(GRAPH_OPERATORS("\"type\":\"int\""), "\"<<=\"") && has(GRAPH_OPERATORS("\"type\":\"int\""), "\"~\""));
+    // A quaternion multiplies a quaternion (Math.Mul) and turns a float3 (Math.Rotate), and nothing else
+    TIDE_CHECK(has(GRAPH_OPERATORS("\"type\":\"quaternion\""), "\"assign\":[\"=\",\"*=\"],\"step\":[],\"binary\":[\"*\"]"));
+    TIDE_CHECK(has(GRAPH_OPERATORS("\"type\":\"quaternion\",\"other\":\"float3\""), "\"assign\":[],\"step\":[],\"binary\":[\"*\"]"));
+    TIDE_CHECK(has(GRAPH_OPERATORS("\"type\":\"float3\",\"other\":\"quaternion\""), "\"binary\":[]"));
     TIDE_CHECK(has(GRAPH_OPERATORS("\"type\":\"Nothing\""), "\"result\":null"));
     TIDE_CHECK(has(GRAPH_OPERATORS("\"type\":\"int) { } void F(\""), "\"result\":null"));
 #undef GRAPH_OPERATORS

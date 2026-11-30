@@ -1,0 +1,8 @@
+// expect: operator '*' can't be used with float3 and quaternion
+// expect: the rotation comes first: 'q * v' rotates the vector
+scene Main { }
+
+event(Spawned) Setup(with Main)
+{
+    var v = float3(1, 0, 0) * quaternion.identity;
+}

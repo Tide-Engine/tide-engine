@@ -8,8 +8,8 @@ Tide's math follows Unity.Mathematics, with Tide's naming: functions live on `Ma
 
 ```csharp
 quaternion spin = quaternion.AxisAngle(float3(0, 1, 0), input.turn * time.dt);
-trs.rotation = Math.Mul(trs.rotation, spin);
-float3 forward = Math.Rotate(trs.rotation, float3(0, 0, 1));
+trs.rotation *= spin;
+float3 forward = trs.rotation * float3(0, 0, 1);
 trs.position += Math.Normalize(forward) * 5 * time.dt;
 float2 flat = trs.position.xz;
 ```
@@ -119,7 +119,7 @@ These builders work in frags and verts too, with the GPU's usual float rounding.
 
 - `+ - * /` work component by component on vectors, and `%` on int vectors. A scalar widens to the vector's size, and int to float, so `v * 2 + 1` works.
 - Matrices have `+` and `-` with their own type, and `*` and `/` by a number. There's no `*` between matrices, or between a matrix and a vector: that's `Math.Mul`.
-- Quaternions have no operators: combine rotations with `Math.Mul`, and rotate vectors with `Math.Rotate`.
+- A quaternion has `*`: `a * b` combines two rotations, `b`'s first, then `a`'s, and `q * v` rotates a `float3`. They're `Math.Mul(a, b)` and `Math.Rotate(q, v)`, with the same results, and `q *= spin` turns `q` by `spin` first. Quaternions have no other operators: no `+`, `-`, `/`, no scaling by a number, and the rotation comes before the vector (`v * q` is an error).
 - `==` and `!=` compare two vectors of one size, or two colors, whole, and give one `bool`: `a == b` is true when every component is equal, and `a != b` when any differs. An int vector beside a float or a double one is widened first, as for `+`, so `int2(1, 2) == float2(1, 2)` is true. Each component compares as floats do: `-0` equals `0`, and a NaN equals nothing, itself included. A color's alpha counts.
 - `<`, `<=`, `>` and `>=` work on scalars only: a vector has no order. Compare the components you mean (`a.x < b.x`) or a length (`Math.LengthSq(a) < Math.LengthSq(b)`).
 - A vector never compares with a number: write the vector you mean, `v == float3(0)`. Matrices compare column by column (`a.c0 == b.c0 && a.c1 == b.c1`), a `Rect` by its parts (`a.position == b.position && a.size == b.size`), and a quaternion has no `==`, as `q` and `-q` are one rotation: `a.value == b.value` compares its four numbers, and `Math.Abs(Math.Dot(a, b)) > 0.99999` asks for the same rotation.

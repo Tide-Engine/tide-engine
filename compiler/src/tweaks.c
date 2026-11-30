@@ -499,6 +499,8 @@ static bool eval_constructor(const expr *e, tval *v, const int depth)
 
 static bool eval_binary(const expr *e, tval *v, const int depth)
 {
+    // A quaternion's '*' is Math.Mul or Math.Rotate, not one number by another
+    if (e->lhs->type.kind == TY_QUATERNION) return false;
     tval l, r;
     if (!eval(e->lhs, &l, depth + 1) || !eval(e->rhs, &r, depth + 1)) return false;
     const tok_kind op = e->op;

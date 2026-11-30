@@ -2272,7 +2272,7 @@ static const char *builtin_type_doc(const type_kind kind)
     case TY_FLOAT: return "A 32-bit float. Results are identical on every platform.";
     case TY_INT2: case TY_INT3: case TY_INT4: return "A vector of ints: x, y, z, w.";
     case TY_FLOAT2: case TY_FLOAT3: case TY_FLOAT4: return "A vector of floats: x, y, z, w. Swizzles like `v.xz` work.";
-    case TY_QUATERNION: return "A rotation. Combine rotations with Math.Mul and rotate vectors with Math.Rotate.";
+    case TY_QUATERNION: return "A rotation. a * b combines rotations (b's, then a's) and q * v rotates a float3.";
     case TY_FLOAT2X2: case TY_FLOAT3X3: case TY_FLOAT4X4: return "A matrix, stored column by column (c0, c1, ...).";
     case TY_ENTITY: return "A handle to an entity. It stays safe to use after the entity is destroyed.";
     case TY_LOCAL_ENTITY: return "A handle to an entity of the local world: this machine's own, which only local code holds.";

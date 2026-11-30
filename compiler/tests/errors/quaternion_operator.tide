@@ -1,7 +1,8 @@
-// expect: operator '*' can't be used with quaternions
+// expect: operator '+' can't be used with quaternion and quaternion
+// expect: 'a * b' combines two rotations (b's, then a's) and 'q * v' rotates a float3
 scene Main { }
 
 event(Spawned) Setup(with Main)
 {
-    var q = quaternion.identity * quaternion.identity;
+    var q = quaternion.identity + quaternion.identity;
 }
