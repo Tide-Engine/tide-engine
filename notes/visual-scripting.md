@@ -1409,13 +1409,14 @@ one read ("can these become one node?"). Built (my picks within those, Provision
   read a Get: wiring a Set's target to a Multiply gives the Multiply a Get of `transform.localRotation` of its own,
   and unwiring it changes nothing of the Set. The Tide is the same (a Get is a read where it's wired). Files made
   before, or by hand, with a shared target still draw as before (a "what" pin) until their next edit.
-- Laid out again: `docs/playground/stars.tidegraph` by tidels through the page (each frame's Tidy up, its Tide
-  byte-identical); `spin` and `shapes` keep their places (nothing overlaps). The drawn references were written again.
+- Laid out again: `docs/playground/stars.tidegraph` by tidels through the page (each frame's Tidy up, then the
+  board's, which the docs playground test pins; its Tide byte-identical); `spin` and `shapes` keep their places (nothing overlaps). The drawn references were written again.
 - Words: none new (a path is the Get's name; "Set <path>").
 - Tests: model 25 (a.x is one Get with no Target, Math.PI still in its input, Set wobble.phase's folded and chained
   nodes and sizes, unshare giving the Set its own Get with the Tide unchanged and nothing more to do after);
   browser 13 (the story, Gets and Set titles as paths, a Get wired to two inputs, a Set's target wired to the + and
   unwired with the Set the same size, a member made from a shared Get given its own wobble, the drawn files);
-  `tidels_tests lsp_graphs`, `tidec_graph_roundtrip`, `tidec_graph_errors`, `tidec_e2e_graph_nodes`.
+  `tidels_tests lsp_graphs`, `tidec_graph_roundtrip`, `tidec_graph_errors`, `tidec_e2e_graph_nodes`; the docs
+  playground's graph tests (8) on the web build's tidels.
 - Not there: a Get of a path can't be split back into a Get of the variable and a member with a Target (delete it and
   drag from the variable's pin instead).
