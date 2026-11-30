@@ -820,13 +820,14 @@ wired to several inputs is worked out at each (Blueprint's pure nodes). What fol
   (`graph_layout_fold`) follows the schema, so converted files now give Gets room, left of their readers.
 - **Get nodes are compact**: no title bar, the variable's name and its value pin, in its type's colour. A member
   is a compact node too, its field's name between a **Target** pin (what it's a member of, wired in) and its
-  value pin. A Get's value pin is wired to any number of inputs. Hovering a Get lights its declaration and its
+  value pin (a member of a variable is one Get of the path since 2026-11-30, below). A Get's value pin is wired to any number of inputs. Hovering a Get lights its declaration and its
   variable's other Gets.
 - **Set is titled by what it changes**: "Set score"; "Set scale" with a Target pin for a member. What a Set (or a
   step, `++`) changes is drawn in its title when it's a name or a member read by it alone (schema
   `inline.titled`, which tidec's layout folds the same way); the title's name opens the picker of what can be
   changed. The operator stays on the Set (Tide's `+=` and the rest, from `tide/graphOperators`), then the value.
-  A target read by other nodes too stays a node, wired into the Set's "what" pin.
+  A target read by other nodes too stays a node, wired into the Set's "what" pin. (Since 2026-11-30 the editors
+  give such a Set a Get of its own and a path of variables is one Get: "A path is one Get; a Set keeps its shape".)
 - **Calls**: a method's object is its Target pin (`ball.Bounce`: "Bounce", Target wired from a Get of ball); a
   call on a type or namespace keeps it in the title as Blueprint's "Target is Math" line ("Clamp", "Math"
   beneath), as that name is a chip folded there.
@@ -1380,3 +1381,41 @@ card with no title.
 
 Run: `tidels_tests`, `tidec_graph_*`, model (25), browser (13), the three rebuilds (events alone 455 s); Unity 67 of
 67 (63 batch, 4 on a desktop of its own).
+
+## A path is one Get; a Set keeps its shape (owner, 2026-11-30)
+
+The owner built a system spinning a transform (`transform.localRotation` multiplied by `quaternion.Euler(...)`) and
+reported three things. The Multiply said "operator '*' can't be used with quaternions": Tide had no quaternion `*`,
+and its note (use Math.Mul) showed only on hover; the owner approved `q * q` and `q * v` in the language the same day
+(notes/language.md). A Set whose target was also wired to the Multiply's `a` was "Set" with a "what" pin, and became
+"Set localRotation" with a Target pin the moment `a` was unwired, because the title fold counted readers; the owner
+picked my option (A) over keeping each Set's shape in the file. And `transform` → `localRotation` were two nodes for
+one read ("can these become one node?"). Built (my picks within those, Provisional):
+
+- **A path of variables is one Get** (schema `inline.chained`: `name`, `local`, `member`). A variable (a `name` that
+  doesn't start with a capital, a `local`, or a member that is itself such a path) read by a member alone, as its
+  `object`, is folded into that member: `transform.localRotation` is one compact Get with one value pin and no
+  Target; chains nest (`ball.position.x`). A path that starts from what's worked out (a call) keeps a Target pin, the
+  innermost member's `object` port. What folded before still does: `Math.PI` and `Color.red` are in their input
+  (the path rule now skips an object folded as a chain, so `transform.localScale` isn't a chip). A titled Set shows
+  the whole path, "Set transform.localScale", with no Target row. `analyse` returns `chained` (a subset of `folded`);
+  `Doc.chainStart` gives a path's words and its Target member; tidec's `graph_layout_fold` marks the same nodes
+  (`fold_state.object_of`, `chained`) and widens a path's Get to `48 + 8 × its characters` (+60 with a Target), at
+  least its old estimate, as `Doc.sizes` does, so drawn sizes an editor sends are never shrunk.
+- **A Set's target and a member's object are each read by that node alone** (`Doc.unshare`, run by `Editor.edit`
+  after every edit): where a Get (`name`, `local`, `member`) is read by a Set's `target` or a member's `object` and by
+  others too, the Set or member gets a copy of the Get's path (`cloneGet`; a worked-out start stays shared, as a
+  wire). When every reader is such a place, the first keeps the original. So what's drawn never depends on how many
+  read a Get: wiring a Set's target to a Multiply gives the Multiply a Get of `transform.localRotation` of its own,
+  and unwiring it changes nothing of the Set. The Tide is the same (a Get is a read where it's wired). Files made
+  before, or by hand, with a shared target still draw as before (a "what" pin) until their next edit.
+- Laid out again: `docs/playground/stars.tidegraph` by tidels through the page (each frame's Tidy up, its Tide
+  byte-identical); `spin` and `shapes` keep their places (nothing overlaps). The drawn references were written again.
+- Words: none new (a path is the Get's name; "Set <path>").
+- Tests: model 25 (a.x is one Get with no Target, Math.PI still in its input, Set wobble.phase's folded and chained
+  nodes and sizes, unshare giving the Set its own Get with the Tide unchanged and nothing more to do after);
+  browser 13 (the story, Gets and Set titles as paths, a Get wired to two inputs, a Set's target wired to the + and
+  unwired with the Set the same size, a member made from a shared Get given its own wobble, the drawn files);
+  `tidels_tests lsp_graphs`, `tidec_graph_roundtrip`, `tidec_graph_errors`, `tidec_e2e_graph_nodes`.
+- Not there: a Get of a path can't be split back into a Get of the variable and a member with a Target (delete it and
+  drag from the variable's pin instead).

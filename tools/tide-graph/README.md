@@ -11,8 +11,11 @@ edited where it's drawn; a frame for each piece of code, with its entry (what it
 nodes, as Unreal's Blueprint has them (notes/visual-scripting.md, "Round four: full Blueprint"). What never changes
 and one input reads (a literal, a capitalised name and a path of members from one, a minus over a number, a vector or
 a colour made of numbers: the schema's `inline`) is shown and changed in that input's row, with no node and no wire;
-what a Set changes, read by it alone, is in its title (`inline.titled`); both by the same rule as tidec's layout
-(`graph_layout_fold`), so the layout's sizes are the board's. A variable is a Get node, a knot on a wire a reroute,
+what a Set changes, read by it alone, is in its title (`inline.titled`); a variable read by a member alone is in the
+member's Get, so a path of variables is one Get (`inline.chained`: `transform.localRotation`); all by the same rule as
+tidec's layout (`graph_layout_fold`), so the layout's sizes are the board's. After every edit, a Set's target or a
+member's object that another node reads too is given to the Set or the member as a Get of its own (`Doc.unshare`),
+so what's drawn never depends on how many read a Get. A variable is a Get node, a knot on a wire a reroute,
 and what's worked out a node wired in. The file is the same either way.
 
 It looks and speaks as Unity's graph window does, by the same schema: its colours (dark and light; a host only says
