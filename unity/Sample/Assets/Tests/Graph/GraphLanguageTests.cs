@@ -227,14 +227,12 @@ public class GraphLanguageTests
         listed.Pick();
         Assert.IsTrue(window.Board.Nodes.Contains(12));
 
-        // What the return gives is a Get of the ball's hits, wired in: a Get of the ball, and one of its hits with
-        // the ball as its Target
-        Assert.IsTrue(frame.Views.ContainsKey(17) && frame.Views.ContainsKey(16));
-        Assert.IsFalse(frame.Hidden.Contains(16) || frame.Hidden.Contains(17));
+        // What the return gives is a Get of the ball's hits, wired in: one Get, ball.hits, the ball in it
+        Assert.IsTrue(frame.Views.ContainsKey(16));
+        Assert.IsTrue(frame.Hidden.Contains(17) && frame.Chained.Contains(17), "the ball is in the Get of its hits");
         var hits = frame.Views[16];
         Assert.AreSame(hits.DataOut, frame.SourcePin(16));
-        Assert.AreSame(frame.Views[17].DataOut, frame.SourcePin(17));
-        Assert.AreEqual("hits", hits.Q<GraphName>("title").Value);
+        Assert.AreEqual("ball.hits", hits.Q<Label>(className: "tg-get-name").text);
         Assert.IsNull(frame.Views[15].Q("in:value").Q("chip"), "a variable isn't in the input");
         Assert.AreEqual("Ball", frame.Entry.ReadPin("ball").Type);
         // ...and one nothing reads is a Get too, faded
@@ -382,10 +380,9 @@ public class GraphLanguageTests
         Assert.AreEqual("name", read.Str("k"));
         Assert.AreEqual("ball", read.Str("name"));
         frame = Hit(window);
-        Assert.IsTrue(frame.Views.ContainsKey(read.Wire("id")), "a Get of the ball, its Target");
-        Assert.AreSame(frame.Views[read.Wire("id")].DataOut, frame.SourcePin(read.Wire("id")));
+        Assert.IsTrue(frame.Chained.Contains(read.Wire("id")), "the ball, in the Get of its hits");
         Assert.IsTrue(frame.Views[hits.Wire("id")].ClassListContains("tg-get"), "a Get of its hits");
-        Assert.Less(read.Get("x").Number, hits.Get("x").Number, "the ball's Get left of its field's");
+        Assert.AreEqual("ball.hits", frame.Views[hits.Wire("id")].Q<Label>(className: "tg-get-name").text);
         window.Close();
     }
 
@@ -1412,19 +1409,20 @@ public class GraphLanguageTests
         window.Reveal(10);
         var frame = board.Frame(10);
 
-        // A local, five Sets titled by what they change, the two calls that work a value out, and the Gets of the
-        // variables: seventeen nodes of the file's thirty-six; what never changes is in its pin
-        CollectionAssert.AreEquivalent(new[] { 80, 12, 14, 15, 16, 17, 20, 22, 23, 25, 28, 30, 32, 150, 152, 160, 162 }, frame.Views.Keys);
+        // A local, five Sets titled by what they change (all of each path), the two calls that work a value out, and
+        // the Gets of the variables' fields (wobble in each): ten nodes of the file's thirty-six; what never changes is
+        // in its pin
+        CollectionAssert.AreEquivalent(new[] { 80, 12, 15, 16, 20, 23, 25, 30, 150, 160 }, frame.Views.Keys);
         Assert.AreEqual(36, GraphDocument.Nodes(frame.Graph).Items.Count);
         var opened = window.Doc.Text;
         Assert.IsFalse(window.Dirty, "showing them changes nothing of the file");
         Assert.AreEqual("1.5", frame.Views[80].Q("in:value").Q<TextField>("typed").value, "a number is typed where it's read");
-        Assert.AreEqual("phase", frame.Views[12].Q<Button>("changes").text, "Set phase");
+        Assert.AreEqual("wobble.phase", frame.Views[12].Q<Button>("changes").text, "Set wobble.phase");
         Assert.AreEqual(".Wild", frame.TextOf(frame.ShownIn(33)), "a choice of what's expected");
         Assert.AreEqual("+=", frame.Views[12].Q("in:value").Q<Button>("op").text);
         Assert.IsTrue(frame.Views[12].Input("value").Connected, "what's worked out is wired in");
-        Assert.IsTrue(frame.Views[12].Input("object").Connected, "its Target too");
-        Assert.AreSame(frame.Views[14].DataOut, frame.SourcePin(14), "from a Get of wobble");
+        Assert.IsNull(frame.Views[12].Input("object"), "no Target: the path starts at a variable");
+        Assert.AreEqual("wobble.frequency", frame.Views[16].Q<Label>(className: "tg-get-name").text, "one Get of a path");
         // A call's arguments are named by its callee's parameters, and take their types
         var twice = frame.Views[15];
         Assert.AreEqual("amount", twice.Q("in:args.0").Q<Label>(className: "tg-port-label").text);
@@ -1504,7 +1502,7 @@ public class GraphLanguageTests
         var time = JValue.AsId(GraphDocument.NodeIn(frame.Graph, 15).Arr("args").Items[0]);
         Assert.AreEqual("time", GraphDocument.NodeIn(frame.Graph, time).Str("name"));
         Assert.IsTrue(frame.Views[time].ClassListContains("tg-get"), "a Get of it, beside the input");
-        Assert.AreEqual(18, frame.Views.Count, "and the Get that was there stays");
+        Assert.AreEqual(11, frame.Views.Count, "and the Get that was there stays");
 
         // A vector made of numbers alone is in the input, as a box for each number; a colour as its field
         Assert.IsTrue(frame.Hidden.Contains(153) && frame.Hidden.Contains(156) && frame.Hidden.Contains(163));
@@ -1684,8 +1682,9 @@ public class GraphLanguageTests
         Assert.IsTrue(asked.Pick("Get wobble.phase"));
         frame = board.Frame(10);
         var phase = frame.Views.Values.Last(v => v.Node.Str("k") == "member");
-        Assert.AreEqual("phase", phase.Q<GraphName>("title").Value);
-        Assert.AreEqual("wobble", GraphDocument.NodeIn(frame.Graph, phase.Node.Wire("object")).Str("name"), "a Get of wobble its Target");
+        Assert.AreEqual("wobble.phase", phase.Q<Label>(className: "tg-get-name").text, "one Get of the path");
+        Assert.AreEqual("wobble", GraphDocument.NodeIn(frame.Graph, phase.Node.Wire("object")).Str("name"), "wobble in it");
+        Assert.IsTrue(frame.Chained.Contains(phase.Node.Wire("object")));
         // Details as other tests have it: it stays as it's left
         window.ShowDetails(true);
         window.Close();
@@ -1824,15 +1823,12 @@ public class GraphLanguageTests
         Assert.IsTrue(values.Choose("localScale"));
         frame = board.Frame(system);
         set = frame.Views[set.Id];
-        // Set localScale, its Target a Get of transform, left of it
-        Assert.AreEqual("localScale", set.Q<Button>("changes").text);
+        // Set transform.localScale: the whole path in its title, no Target row
+        Assert.AreEqual("transform.localScale", set.Q<Button>("changes").text);
         var target = GraphDocument.NodeIn(frame.Graph, set.Node.Wire("target"));
-        var transform = frame.Views[target.Wire("object")];
-        Assert.AreEqual("transform", transform.Q<GraphName>("title").Value);
-        Assert.AreSame(transform.DataOut, frame.SourcePin(transform.Id));
-        Assert.AreEqual(GraphNodeView.TargetWord, set.Q("in:object").Q<Label>(className: "tg-port-label").text);
-        Assert.Less(transform.Node.Get("x").Number, set.Node.Get("x").Number);
-        Assert.IsFalse(frame.Views.Values.Any(v => v.Node.Str("k") == "name" && v.Node.Str("name") == "transform" && v != transform), "the transform it changed before went with it");
+        Assert.IsTrue(frame.Chained.Contains(target.Wire("object")), "transform is in it");
+        Assert.IsNull(set.Q("in:object"));
+        Assert.IsFalse(frame.Views.Values.Any(v => v.Node.Str("k") == "name" && v.Node.Str("name") == "transform"), "the transform it changed before went with it");
         GraphShots.Click(set.Q("in:value").Q<Button>("pick"));
         values = (GraphValuePicker)window.Popup;
         yield return Until(() => !values.Asking, "tidels says what can go there");
@@ -1859,7 +1855,7 @@ public class GraphLanguageTests
         var said = board.Query<VisualElement>().ToList().Select(e => (e is Label l ? l.text + "\n" : "") + (e.tooltip ?? "")).ToList();
         foreach (var old in stale) Assert.IsFalse(said.Any(s => s.Contains(GraphLook.FirstLine(old))), "gone with its cause: " + old);
         frame = board.Frame(system);
-        CollectionAssert.AreEquivalent(new[] { "assign", "name", "name", "member" }, frame.Views.Values.Select(v => v.Node.Str("k")), "Set localScale, a Get of transform, and of testFromGraph's frequency");
+        CollectionAssert.AreEquivalent(new[] { "assign", "member" }, frame.Views.Values.Select(v => v.Node.Str("k")), "Set transform.localScale, and one Get of testFromGraph.frequency");
         board.FrameRect(frame.World, true);
         yield return GraphShots.Take(window, "56-the-system");
 
@@ -1897,7 +1893,7 @@ public class GraphLanguageTests
         GraphMenu.Open(window, GraphMenu.ForItem(board.Frame(system)), board.Frame(system).Q<Button>("more"));
         yield return GraphShots.Take(window, "60-a-frames-menu");
         window.ClosePopup(window.Popup);
-        GraphMenu.Open(window, GraphMenu.ForPin(board.Frame(system).Views[set.Id].Input("object")), board.Frame(system).Views[set.Id].Input("object"));
+        GraphMenu.Open(window, GraphMenu.ForPin(board.Frame(system).Views[set.Id].Input("value")), board.Frame(system).Views[set.Id].Input("value"));
         yield return GraphShots.Take(window, "61-a-pins-menu");
         window.ClosePopup(window.Popup);
         board.SelectRow(board.Card(component), field.Wire("id"));
@@ -2092,14 +2088,14 @@ public class GraphLanguageTests
         Assert.IsNull(window.Popup);
         frame = board.Frame(spin);
         set = frame.Views.Values.Single(v => v.Node.Str("k") == "assign");
-        // Set phase: what it changes in its title, a Get of wobble its Target
-        Assert.AreEqual(2, frame.Views.Count, "the Set and a Get of wobble");
-        Assert.AreEqual("phase", set.Q<Button>("changes").text);
+        // Set wobble.phase: the whole path in its title, no Target
+        Assert.AreEqual(1, frame.Views.Count, "the Set");
+        Assert.AreEqual("wobble.phase", set.Q<Button>("changes").text);
         var target = GraphDocument.NodeIn(frame.Graph, set.Node.Wire("target"));
         Assert.AreEqual("member", target.Str("k"), "the file has a node for each, as tidec writes them");
-        var wobbleGet = frame.Views[target.Wire("object")];
-        Assert.AreEqual("name", wobbleGet.Node.Str("k"));
-        Assert.AreSame(wobbleGet.DataOut, frame.SourcePin(wobbleGet.Id), "wired into its Target");
+        Assert.AreEqual("name", GraphDocument.NodeIn(frame.Graph, target.Wire("object")).Str("k"));
+        Assert.IsTrue(frame.Chained.Contains(target.Wire("object")));
+        Assert.IsNull(set.Q("in:object"));
         // How it's changed
         GraphShots.Click(set.Q("in:value").Q<Button>("op"));
         var ops = (GraphOptionList)window.Popup;
@@ -2109,7 +2105,7 @@ public class GraphLanguageTests
         frame = board.Frame(spin);
         set = frame.Views.Values.Single(v => v.Node.Str("k") == "assign");
         Assert.IsNull(set.Q("in:target"), "filled, it's in the title, and its mark is gone");
-        Assert.IsFalse(set.Q("in:object").ClassListContains("tg-port-row--problem"));
+        Assert.IsNull(set.Q("in:object"), "a path of variables has no Target row");
         Assert.AreEqual("Pick what goes in 'value'", set.ProblemText);
         Assert.AreEqual("1 problem", window.ChipText);
         yield return GraphShots.Take(window, "13-what-is-picked");
@@ -2127,25 +2123,25 @@ public class GraphLanguageTests
         yield return GraphShots.Take(window, "15-only-what-fits");
         Assert.IsTrue(values.Choose("frequency"));
         frame = board.Frame(spin);
-        Assert.AreEqual(4, frame.Views.Count, "the Set, and the Gets of wobble, of wobble again and of its frequency");
+        Assert.AreEqual(2, frame.Views.Count, "the Set, and one Get of wobble.frequency");
         yield return CheckedAgain(window);
         StringAssert.Contains("system Spin(mut Wobble wobble) {\n    wobble.phase += wobble.frequency;\n}", window.Checked.Text.Replace("\r\n", "\n"));
         Assert.AreEqual("Checked", window.ChipText, string.Join("; ", window.Checked.Diagnostics.Select(d => d.Message)));
         frame = board.Frame(spin);
         set = frame.Views.Values.Single(v => v.Node.Str("k") == "assign");
         Assert.IsNull(set.ProblemText);
-        // It reads as a sentence: Set phase (of wobble) += wobble's frequency
-        Assert.AreEqual("phase", set.Q<Button>("changes").text);
+        // It reads as a sentence: Set wobble.phase += wobble.frequency
+        Assert.AreEqual("wobble.phase", set.Q<Button>("changes").text);
         var frequencyGet = frame.Views[set.Node.Wire("value")];
-        Assert.AreEqual("frequency", frequencyGet.Q<GraphName>("title").Value);
-        Assert.AreEqual("wobble", frame.Views[frequencyGet.Node.Wire("object")].Q<GraphName>("title").Value);
-        Assert.Less(frequencyGet.Node.Get("x").Number, set.Node.Get("x").Number, "the Gets left of the Set");
+        Assert.AreEqual("wobble.frequency", frequencyGet.Q<Label>(className: "tg-get-name").text);
+        Assert.Less(frequencyGet.Node.Get("x").Number, set.Node.Get("x").Number, "the Get left of the Set");
         Assert.AreEqual("+=", set.Q("in:value").Q<Button>("op").text);
         yield return GraphShots.Take(window, "16-one-statement");
         // Hovering a Get lights the row it comes from and its variable's other Gets
         frame.Light("wobble", 0, true);
         Assert.IsTrue(frame.Entry.RowOf("wobble").ClassListContains("tg-lit"));
-        Assert.AreEqual(2, frame.Views.Values.Count(v => v.ClassListContains("tg-lit")), "both Gets of wobble");
+        Assert.AreEqual(1, frame.Views.Values.Count(v => v.ClassListContains("tg-lit")), "the Get of wobble.frequency");
+        Assert.IsTrue(set.Q<Button>("changes").ClassListContains("tg-lit"), "and what the Set changes of it");
         yield return GraphShots.Take(window, "17-where-it-comes-from");
         frame.Light("wobble", 0, false);
         Assert.IsFalse(frame.Entry.RowOf("wobble").ClassListContains("tg-lit"));
@@ -2162,7 +2158,7 @@ public class GraphLanguageTests
         StringAssert.StartsWith("Multiply", search.Entries[0].Title, Titles(search));
         Assert.IsTrue(search.PickCurrent());
         frame = board.Frame(spin);
-        Assert.AreEqual(5, frame.Views.Count, "the Set, what works its value out, and the Gets");
+        Assert.AreEqual(3, frame.Views.Count, "the Set, what works its value out, and the Get");
         var times = frame.Views.Values.First(v => v.Node.Str("k") == "binary");
         set = frame.Views.Values.First(v => v.Node.Str("k") == "assign");
         Assert.AreEqual(times.Id, set.Node.Wire("value"), "wired in");

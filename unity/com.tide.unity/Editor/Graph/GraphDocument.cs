@@ -116,9 +116,104 @@ namespace Tide.Editor
         public void Reindex()
         {
             index.Clear();
+            graphs.Clear();
             maxId = 0;
             WalkDecls(Root.Arr("decls"), null);
             if (NextId <= maxId) Root.Set("nextId", JValue.Of(maxId + 1), GraphSchema.RootOrder);
+        }
+
+        // Every graph with nodes, as the last Reindex found them
+        readonly List<JValue> graphs = new List<JValue>();
+
+        // A Set's target and a member's object are each read by it alone (notes/visual-scripting.md, "A path is one
+        // Get; a Set keeps its shape"): where another node reads the same Get too, the Set or the member gets a Get
+        // of its own, so what's drawn never depends on how many read a Get (Set transform.localRotation stays so when
+        // a wire from the same Get to a Multiply goes). The Tide is the same: a Get is read where it's wired. True
+        // when it changed the file; Reindex after it. As the web page's Doc.unshare.
+        public bool Unshare()
+        {
+            var changed = false;
+            foreach (var g in graphs.ToList())
+                if (UnshareIn(g)) changed = true;
+            return changed;
+        }
+
+        static bool IsGet(JValue n) => n != null && (n.Str("k") == "name" || n.Str("k") == "local" || n.Str("k") == "member");
+
+        bool UnshareIn(JValue g)
+        {
+            var nodes = g.Arr("nodes");
+            if (nodes == null) return false;
+            var byId = new Dictionary<int, JValue>();
+            foreach (var n in nodes.Items) if (n.IsObject && n.Wire("id") != 0) byId[n.Wire("id")] = n;
+            // A node's id -> who reads it, in the order they're found
+            var order = new List<int>();
+            var reads = new Dictionary<int, List<(JValue node, WirePath path, bool folding)>>();
+            void Read(int id, JValue node, WirePath path, bool folding)
+            {
+                if (!reads.TryGetValue(id, out var list))
+                {
+                    reads[id] = list = new List<(JValue, WirePath, bool)>();
+                    order.Add(id);
+                }
+                list.Add((node, path, folding));
+            }
+            foreach (var n in nodes.Items.ToList())
+            {
+                if (!n.IsObject) continue;
+                var k = n.Str("k");
+                foreach (var p in GraphPorts.Of(n))
+                {
+                    if (!p.Input || p.Exec || p.Path == null) continue;
+                    var w = p.Path.Get(n);
+                    if (w == 0) continue;
+                    var one = p.Path.Parts.Length == 1;
+                    var folding = (GraphSchema.Titled(k) && one && p.Path.Key == "target") || (k == "member" && !n.Flag("shorthand") && one && p.Path.Key == "object");
+                    Read(w, n, p.Path, folding);
+                }
+            }
+            if (g.Wire("root") != 0) Read(g.Wire("root"), null, null, false);
+            var changed = false;
+            foreach (var id in order)
+            {
+                var list = reads[id];
+                if (!byId.TryGetValue(id, out var x) || !IsGet(x) || list.Count < 2) continue;
+                var folding = list.Where(r => r.folding).ToList();
+                if (folding.Count == 0) continue;
+                // (read by these alone, the first keeps it)
+                foreach (var r in folding.Count == list.Count ? folding.Skip(1) : folding)
+                {
+                    r.path.Set(r.node, CloneGet(g, x, byId).Wire("id"));
+                    changed = true;
+                }
+            }
+            return changed;
+        }
+
+        // A copy of a Get, and of the Gets of its path (a member's object), in the same graph
+        JValue CloneGet(JValue g, JValue x, Dictionary<int, JValue> byId, int depth = 0)
+        {
+            var k = x.Str("k");
+            var order = GraphSchema.NodeOrder(k);
+            var copy = JValue.NewObject();
+            copy.Set("id", JValue.Of(NewId()));
+            copy.Set("k", JValue.Of(k));
+            copy.Set("x", x.Get("x")?.Clone() ?? JValue.Of(0));
+            copy.Set("y", x.Get("y")?.Clone() ?? JValue.Of(0));
+            for (var i = 0; i < x.Keys.Count; i++)
+            {
+                var key = x.Keys[i];
+                if (key == "id" || key == "k" || key == "x" || key == "y" || key == "object") continue;
+                copy.Set(key, x.Values[i].Clone(), order);
+            }
+            var of = k == "member" && !x.Flag("shorthand") ? x.Wire("object") : 0;
+            if (of != 0)
+            {
+                var o = byId.TryGetValue(of, out var found) ? found : null;
+                new WirePath("object").Set(copy, IsGet(o) && depth < 64 ? CloneGet(g, o, byId, depth + 1).Wire("id") : of);
+            }
+            Nodes(g).Items.Add(copy);
+            return copy;
         }
 
         void Add(JValue v, GraphRole role, JValue list, JValue owner, JValue graph = null, GraphSlot slot = default)
@@ -244,6 +339,7 @@ namespace Tide.Editor
             if (g == null || !g.IsObject) return;
             var nodes = g.Arr("nodes");
             if (nodes != null) foreach (var n in nodes.Items) Add(n, GraphRole.Node, nodes, owner, g, slot);
+            if (nodes != null && nodes.Items.Count > 0) graphs.Add(g);
             var notes = g.Arr("notes");
             if (notes != null) foreach (var n in notes.Items) Add(n, GraphRole.Note, notes, owner, g, slot);
         }

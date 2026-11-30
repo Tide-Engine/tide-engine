@@ -1197,9 +1197,9 @@ public class GraphTests
         Assert.IsNull(window.Doc.Find(cond.Wire("id")), "what was typed is gone with it");
         Assert.AreEqual("pick…", frame.Views[@if.Wire("id")].Q("in:cond").Q<Button>("pick").text);
         Assert.AreEqual("bool", frame.Wanted(@if, new WirePath("cond")), "a condition takes true or false");
-        // A path typed is a Get for each part, left to right before the input (Get count, its digits, their first),
-        // wired; the Get that was there stays, unwired, as Blueprint leaves it. A '-' before a number is a node of
-        // its own in the file, as tidec writes it, typed in the input.
+        // A path typed is a node for each part in the file (count, its digits, their first), drawn as one Get,
+        // count.digits.first, before the input, wired; the Get that was there stays, unwired, as Blueprint leaves
+        // it. A '-' before a number is a node of its own in the file, as tidec writes it, typed in the input.
         frame.TypeInto(call, new WirePath("args", 0), "count.digits.first", frame.Views[eval.Wire("id")]);
         var leaf = GraphDocument.NodeIn(graph, call.Arr("args").Items[0].Number > 0 ? (int)call.Arr("args").Items[0].Number : 0);
         Assert.AreEqual("member", leaf.Str("k"));
@@ -1211,13 +1211,13 @@ public class GraphTests
         Assert.IsNotNull(window.Doc.Find(read.Wire("id")), "the Get that was there stays");
         Assert.IsTrue(frame.Views[read.Wire("id")].ClassListContains("tg-node--unreached"), "read by nothing, it's faded");
         Assert.IsNull(frame.ShownIn(leaf.Wire("id")), "a variable's field is no chip");
-        foreach (var part in new[] { counted, digits, leaf }) Assert.IsTrue(frame.Views[part.Wire("id")].ClassListContains("tg-get"), part.Str("member") ?? part.Str("name"));
-        Assert.Less(counted.Get("x").Number, digits.Get("x").Number, "left to right");
-        Assert.Less(digits.Get("x").Number, leaf.Get("x").Number);
+        var drawnPath = frame.Views[leaf.Wire("id")];
+        Assert.IsTrue(drawnPath.ClassListContains("tg-get"));
+        Assert.AreEqual("count.digits.first", drawnPath.Q<Label>(className: "tg-get-name").text, "a path of variables is one Get");
+        Assert.IsNull(drawnPath.Q("in:object"), "with no Target pin: it starts at a variable");
+        foreach (var part in new[] { counted, digits }) Assert.IsTrue(frame.Hidden.Contains(part.Wire("id")) && frame.Chained.Contains(part.Wire("id")), part.Str("member") ?? part.Str("name"));
         Assert.Less(leaf.Get("x").Number, eval.Get("x").Number, "before the input");
-        Assert.AreEqual(GraphNodeView.TargetWord, frame.Views[digits.Wire("id")].Q("in:object").Q<PortView>().Port.Label, "a field's Target pin");
-        Assert.AreSame(frame.Views[counted.Wire("id")].DataOut, frame.SourcePin(digits.Wire("object")), "wired from the Get of count");
-        Assert.AreEqual(6, frame.Views.Count, "the call, the if, the Get that was there and the three");
+        Assert.AreEqual(4, frame.Views.Count, "the call, the if, the Get that was there and the path's");
         var nodes = GraphDocument.Nodes(graph).Items.Count;
         frame.TypeInto(call, new WirePath("args", 0), "-3", frame.Views[eval.Wire("id")]);
         var minus = GraphDocument.NodeIn(graph, call.Arr("args").Items[0].Number > 0 ? (int)call.Arr("args").Items[0].Number : 0);
@@ -1228,7 +1228,7 @@ public class GraphTests
         Assert.AreEqual("-3", frame.Views[eval.Wire("id")].Q("in:args.0").Q<TextField>("typed").value);
         // The Gets read by nothing, deleted
         board.SelectNode(frame, read.Wire("id"), false);
-        foreach (var part in new[] { counted, digits, leaf }) board.SelectNode(frame, part.Wire("id"), true);
+        board.SelectNode(frame, leaf.Wire("id"), true);
         board.DeleteSelection();
         frame = board.Frame(f);
         Assert.AreEqual(nodes - 2, GraphDocument.Nodes(graph).Items.Count);
@@ -1804,19 +1804,19 @@ public class GraphTests
         GraphNodeView View(int id) => board.Frame(5).Views[id];
         JValue Node(int id) => GraphDocument.NodeIn(board.Frame(5).Graph, id);
 
-        // The ×, on the Target of what a Set changes (Set phase, its Target a Get of wobble): its tooltip says what
-        // it does; the wire goes, the Get stays
-        var target = View(13).Q("in:object");
+        // The ×, on an input a Get is wired into (Add's b, from wobble.frequency): its tooltip says what it does; the
+        // wire goes, the Get stays. What a Set changes is all in its title, with no input to empty.
         Assert.IsNull(View(13).Q("in:target"), "what it changes is in its title, no row");
-        Assert.AreEqual("phase", View(13).Q<Button>("changes").text);
-        var x = target.Q<Button>("empty");
+        Assert.IsNull(View(13).Q("in:object"), "nor its Target: a path of variables");
+        Assert.AreEqual("wobble.phase", View(13).Q<Button>("changes").text);
+        var x = View(12).Q("in:rhs").Q<Button>("empty");
         Assert.IsNotNull(x, "a filled input has its ×");
-        StringAssert.Contains($"Empty '{GraphNodeView.TargetWord}'", x.tooltip);
+        StringAssert.Contains("Empty '", x.tooltip);
         GraphShots.Click(x);
-        Assert.AreEqual(0, Node(8).Wire("object"), "the × empties it");
-        Assert.IsNotNull(Node(7), "the Get wired in stays");
-        Assert.AreEqual(8, Node(13).Wire("target"), "and the Set still changes phase");
-        Assert.IsNull(View(13).Q("in:object").Q<Button>("empty"), "an empty input has no ×");
+        Assert.AreEqual(0, Node(12).Wire("rhs"), "the × empties it");
+        Assert.IsNotNull(Node(11), "the Get wired in stays");
+        Assert.AreEqual(10, Node(11).Wire("object"), "with its path");
+        Assert.IsNull(View(12).Q("in:rhs").Q<Button>("empty"), "an empty input has no ×");
         Undo.PerformUndo();
         Assert.AreEqual(text, window.Doc.Text, "undone");
 
@@ -1853,9 +1853,9 @@ public class GraphTests
     // ---------------------------------------------------------------------------------------------------------
     // Round four: full Blueprint (notes/visual-scripting.md)
 
-    // A variable is a Get node, compact, wired to any number of inputs; what never changes is in the pin; what a Set
-    // changes, read by it alone, is in its title (Set phase, its Target a Get of wobble), and stays a node wired into
-    // "what" when something else reads it too. Hovering a Get lights where its variable comes from and its other Gets.
+    // A variable is a Get node, compact, wired to any number of inputs, a path of variables one Get (wobble.frequency);
+    // what never changes is in the pin; what a Set changes is in its title (Set wobble.phase). Hovering a Get lights
+    // where its variable comes from and its other Gets.
     [Test]
     public void VariablesAreGetsWiredToAnyNumberOfInputs()
     {
@@ -1867,63 +1867,148 @@ public class GraphTests
         var frame = board.Frame(5);
         var text = window.Doc.Text;
         JValue Node(int id) => GraphDocument.NodeIn(board.Frame(5).Graph, id);
-        CollectionAssert.AreEquivalent(new[] { 7, 10, 11, 12, 13, 14, 16, 17, 18 }, frame.Views.Keys, "the Gets, what works out a value, the Sets");
-        CollectionAssert.AreEquivalent(new[] { 8, 9, 15 }, frame.Hidden, "what the Sets change and the number");
+        CollectionAssert.AreEquivalent(new[] { 11, 12, 13, 17, 18 }, frame.Views.Keys, "the Gets, what works out a value, the Sets");
+        CollectionAssert.AreEquivalent(new[] { 7, 8, 9, 10, 14, 15, 16 }, frame.Hidden, "what the Sets change, the variables in their paths and the number");
+        CollectionAssert.AreEquivalent(new[] { 7, 10, 14, 16 }, frame.Chained, "wobble, in each path's Get or Set");
         Assert.AreEqual(8, frame.Titles[13]);
         Assert.AreEqual(15, frame.Titles[18]);
-        // A Get: no title bar, its name and its pin; a field's with its Target pin on its left
-        var wobble = frame.Views[7];
-        Assert.IsTrue(wobble.ClassListContains("tg-get"));
-        Assert.IsNull(wobble.Q(className: "tg-node-head"), "no title bar");
-        Assert.AreEqual("wobble", wobble.Q<GraphName>("title").Value);
-        Assert.IsNotNull(wobble.DataOut);
-        Assert.AreEqual(new Vector2(48 + 8 * "wobble".Length, 32), GraphNodeView.EstimateOf(Node(7), null, frame), "compact: one row, as tidec's layout measures it");
+        // A Get: no title bar, its path and its pin; a path of variables is one Get, with no Target pin
         var frequency = frame.Views[11];
         Assert.IsTrue(frequency.ClassListContains("tg-get"));
-        Assert.AreEqual("frequency", frequency.Q<GraphName>("title").Value);
-        Assert.AreEqual(GraphNodeView.TargetWord, frequency.Q("in:object").Q<PortView>().Port.Label);
-        Assert.AreEqual(GraphNodeView.TargetWord, frequency.Q("in:object").Q<Label>(className: "tg-port-label").text, "its Target pin says so beside it");
-        Assert.AreEqual(new Vector2(48 + 8 * "frequency".Length + 60, 32), GraphNodeView.EstimateOf(Node(11), null, frame));
-        Assert.AreSame(frame.Views[10].DataOut, frame.SourcePin(Node(11).Wire("object")), "its Target wired from a Get of wobble");
+        Assert.IsFalse(frequency.ClassListContains("tg-get-member"));
+        Assert.IsNull(frequency.Q(className: "tg-node-head"), "no title bar");
+        Assert.AreEqual("wobble.frequency", frequency.Q<Label>(className: "tg-get-name").text);
+        Assert.IsNull(frequency.Q("in:object"), "no Target: it starts at a variable");
+        Assert.IsNotNull(frequency.DataOut);
+        Assert.AreEqual(new Vector2(Mathf.Max(48 + 8 * "frequency".Length + 60, 48 + 8 * "wobble.frequency".Length), 32), GraphNodeView.EstimateOf(Node(11), null, frame), "compact: one row, as Doc.sizes measures it");
         Assert.AreEqual("1.5", frame.Views[12].Q("in:lhs").Q<TextField>("typed").value, "a number is in the pin");
-        // Set phase: what it changes in its title, what that's a field of its Target
+        // Set wobble.phase: the whole path in its title, no Target row
         var set = frame.Views[13];
         Assert.AreEqual(GraphSchema.Spec("assign").Title, set.Q<Label>(className: "tg-node-title").text);
-        Assert.AreEqual("phase", set.Q<Button>("changes").text);
+        Assert.AreEqual("wobble.phase", set.Q<Button>("changes").text);
         Assert.IsNull(set.Q("in:target"), "no row for what it changes");
-        Assert.AreEqual(GraphNodeView.TargetWord, set.Q("in:object").Q<Label>(className: "tg-port-label").text);
-        var targetPin = set.Q("in:object").Q<PortView>();
-        Assert.AreEqual(8, targetPin.Port.Node, "the Target is of what it changes");
-        Assert.IsTrue(targetPin.Connected);
+        Assert.IsNull(set.Q("in:object"), "nor for what it's a field of");
         Assert.AreEqual("=", set.Q("in:value").Q<Button>("op").text, "the operator stays, then the value");
         // One Get wired to a second input: dragged again from its pin, which keeps its first wire
-        Assert.IsTrue(board.Connect(wobble.DataOut, frame.Views[18].Input("value"), out var why), why);
+        Assert.IsTrue(board.Connect(frequency.DataOut, frame.Views[18].Input("value"), out var why), why);
         frame = board.Frame(5);
-        Assert.AreEqual(7, Node(18).Wire("value"));
-        Assert.AreEqual(7, Node(8).Wire("object"), "its first wire stays");
-        Assert.AreEqual(2, frame.Readers[7].Count);
-        Assert.IsTrue(frame.Views.ContainsKey(7), "a Get read twice is one node");
-        Assert.AreEqual("system Spin(mut Wobble wobble) {\n    wobble.phase = 1.5 + wobble.frequency;\n    wobble.frequency = wobble;\n}", SystemText(window.Doc));
+        Assert.AreEqual(11, Node(18).Wire("value"));
+        Assert.AreEqual(11, Node(12).Wire("rhs"), "its first wire stays");
+        Assert.AreEqual(2, frame.Readers[11].Count);
+        Assert.IsTrue(frame.Views.ContainsKey(11), "a Get read twice is one node");
+        Assert.AreEqual("system Spin(mut Wobble wobble) {\n    wobble.phase = 1.5 + wobble.frequency;\n    wobble.frequency = wobble.frequency;\n}", SystemText(window.Doc));
         Undo.PerformUndo();
         Assert.AreEqual(text, window.Doc.Text, "one edit, undone");
-        // Hovering a Get lights the variable's row and its other Gets, not a field's
+        // Hovering a Get lights the variable's row and its other Gets: a path's start is its variable
         frame = board.Frame(5);
         frame.Light("wobble", 0, true);
-        foreach (var id in new[] { 7, 10, 14, 16 }) Assert.IsTrue(frame.Views[id].ClassListContains("tg-lit"), $"Get {id} is lit");
+        foreach (var id in new[] { 11, 17 }) Assert.IsTrue(frame.Views[id].ClassListContains("tg-lit"), $"Get {id} is lit");
+        Assert.IsTrue(frame.Views[13].Q<Button>("changes").ClassListContains("tg-lit"), "and what a Set changes from it");
         Assert.IsTrue(frame.Entry.RowOf("wobble").ClassListContains("tg-lit"), "and where it comes from");
-        Assert.IsFalse(frame.Views[11].ClassListContains("tg-lit"), "a field's Get is its own");
         frame.Light("wobble", 0, false);
-        Assert.IsFalse(frame.Views[7].ClassListContains("tg-lit"));
-        // What a Set changes, read by another node too, is a node of its own, wired into "what"
+        Assert.IsFalse(frame.Views[11].ClassListContains("tg-lit"));
+        window.Close();
+    }
+
+    // A Set's target is read by it alone (owner, 2026-11-30): wired to another input as well, the Set gets a Get of
+    // its own after the edit, so it keeps its title ("Set wobble.phase"); unwired from the other again, it's still so.
+    // The Tide is the same throughout.
+    [Test]
+    public void ASetKeepsItsTitleWhenItsTargetIsReadElsewhere()
+    {
+        NeedTidec();
+        var path = Write("KeepsShape.tidegraph", SpinFile);
+        using var logged = new Logged();
+        var window = TideGraphWindow.Open(path);
+        var board = window.Board;
+        var text = window.Doc.Text;
+        JValue Node(int id) => GraphDocument.NodeIn(board.Frame(5).Graph, id);
+        var before = SystemText(window.Doc);
         window.Edit("Read it twice", () => Node(12).Set("lhs", JValue.Of(8)), 5);
-        frame = board.Frame(5);
-        Assert.IsFalse(frame.Titles.ContainsKey(13));
-        Assert.IsTrue(frame.Views.ContainsKey(8), "a Get of phase");
-        Assert.IsNotNull(frame.Views[13].Q("in:target"), "wired into what the Set changes");
+        var frame = board.Frame(5);
+        Assert.AreEqual(8, Node(12).Wire("lhs"), "the other reader keeps what was wired");
+        Assert.AreNotEqual(8, Node(13).Wire("target"), "the Set has a Get of its own");
+        Assert.AreNotEqual(Node(8).Wire("object"), Node(Node(13).Wire("target")).Wire("object"), "its path is its own too");
+        Assert.IsTrue(frame.Titles.ContainsKey(13), "and keeps its title");
+        Assert.AreEqual("wobble.phase", frame.Views[13].Q<Button>("changes").text);
+        Assert.IsNull(frame.Views[13].Q("in:target"));
+        Assert.IsTrue(frame.Views.ContainsKey(8), "the other reads a Get, wobble.phase");
+        Assert.AreEqual("wobble.phase", frame.Views[8].Q<Label>(className: "tg-get-name").text);
         Assert.AreSame(frame.Views[8].DataOut, frame.SourcePin(8));
-        Assert.IsNull(frame.Views[13].Q<Button>("changes"));
+        Assert.AreEqual(before.Replace("1.5 + wobble.frequency", "wobble.phase + wobble.frequency"), SystemText(window.Doc), "the same Tide but what was wired");
+        Assert.IsFalse(window.Doc.Unshare(), "nothing more to do");
+        // Unwired from the other again: the Set is as it was
+        var own = Node(13).Wire("target");
+        window.Edit("Read it once", () => Node(12).Set("lhs", JValue.Null()), 5);
+        frame = board.Frame(5);
+        Assert.AreEqual(own, Node(13).Wire("target"));
+        Assert.AreEqual("wobble.phase", frame.Views[13].Q<Button>("changes").text, "Set wobble.phase still");
+        Assert.IsTrue(frame.Views.ContainsKey(8), "the other Get stays, unwired");
         Undo.PerformUndo();
-        Assert.AreEqual(text, window.Doc.Text);
+        Undo.PerformUndo();
+        Assert.AreEqual(text, window.Doc.Text, "undone");
+        window.Close();
+    }
+
+    // A path of variables is one Get (ball.position.x), titled by it, with one pin; a path from what's worked out
+    // keeps a Target pin, on its innermost member's object; a Set of a path is titled by all of it; constants still
+    // go in their input (Math.PI)
+    [Test]
+    public void APathOfVariablesIsOneGet()
+    {
+        NeedTidec();
+        var b = new Body("float");
+        b.Function.Arr("params").Items.Add(b.Doc.NewParam("Ball", "ball"));
+        var ball = b.N("name", "name", "ball");
+        var position = b.N("member", "object", ball, "member", "position");
+        var x = b.N("member", "object", position, "member", "x");
+        var made = b.N("call", "name", "Make", "args", new int[0]);
+        var size = b.N("member", "object", made, "member", "size");
+        var y = b.N("member", "object", size, "member", "y");
+        var sum = b.N("binary", "op", "+", "lhs", x, "rhs", y);
+        var times = b.N("binary", "op", "*", "lhs", sum, "rhs", b.N("member", "object", b.N("name", "name", "Math"), "member", "PI"));
+        var set = b.N("assign", "op", "=", "target", b.N("member", "object", b.N("member", "object", b.N("name", "name", "ball"), "member", "position"), "member", "z"), "value", b.N("int", "text", "1"));
+        var ret = b.N("return", "value", times);
+        b.Run(set, ret);
+        b.Doc.Reindex();
+        var path = Write("Paths.tidegraph", b.Doc.Text);
+        using var logged = new Logged();
+        var window = TideGraphWindow.Open(path);
+        var frame = window.Board.Frame(b.Function.Wire("id"));
+        CollectionAssert.IsSubsetOf(new[] { ball, position, size }, frame.Chained);
+        Assert.IsFalse(frame.Views.ContainsKey(ball) || frame.Views.ContainsKey(position), "in the Get of x");
+        var get = frame.Views[x];
+        Assert.AreEqual("ball.position.x", get.Q<Label>(className: "tg-get-name").text);
+        Assert.IsNull(get.Q("in:object"), "one pin");
+        Assert.AreEqual(1, get.Ports.Count);
+        // From what's worked out: Make().size.y is one Get, size.y, its Target the innermost member's object
+        var worked = frame.Views[y];
+        Assert.AreEqual("size.y", worked.Q<Label>(className: "tg-get-name").text);
+        Assert.IsTrue(worked.ClassListContains("tg-get-member"));
+        var target = worked.Q("in:object").Q<PortView>();
+        Assert.AreEqual(size, target.Port.Node, "on size's object");
+        Assert.AreEqual(GraphNodeView.TargetWord, target.Port.Label);
+        Assert.IsTrue(target.Connected);
+        Assert.AreSame(frame.ViewOf(made)?.DataOut, frame.SourcePin(made), "wired from the call");
+        // A constant is still in its input; a Set of a path says all of it
+        Assert.IsFalse(frame.Chained.Contains(GraphDocument.NodeIn(frame.Graph, b.Node(times).Wire("rhs")).Wire("object")), "Math is a name in the input");
+        Assert.IsNotNull(frame.Views[times].Q("in:rhs").Q("chip"), "Math.PI in its input");
+        Assert.AreEqual("ball.position.z", frame.Views[set].Q<Button>("changes").text);
+        Assert.IsNull(frame.Views[set].Q("in:object"), "no Target row");
+        StringAssert.Contains("ball.position.z = 1;\n    return (ball.position.x + Make().size.y) * Math.PI;", Lower(window.Doc));
+        window.Close();
+    }
+
+    // The path in a Set's title opens the picker of what can be changed
+    [Test]
+    public void WhatASetChangesOpensThePickerOfWhatCanBeChanged()
+    {
+        NeedTidec();
+        var path = Write("GetsPicker.tidegraph", SpinFile);
+        using var logged = new Logged();
+        var window = TideGraphWindow.Open(path);
+        var board = window.Board;
+        var text = window.Doc.Text;
         // The name in its title opens the picker of what can be changed
         GraphShots.Click(board.Frame(5).Views[13].Q<Button>("changes"));
         var picker = window.Popup as GraphValuePicker;
@@ -2082,7 +2167,7 @@ public class GraphTests
         var frame = board.Frame(5);
         // Offered on what's worked out, not on a Get
         Assert.IsTrue(GraphMenu.ForPin(frame.Views[12].DataOut).Any(o => o.Title == GraphMenu.KeepLocalWord), "the sum's pin");
-        Assert.IsFalse(GraphMenu.ForPin(frame.Views[7].DataOut).Any(o => o.Title == GraphMenu.KeepLocalWord), "a Get's is a variable already");
+        Assert.IsFalse(GraphMenu.ForPin(frame.Views[11].DataOut).Any(o => o.Title == GraphMenu.KeepLocalWord), "a Get's is a variable already");
         // Read by both Sets
         Assert.IsTrue(board.Connect(frame.Views[12].DataOut, board.Frame(5).Views[18].Input("value"), out var why), why);
         var wired = window.Doc.Text;

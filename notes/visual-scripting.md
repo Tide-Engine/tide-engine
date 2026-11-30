@@ -1420,3 +1420,28 @@ one read ("can these become one node?"). Built (my picks within those, Provision
   playground's graph tests (8) on the web build's tidels.
 - Not there: a Get of a path can't be split back into a Get of the variable and a member with a Target (delete it and
   drag from the variable's pin instead).
+Unity:
+
+- `GraphSchema.Chained(k)` reads the schema's `inline.chained`. `GraphFrame.Classify` mirrors `Doc.analyse`: a name
+  (not a capital one), local or member read once, as a non-shorthand member's `object`, is `Chained` (and `Hidden`),
+  and a path member doesn't fold through a chained object. `GraphFrame.PathChain(n)` is `Doc.chainStart`/`chainOf`:
+  the path's words, its start (for lighting) and the member whose object is wired in as the Target (null from a
+  variable).
+- `GraphNodeView.BuildGet` draws a chained member as one Get titled by the whole path (`ball.position.x`, a plain
+  label: no rename in place), with no Target pin, or with one on the innermost member's object where the path starts
+  from what's worked out (`size.y` of `Make()`); `tg-get-member` only then. `GetSize` takes the path's width
+  (`Doc.sizes`). A titled Set's button says the whole path ("Set transform.localScale"), lights with its start, and
+  has a Target row only where the path starts from what's worked out.
+- `GraphDocument.Unshare()` (`UnshareIn`, `CloneGet`) is `Doc.unshare`, run by `TideGraphWindow.Edit` after every
+  edit (then a Reindex), so a Set's target and a member's object are read by it alone.
+- Tests: `VariablesAreGetsWiredToAnyNumberOfInputs` (spin: Gets `wobble.frequency`/`wobble.phase`, `Set
+  wobble.phase` with no Target row), `ASetKeepsItsTitleWhenItsTargetIsReadElsewhere` (wired to an Add's input too,
+  the Set gets its own Get path and keeps its title, same Tide; unwired again, still so),
+  `APathOfVariablesIsOneGet` (`ball.position.x` one pin, `Make().size.y` a Target on size's object, `Math.PI` still
+  in its input, `Set ball.position.z`), `WhatASetChangesOpensThePickerOfWhatCanBeChanged` (split from the first);
+  `AnInputIsEmptiedByItsXByDeleteAndFromItsMenu`, the editor story's typed path and `GraphLanguageTests`' `ball.hits`
+  updated. `TheBoardDrawsWhatThePageDraws` checks the regenerated `test/drawn/*.json`.
+- Run (2026-11-30, Unity 6000.6.0f1, this checkout's debug tidec/tidels): the three graph fixtures under
+  `-batchmode -nographics`, 66 of 70 passed and the 4 that need a graphics device skipped; those 4
+  (`TheBoardDrawsWhatThePageDraws` against the regenerated drawn files, both pointer tests, `ThePanelsRowsLineUp`) on
+  a desktop of their own (`hidden-desktop.ps1`), 4 of 4.

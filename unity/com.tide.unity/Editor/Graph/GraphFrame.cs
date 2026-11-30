@@ -29,6 +29,9 @@ namespace Tide.Editor
         internal readonly HashSet<int> Hidden = new HashSet<int>();
         // A Set (or a step) whose title says what it changes: its id, to what it changes (Hidden too)
         internal readonly Dictionary<int, int> Titles = new Dictionary<int, int>();
+        // A variable read by a member alone, as what it's a member of, is in that member's Get (Hidden too): transform
+        // and localRotation are one Get, transform.localRotation (the schema's `inline.chained`)
+        internal readonly HashSet<int> Chained = new HashSet<int>();
         // Every node drawn as a node, whatever the schema's `inline` says: for a picture of a file as it was
         internal static bool DrawEveryNode;
         internal readonly Dictionary<string, GraphDocument.Read> Reads = new Dictionary<string, GraphDocument.Read>();
@@ -114,6 +117,7 @@ namespace Tide.Editor
             Absorbed.Clear();
             Hidden.Clear();
             Titles.Clear();
+            Chained.Clear();
             Reads.Clear();
             readNames.Clear();
             readLocals.Clear();
@@ -166,26 +170,43 @@ namespace Tide.Editor
             }
             // Shown in the input that reads it, as tidec's layout folds it (graph_layout_fold): read by one input
             // of a node, and a literal; a name in PascalCase or FULL_CASE (a type, a namespace, a constant); a member
-            // of what is itself shown there (or of nothing: a shorthand); a '-' over a number. A variable is a Get.
+            // of what is itself shown there (or of nothing: a shorthand); a '-' over a number. A variable is a Get,
+            // and in the Get of a member that alone reads it, as what it's a member of (Chained).
+            bool Chains(JValue n)
+            {
+                var id = n.Wire("id");
+                var k = n.Str("k");
+                if (Count(id) != 1 || !GraphSchema.Chained(k) || (k == "name" && GraphSchema.IsNamed(n.Str("name")))) return false;
+                var (by, at) = Readers[id][0];
+                return by != ResultId && ById.TryGetValue(by, out var reader) && reader.Str("k") == "member" && !reader.Flag("shorthand") && at.Parts.Length == 1 && at.Key == "object";
+            }
             bool Folds(JValue n, int depth)
             {
                 var id = n.Wire("id");
                 if (state.TryGetValue(id, out var known)) return known;
                 state[id] = false;
                 var how = Count(id) == 1 && Readers[id][0].node != ResultId && depth < 64 ? GraphSchema.Inline(n.Str("k")) : 0;
-                if (how == 0) return false;
-                var inputs = GraphPorts.DataWires(n).Where(w => w != 0).ToList();
-                var of = inputs.Count == 1 && ById.TryGetValue(inputs[0], out var found) ? found : null;
-                bool yes;
-                if (how == GraphSchema.InlineAlways) yes = inputs.Count == 0;
-                else if (how == GraphSchema.InlineNamed) yes = inputs.Count == 0 && GraphSchema.IsNamed(n.Str("name"));
-                else if (how == GraphSchema.InlinePath) yes = inputs.Count == 0 || (of != null && GraphSchema.Inline(of.Str("k")) != GraphSchema.InlineNegative && Folds(of, depth + 1));
-                else if (how == GraphSchema.InlineNegative) yes = n.Str("op") == "-" && of != null && (of.Str("k") == "int" || of.Str("k") == "float") && Folds(of, depth + 1);
-                // float2(16, -14): a vector or a colour whose arguments are all numbers shown there, none still to pick
-                // (a part with nothing in it is an input of a node of its own)
-                else
-                    yes = GraphSchema.InlineNumbersOf(n.Str("name")) && inputs.Count > 0 && (n.Arr("args")?.Items.All(a => JValue.AsId(a) != 0) ?? false) && inputs.All(w => ById.TryGetValue(w, out var arg)
-                        && (arg.Str("k") == "int" || arg.Str("k") == "float" || GraphSchema.Inline(arg.Str("k")) == GraphSchema.InlineNegative) && Folds(arg, depth + 1));
+                var yes = false;
+                if (how != 0)
+                {
+                    var inputs = GraphPorts.DataWires(n).Where(w => w != 0).ToList();
+                    var of = inputs.Count == 1 && ById.TryGetValue(inputs[0], out var found) ? found : null;
+                    if (how == GraphSchema.InlineAlways) yes = inputs.Count == 0;
+                    else if (how == GraphSchema.InlineNamed) yes = inputs.Count == 0 && GraphSchema.IsNamed(n.Str("name"));
+                    else if (how == GraphSchema.InlinePath)
+                        yes = inputs.Count == 0 || (of != null && GraphSchema.Inline(of.Str("k")) != GraphSchema.InlineNegative && Folds(of, depth + 1) && !Chained.Contains(inputs[0]));
+                    else if (how == GraphSchema.InlineNegative) yes = n.Str("op") == "-" && of != null && (of.Str("k") == "int" || of.Str("k") == "float") && Folds(of, depth + 1);
+                    // float2(16, -14): a vector or a colour whose arguments are all numbers shown there, none still to
+                    // pick (a part with nothing in it is an input of a node of its own)
+                    else
+                        yes = GraphSchema.InlineNumbersOf(n.Str("name")) && inputs.Count > 0 && (n.Arr("args")?.Items.All(a => JValue.AsId(a) != 0) ?? false) && inputs.All(w => ById.TryGetValue(w, out var arg)
+                            && (arg.Str("k") == "int" || arg.Str("k") == "float" || GraphSchema.Inline(arg.Str("k")) == GraphSchema.InlineNegative) && Folds(arg, depth + 1));
+                }
+                if (!yes && Chains(n))
+                {
+                    Chained.Add(id);
+                    yes = true;
+                }
                 state[id] = yes;
                 return yes;
             }
@@ -195,6 +216,26 @@ namespace Tide.Editor
 
         // What's shown in an input, when what's wired into it is: the node, else null
         internal JValue ShownIn(int from) => from != 0 && Hidden.Contains(from) && ById.TryGetValue(from, out var n) ? n : null;
+
+        // A Get's path of variables (transform.localRotation: `n` the member localRotation, its object transform in
+        // it, Chained): its words, where it starts (the variable, for what lights with it) and the member whose object
+        // is wired in as its Target (null when the path starts at a variable); null for a node whose object isn't in it
+        internal (string text, JValue target, JValue start)? PathChain(JValue n)
+        {
+            var of = n != null && n.Str("k") == "member" && !n.Flag("shorthand") ? n.Wire("object") : 0;
+            if (of == 0 || !Chained.Contains(of)) return null;
+            var parts = new List<string>();
+            var at = n;
+            for (var depth = 0; depth < 256; depth++)
+            {
+                var k = at.Str("k");
+                parts.Insert(0, k == "member" ? (at.Flag("shorthand") ? "." : "") + at.Str("member") : PartText(at));
+                var o = k == "member" && !at.Flag("shorthand") ? at.Wire("object") : 0;
+                if (o == 0 || !Chained.Contains(o) || !ById.TryGetValue(o, out var next)) return (string.Join(".", parts).Replace("..", "."), o != 0 ? at : null, at);
+                at = next;
+            }
+            return (string.Join(".", parts), null, at);
+        }
 
         // What a value shown in an input is made of, from where it starts: wobble, then .phase
         internal List<JValue> PathOf(JValue leaf)

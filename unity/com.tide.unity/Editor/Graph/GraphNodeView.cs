@@ -257,6 +257,10 @@ namespace Tide.Editor
             var text = k == "member" ? n.Str("member") : k == "local" ? (frame != null && frame.ById.TryGetValue(n.Wire("ref"), out var d) ? GraphSchema.LocalName(d) : "local") : k == "this" ? GraphFrame.SelfWord : n.Str("name");
             // As tidec's layout measures one (graph_layout_measure): its name, and a field's Target pin with its word
             var width = 48f + Mathf.Min(200, 8 * (text?.Length ?? 4));
+            // A path of variables in one Get (transform.localRotation): all of it, and a Target pin where what it
+            // starts from is worked out (Doc.sizes)
+            var chain = frame?.PathChain(n);
+            if (chain != null) return new Vector2(Mathf.Max(width + 60, 48f + Mathf.Min(200, 8 * chain.Value.text.Length) + (chain.Value.target != null ? 60 : 0)), 32);
             if (k == "member" && !n.Flag("shorthand"))
             {
                 width += 60;
@@ -335,7 +339,9 @@ namespace Tide.Editor
             var knot = Call == null && k == "reroute";
             EnableInClassList("tg-get", get);
             EnableInClassList("tg-knot", knot);
-            EnableInClassList("tg-get-member", get && k == "member" && !n.Flag("shorthand"));
+            // (a path of variables in one Get has a Target pin only where it starts from what's worked out)
+            var chained = get ? Frame.PathChain(n) : null;
+            EnableInClassList("tg-get-member", get && k == "member" && !n.Flag("shorthand") && (chained == null || chained.Value.target != null));
             EnableInClassList("tg-chipnode", false);
             EnableInClassList("tg-exec", false);
             style.backgroundColor = StyleKeyword.Null;
@@ -787,17 +793,22 @@ namespace Tide.Editor
             // What a Set or a step changes, when it's read by it alone, is in its title: "Set score"; a field's
             // Target, what it's a field of, is the first row
             GraphPort targetPort = null, ofTarget = null;
+            JValue ofNode = null;
             if (Call == null && Frame.Titles.TryGetValue(Id, out var target) && Frame.ById.TryGetValue(target, out var changed))
             {
                 changes = changed;
                 changesKey = spec.Inputs.FirstOrDefault();
                 targetPort = ins.FirstOrDefault(p => p.Path.Parts.Length == 1 && p.Path.Key == changesKey);
-                if (changed.Str("k") == "member" && !changed.Flag("shorthand"))
-                    ofTarget = GraphPorts.Of(changed).First(q => q.Input && !q.Exec && q.Path?.Key == "object");
+                // (a path of variables is all in the title, Set transform.localScale; one that starts from what's
+                // worked out has that as its Target)
+                var chain = Frame.PathChain(changed);
+                ofNode = chain != null ? chain.Value.target : changed.Str("k") == "member" && !changed.Flag("shorthand") ? changed : null;
+                if (ofNode != null)
+                    ofTarget = GraphPorts.Of(ofNode).First(q => q.Input && !q.Exec && q.Path?.Key == "object");
                 if (ofTarget != null) ofTarget.Label = TargetWord;
             }
             var rowInputs = new List<(JValue owner, GraphPort port)>();
-            if (ofTarget != null) rowInputs.Add((changes, ofTarget));
+            if (ofTarget != null) rowInputs.Add((ofNode, ofTarget));
             foreach (var p in ins)
                 if (p != targetPort && !(objectShown && p == objectPort)) rowInputs.Add((OwnerOf(p, n), p));
             // A value made of one other with nothing else to set: its input on the title's row, one line in all
@@ -1158,7 +1169,11 @@ namespace Tide.Editor
         {
             var path = new WirePath(changesKey);
             var ck = changes.Str("k");
-            var what = ck == "member" ? (changes.Flag("shorthand") ? "." : "") + changes.Str("member") : Frame.TextOf(changes);
+            // A path of variables is said whole (transform.localScale), and lights with where it starts
+            var chain = Frame.PathChain(changes);
+            var what = chain != null ? chain.Value.text : ck == "member" ? (changes.Flag("shorthand") ? "." : "") + changes.Str("member") : Frame.TextOf(changes);
+            var lit = chain != null ? chain.Value.start : changes;
+            ck = lit.Str("k");
             Button b = null;
             b = GraphLook.Plain(() => Frame.Board.PickValue(Frame, owner, path, LabelOf(Window.Checked, owner, path, "what"), b), "tg-set-target");
             b.text = what ?? "?";
@@ -1168,8 +1183,8 @@ namespace Tide.Editor
             var c = GraphSchema.TypeColor(type) ?? GraphSchema.Look("muted", Frame.Board.Light);
             b.style.borderBottomColor = GraphLook.Fade(c, 0.8f);
             // What it changes is lit with the variable's Gets and where it comes from
-            var variable = ck == "name" && Frame.Reads.ContainsKey(changes.Str("name") ?? "") ? changes.Str("name") : null;
-            var local = ck == "local" ? changes.Wire("ref") : 0;
+            var variable = ck == "name" && Frame.Reads.ContainsKey(lit.Str("name") ?? "") ? lit.Str("name") : null;
+            var local = ck == "local" ? lit.Wire("ref") : 0;
             if (variable != null || local != 0)
             {
                 Reads.Add(((variable, local), b));
@@ -1414,7 +1429,16 @@ namespace Tide.Editor
             Add(Head);
             var ports = GraphPorts.Of(n);
             var items = new List<VisualElement>();
-            if (k == "member" && !n.Flag("shorthand"))
+            // A path of variables is one Get (transform.localRotation), with a Target pin only where it starts from
+            // what's worked out: on the innermost member's object
+            var chain = Frame.PathChain(n);
+            if (chain != null && chain.Value.target != null)
+            {
+                var of = GraphPorts.Of(chain.Value.target).First(p => p.Input && !p.Exec && p.Path?.Key == "object");
+                of.Label = TargetWord;
+                items.Add(InputRow(chain.Value.target, of, null, null));
+            }
+            else if (chain == null && k == "member" && !n.Flag("shorthand"))
             {
                 var of = ports.First(p => p.Input && !p.Exec && p.Path?.Key == "object");
                 of.Label = TargetWord;
@@ -1423,8 +1447,18 @@ namespace Tide.Editor
             string variable = null;
             var local = 0;
             var text = k == "member" ? (n.Flag("shorthand") ? "." : "") + n.Str("member") : Frame.TextOf(n);
+            if (chain != null)
+            {
+                getName = GraphLook.Text(chain.Value.text, "tg-get-name");
+                var start = chain.Value.start;
+                if (start.Str("k") == "name" && Frame.Reads.ContainsKey(start.Str("name") ?? "")) variable = start.Str("name");
+                else if (start.Str("k") == "local") local = start.Wire("ref");
+                k = null;
+            }
             switch (k)
             {
+                case null:
+                    break;
                 case "name":
                 {
                     var order = GraphSchema.NodeOrder(k);

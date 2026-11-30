@@ -249,6 +249,8 @@ namespace Tide.Editor
             var before = Board?.FramesBefore();
             change();
             Doc.Reindex();
+            // (a Set's target and a member's object are each read by it alone: another reader gets a Get of its own)
+            if (Doc.Unshare()) Doc.Reindex();
             Board?.KeepClear(before);
             state.json = Doc.Text;
             Board?.Changed(owners);
