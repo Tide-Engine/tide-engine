@@ -89,7 +89,7 @@ namespace Tide.Editor
             public readonly Dictionary<string, (string control, string help)> ValueControls = new Dictionary<string, (string, string)>();
             public string ChoiceHelp;
             public readonly Dictionary<string, int> Inline = new Dictionary<string, int>();
-            public readonly HashSet<string> InlineNumbersOf = new HashSet<string>(), Titled = new HashSet<string>();
+            public readonly HashSet<string> InlineNumbersOf = new HashSet<string>(), Titled = new HashSet<string>(), Chained = new HashSet<string>();
             public readonly Dictionary<string, Info> AssignInfo = new Dictionary<string, Info>();
             public string InlineAbout;
             public string[] TypeCommon = Array.Empty<string>(), Rules = Array.Empty<string>();
@@ -346,6 +346,7 @@ namespace Tide.Editor
             foreach (var k in Strings(inline?.Arr("numbers"))) s.Inline[k] = InlineNumbers;
             foreach (var k in Strings(inline?.Arr("named"))) s.Inline[k] = InlineNamed;
             foreach (var k in Strings(inline?.Arr("titled"))) s.Titled.Add(k);
+            foreach (var k in Strings(inline?.Arr("chained"))) s.Chained.Add(k);
             foreach (var name in Strings(inline?.Arr("numbersOf"))) s.InlineNumbersOf.Add(name);
             Infos(j.Get("operators")?.Get("assignInfo"), s.AssignInfo);
             return s;
@@ -437,6 +438,10 @@ namespace Tide.Editor
         // The kinds whose first input, a name or a member read by them alone, is in their title (`titled`): a Set
         // and a step, "Set score"
         public static bool Titled(string k) => k != null && S.Titled.Contains(k);
+
+        // The kinds that, read by a member alone as what it's a member of, are in that member's Get (`chained`:
+        // transform.localRotation, one Get with one pin)
+        public static bool Chained(string k) => k != null && S.Chained.Contains(k);
 
         // What a Set's operator is in words (operators.assignInfo): "becomes", "goes up by"; null where it has none
         public static string AssignWord(string op) => op != null && S.AssignInfo.TryGetValue(op, out var i) ? i.Label : null;
