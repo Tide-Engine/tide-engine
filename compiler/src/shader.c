@@ -3356,6 +3356,14 @@ static void put_binary(emit *em, const tok_kind op, const expr *l, const expr *r
         ex_as(em, l, floats ? as_float(lt) : lt);
         sb_printf(em->o, " %s ", op_text(op));
         ex_as(em, r, floats ? as_float(rt) : rt);
+    } else if (op == T_STAR && lt.kind == TY_QUATERNION) { // Math.Mul(a, b) or Math.Rotate(q, v), as on the CPU
+        const bool turns = rt.kind != TY_QUATERNION;
+        need(em, turns ? H_ROTATE_Q : H_MUL_Q);
+        sb_put(em->o, turns ? "tide_rotate_q(" : "tide_mul_q(");
+        ex(em, l);
+        sb_put(em->o, ", ");
+        ex_as(em, r, turns ? (type){TY_FLOAT3, NULL} : rt);
+        sb_put(em->o, ")");
     } else if (matrix_dim(lt) && op == T_SLASH) { // WGSL divides no matrix
         ex(em, l);
         sb_put(em->o, " * (1.0 / ");

@@ -1,0 +1,7 @@
+// expect: operator '*' can't be used with quaternion and float
+scene Main { }
+
+event(Spawned) Setup(with Main)
+{
+    var q = quaternion.identity * 2.0;
+}

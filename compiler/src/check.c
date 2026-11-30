@@ -12497,8 +12497,18 @@ static type binary_result(const program *prog, const tok_kind op, const type l, 
     case T_SLASH:
     case T_PERCENT: {
         if (l.kind == TY_QUATERNION || r.kind == TY_QUATERNION) {
-            diag_error(at, "operator %s can't be used with quaternions", op_str(op));
-            diag_note("combine rotations with Math.Mul(a, b) and rotate vectors with Math.Rotate(q, v)");
+            // a * b is Math.Mul(a, b), b's rotation then a's; q * v is Math.Rotate(q, v), the vector turned
+            if (op == T_STAR && l.kind == TY_QUATERNION && r.kind == TY_QUATERNION) return l;
+            if (op == T_STAR && l.kind == TY_QUATERNION && type_assignable((type){TY_FLOAT3, NULL}, r)) {
+                return (type){TY_FLOAT3, NULL};
+            }
+            diag_error(at, "operator %s can't be used with %s and %s", op_str(op), type_name(l), type_name(r));
+            if (op == T_STAR && r.kind == TY_QUATERNION && l.kind == TY_FLOAT3) {
+                diag_note("the rotation comes first: 'q * v' rotates the vector");
+            } else {
+                diag_note("'a * b' combines two rotations (b's, then a's) and 'q * v' rotates a float3; "
+                          "a quaternion has no other operators");
+            }
             return T_ERR;
         }
         // Matrices: + and - with the same type, * and / by a number.

@@ -3558,6 +3558,17 @@ static void gen_binary(gen *g, sb *o, const tok_kind op, expr *l, expr *r, const
     const type rt = r->type;
     const type float_t = {TY_FLOAT, NULL};
 
+    // A quaternion times a quaternion or a vector: Math.Mul(a, b) and Math.Rotate(q, v), the same functions
+    if (op == T_STAR && lt.kind == TY_QUATERNION) {
+        const bool turns = rt.kind != TY_QUATERNION;
+        sb_put(o, turns ? "tide_rotate_q(" : "tide_mul_q(");
+        gen_expr(g, o, l);
+        sb_put(o, ", ");
+        gen_as(g, o, r, turns ? (type){TY_FLOAT3, NULL} : rt);
+        sb_put(o, ")");
+        return;
+    }
+
     // Colors: channel by channel with another, or scaled by a number.
     if (result.kind == TY_COLOR) {
         if (lt.kind == TY_COLOR && rt.kind == TY_COLOR) {

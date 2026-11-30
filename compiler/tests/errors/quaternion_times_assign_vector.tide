@@ -1,0 +1,8 @@
+// expect: can't assign float3 to quaternion
+scene Main { }
+
+event(Spawned) Setup(with Main)
+{
+    mut var q = quaternion.identity;
+    q *= float3(1, 0, 0);
+}

@@ -1015,7 +1015,7 @@ float2 flat = trs.localPosition.xz;
 - `+ - * /` are component-wise on vectors, and `%` too on int vectors. A scalar widens to the vector's size, and int widens to float, so `v * 2 + 1` works.
 - An int vector converts to a float vector of the same size implicitly, like `int` to `float`.
 - Matrices support `+` and `-` with the same type, and `*` and `/` by a number. There's no `*` between matrices, or between a matrix and a vector; that's `Math.Mul`.
-- Quaternions have no operators: combine rotations with `Math.Mul` and rotate vectors with `Math.Rotate`.
+- A quaternion has one operator, `*` (owner, 2026-11-30). `a * b` with two quaternions is exactly `Math.Mul(a, b)`, the Hamilton product: `b`'s rotation, then `a`'s. `q * v` with a `float3` (or an `int3`, which widens) is exactly `Math.Rotate(q, v)`, the vector rotated. Both give the same bits as the calls, on the CPU and the GPU. `q *= r` is `q = q * r` for a quaternion `r`. Every other operator with a quaternion is an error: `+ - / %`, a quaternion by a number, and `v * q` with the vector first.
 - `<`, `<=`, `>` and `>=` work on scalars only. `==` and `!=` work on scalars, and on two vectors or two colors whole (Provisional, below).
 
 **Functions**

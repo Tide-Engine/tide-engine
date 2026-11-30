@@ -55,6 +55,10 @@ vert Blow(mut SkyVertex vertex, Wind wind)
     vertex.position = Math.Mul(flat, Math.Transform(Math.Mul(placed, Math.Mul(seen, moved)), pushed).xy)
                     + Math.Transform(float4x4.Scale(scale: wind.from), Math.Forward(aligned)).xy
                     + Math.Rotate(scalar, Math.Forward(named)).xy + Math.Right(whole).xy + Math.Up(degrees).xy * angle;
+    // '*' is Math.Mul and Math.Rotate, as on the CPU
+    mut quaternion turning = spin * eased;
+    turning *= aligned;
+    vertex.position += (turning * float3(vertex.position, 1)).xy;
 }
 
 // What's forgiving on the CPU is forgiving here, and gives a number where the CPU does

@@ -107,6 +107,13 @@ component Results
     quaternion degreeScalarEuler;
     quaternion degreeVectorEuler;
     quaternion degreeNamedEuler;
+    quaternion productOperator;  // a * b and q * v: Math.Mul and Math.Rotate, bit for bit
+    quaternion productCall;
+    quaternion productAssigned;
+    float3 turnedOperator;
+    float3 turnedCall;
+    float3 turnedInts;
+    float3 turnedIntsCall;
 }
 
 scene Main { }
@@ -238,4 +245,16 @@ system Compute(mut Body body, mut Results r)
     r.degreeScalarEuler = quaternion.Euler(30deg, 90deg, -45deg);
     r.degreeVectorEuler = quaternion.Euler(Math.Radians(float3(30, 90, -45)));
     r.degreeNamedEuler = quaternion.Euler(z: -45deg, x: 30deg, y: 90deg);
+
+    // '*' on quaternions is Math.Mul: b's rotation, then a's; and Math.Rotate for a vector
+    quaternion tilt = quaternion.Euler(0.3, -1.1, 0.7);
+    r.productOperator = tilt * body.initialEuler;
+    r.productCall = Math.Mul(tilt, body.initialEuler);
+    mut quaternion assigned = tilt;
+    assigned *= body.initialEuler;
+    r.productAssigned = assigned;
+    r.turnedOperator = tilt * body.position;
+    r.turnedCall = Math.Rotate(tilt, body.position);
+    r.turnedInts = tilt * body.cell.xyx;
+    r.turnedIntsCall = Math.Rotate(tilt, float3(body.cell.xyx));
 }

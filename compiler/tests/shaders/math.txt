@@ -542,6 +542,9 @@ fn ts_Blow(t_vertex: ptr<function, tt_SkyVertex>) {
     var t_moved: mat4x4f = (mat4x4f(vec4f(1.0, 0.0, 0.0, 0.0), vec4f(0.0, 1.0, 0.0, 0.0), vec4f(0.0, 0.0, 1.0, 0.0), vec4f(t_pushed, 1.0)) * tide_m4_from_m3(tide_inverse3(tide_m3_from_q(t_spin)), tide_block.tide_u1.xyz));
     var t_flat: mat2x2f = tide_inverse2(mat2x2f(tide_f(2.0), f32((-tide_i(1))), tide_f(1.0), tide_f(3.0)));
     (*t_vertex).m_position = (((((t_flat * ((t_placed * (t_seen * t_moved)) * vec4f(t_pushed, 1.0)).xyz.xy) + (tide_scaling(tide_block.tide_u1.xyz) * vec4f(tide_rotate_q(t_aligned, vec3f(0.0, 0.0, 1.0)), 1.0)).xyz.xy) + tide_rotate_q(t_scalar, tide_rotate_q(t_named, vec3f(0.0, 0.0, 1.0))).xy) + tide_rotate_q(t_whole, vec3f(1.0, 0.0, 0.0)).xy) + (tide_rotate_q(t_degrees, vec3f(0.0, 1.0, 0.0)).xy * t_angle));
+    var t_turning: vec4f = (tide_mul_q(t_spin, t_eased));
+    t_turning = (tide_mul_q(t_turning, t_aligned));
+    (*t_vertex).m_position = ((*t_vertex).m_position + (tide_rotate_q(t_turning, vec3f((*t_vertex).m_position, 1.0))).xy);
 }
 
 fn ts_Calm(t_vertex: tt_SkyVertex, t_color: ptr<function, vec4f>) {

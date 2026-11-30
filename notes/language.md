@@ -1,3 +1,31 @@
+## `*` on quaternions: Math.Mul and Math.Rotate (2026-11-30)
+
+Owner approved (2026-11-30): `a * b` of two quaternions is exactly `Math.Mul(a, b)` (Hamilton product, b's rotation
+then a's) and `q * v` of a quaternion and a `float3` is exactly `Math.Rotate(q, v)`, same bits; `q *= r` follows. Every
+other operator with a quaternion stays an error. Decided in spec.md (Vector math, Operators); docs/language/math.md.
+
+- **Checker** (`binary_result`, the arithmetic case's quaternion branch): `T_STAR` with a quaternion left gives a
+  quaternion for a quaternion right, and `float3` for a right `type_assignable` to `float3` (an `int3` widens, as
+  `Math.Rotate(q, int3)` does). Anything else: "operator X can't be used with A and B" (was "...with quaternions"),
+  noting "'a * b' combines two rotations (b's, then a's) and 'q * v' rotates a float3; a quaternion has no other
+  operators", or for `float3 * quaternion` "the rotation comes first". A quaternion beside a double or long still meets
+  those branches' own errors first. `*=` goes through `binary_result` as every compound does, so `q *= r` works and
+  `q *= v` is "can't assign float3 to quaternion".
+- **C** (`gen_binary`, before the color branch): `tide_mul_q(a, b)` / `tide_rotate_q(q, gen_as(v, float3))`, the
+  functions builtins.c maps `Math.Mul`/`Math.Rotate` to, so the bits are the call's.
+- **GPU** (`put_binary`): the same helpers (`H_MUL_Q`, `H_ROTATE_Q`), as `Math.Mul` emits; WGSL's own `*` on the
+  vec4 would be component-wise. SPIR-V and HLSL come from that WGSL unchanged.
+- **Tweaks' evaluator** (`tweaks.c` `eval_binary`) refuses a quaternion left operand rather than multiplying it
+  component by component (it evaluates no quaternion `Math` either).
+- **Editors:** `tide/graphOperators` asks the checker, so a quaternion now offers `*` (and `=`, `*=` with a
+  quaternion), with a `float3` other only `*`; the graph editor's Multiply follows with no change of its own. tidels'
+  hover for the type says the operators.
+- Tests: e2e `math` (`math_quaternion_operators_are_mul_and_rotate`: operator, `*=` and call memcmp-equal, int3
+  widening, and equal to `tide_mul_q` in C), `shaders/math` golden (+ spirv/hlsl), lsp `lsp_graphs` (graphOperators
+  for quaternion, quaternion by float3, float3 by quaternion), errors `quaternion_operator` (now `+`, with the note),
+  `quaternion_vector_first`, `quaternion_scaled`, `quaternion_divided`, `quaternion_times_assign_vector`.
+- Generated C changes only for games that use the operator (it was an error).
+
 ## Generics closed: structs, methods, `where`, uncalled generics, Func values, editors (2026-11-24)
 
 The owner asked for generics' Open part to be closed (2026-11-24), choosing built-in `where` rules and checking an uncalled generic for what doesn't depend on its type parameters. What's built is in `docs/spec.md`, Generics (Decided and Provisional); the user page is `docs/language/generics.md`. How it's built, and what code relies on:
