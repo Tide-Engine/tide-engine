@@ -94,6 +94,14 @@ namespace Tide
         public NativeNameAttribute(string name) { }
     }
 
+    // A model contract's field by its exact source name (`[Name("Right Hand")] public Bone hand;`), or an Animation
+    // asset's clip in a file of several (`[Name("Root|Run")]`).
+    [AttributeUsage(AttributeTargets.Field)]
+    public sealed class NameAttribute : Attribute
+    {
+        public NameAttribute(string name) { }
+    }
+
     // `asset Grid2<Color> hero = "art/hero.png";` is `[Asset("art/hero.png")] public static readonly Grid2<Color> hero;`.
     [AttributeUsage(AttributeTargets.Field)]
     public sealed class AssetAttribute : Attribute

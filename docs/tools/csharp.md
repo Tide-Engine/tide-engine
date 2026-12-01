@@ -89,6 +89,21 @@ A field's default is `[Default(20f)]`, so `new Body()` and `default(Body)` have 
 
 `Vector2`, `Vector3`, `Quaternion`, `Color`, `Mathf` and Unity.Mathematics' `math` work as in Unity, computed with Tide's math, which gives the same bits on every machine.
 
+An animated model's clips and bones are named by a contract, as C# can't read the model's file to find them: a struct of the `Animation` and `Bone` fields the code uses (`[Name("Right Hand")]` for a name C# can't spell), given as the model's second type.
+
+```csharp
+public struct HeroParts
+{
+    public Animation idle;
+    public Animation run;
+    [Name("Head")] public Bone head;
+}
+
+[Asset("art/hero.glb")] public static readonly SkinnedMesh<Corner, HeroParts> hero;
+```
+
+Then `hero.animations.run.Sample(seconds, Playback.Loop)` and `pose[hero.skeleton.bones.head].rotation = ...` read as in Tide, and the build checks the file has them. Tide's own verts and frags, such as baked poses' `BakedSkin`, are `TideShaders.BakedSkin` (`Tide.TideShaders.BakedSkin` in a namespace that declares shaders of its own).
+
 ## Your scripts, `.tide` files and packages
 
 The game's C# can be anywhere in `Assets`: every script references Tide's C# API by itself, so no assembly definition is needed (one references `Tide.Api` by name). Your MonoBehaviours read the same structs and call the same commands. The package's own C# is in `Tide.Unity`:
@@ -126,5 +141,5 @@ Tide's rules keep a match the same on every machine and let it run its systems a
 - **No exceptions, `null` or `?.`.** A function that can fail returns a `Result`; a value that may be missing is a `T?`.
 - **Only Tide's, Unity's math and your own code.** .NET's APIs and Unity's `Time.deltaTime` in a system aren't the match's: use the tick's `in Time time`.
 - **A lambda can't use a `ref` or `in` parameter** (C#'s own rule). Read a parameter taken plainly instead, and write a GUI container as `using (...) { }`.
-- **Some names are both Tide's and Unity's** (`Time`, `Debug`, `Random`, `Screen`, `Cursor`, `GUI`...). With `using Tide;` inside the namespace, as above, they're Tide's. With both usings at the top of a file, C# can't tell which is meant: the quick fix moves `using Tide;` into the namespace (or, in a file with none, writes `using Time = Tide.Time;`).
+- **Some names are both Tide's and Unity's** (`Time`, `Debug`, `Random`, `Screen`, `Cursor`, `GUI`, `Animation`, `Pose`...). With `using Tide;` inside the namespace, as above, they're Tide's. With both usings at the top of a file, C# can't tell which is meant: the quick fix moves `using Tide;` into the namespace (or, in a file with none, writes `using Time = Tide.Time;`).
 - **`Random.Range(...)`, `Random.value`, `Random.onUnitSphere` and `Random.rotation` are rolls**, the same on every machine; a sequence of the game's own is a value, `new Random(seed)`, with `NextInt`, `NextFloat` and the rest.

@@ -310,6 +310,101 @@ namespace Tide
     }
 
     /// <summary>
+    /// What sampling a clip does past its end: hold its last pose (<c>Clamp</c>, the default) or wrap (<c>Loop</c>).
+    /// </summary>
+    public enum Playback
+    {
+        Clamp = 0,
+        Loop = 1,
+    }
+
+    /// <summary>
+    /// A humanoid role, by Unity's HumanBodyBones names and order.
+    /// </summary>
+    public enum HumanoidBone
+    {
+        Hips = 0,
+        LeftUpperLeg = 1,
+        RightUpperLeg = 2,
+        LeftLowerLeg = 3,
+        RightLowerLeg = 4,
+        LeftFoot = 5,
+        RightFoot = 6,
+        Spine = 7,
+        Chest = 8,
+        Neck = 9,
+        Head = 10,
+        LeftShoulder = 11,
+        RightShoulder = 12,
+        LeftUpperArm = 13,
+        RightUpperArm = 14,
+        LeftLowerArm = 15,
+        RightLowerArm = 16,
+        LeftHand = 17,
+        RightHand = 18,
+        LeftToes = 19,
+        RightToes = 20,
+        LeftEye = 21,
+        RightEye = 22,
+        Jaw = 23,
+        LeftThumbProximal = 24,
+        LeftThumbIntermediate = 25,
+        LeftThumbDistal = 26,
+        LeftIndexProximal = 27,
+        LeftIndexIntermediate = 28,
+        LeftIndexDistal = 29,
+        LeftMiddleProximal = 30,
+        LeftMiddleIntermediate = 31,
+        LeftMiddleDistal = 32,
+        LeftRingProximal = 33,
+        LeftRingIntermediate = 34,
+        LeftRingDistal = 35,
+        LeftLittleProximal = 36,
+        LeftLittleIntermediate = 37,
+        LeftLittleDistal = 38,
+        RightThumbProximal = 39,
+        RightThumbIntermediate = 40,
+        RightThumbDistal = 41,
+        RightIndexProximal = 42,
+        RightIndexIntermediate = 43,
+        RightIndexDistal = 44,
+        RightMiddleProximal = 45,
+        RightMiddleIntermediate = 46,
+        RightMiddleDistal = 47,
+        RightRingProximal = 48,
+        RightRingIntermediate = 49,
+        RightRingDistal = 50,
+        RightLittleProximal = 51,
+        RightLittleIntermediate = 52,
+        RightLittleDistal = 53,
+        UpperChest = 54,
+    }
+
+    /// <summary>
+    /// How a humanoid role was assigned.
+    /// </summary>
+    public enum HumanoidBoneStatus
+    {
+        Missing = 0,
+        Automatic = 1,
+        Uncertain = 2,
+        Manual = 3,
+    }
+
+    /// <summary>
+    /// Why a RetargetMap couldn't be prepared.
+    /// </summary>
+    public enum RetargetError
+    {
+        InvalidRig = 1,
+        MissingBone = 2,
+        AmbiguousBone = 3,
+        InvalidReferencePose = 4,
+        IncompatibleSkeleton = 5,
+        UnsupportedScale = 6,
+    }
+
+    /// <summary>
     /// The match's clock: a singleton every system and view can take. It's the tick's, the same on every machine; a
     /// view's own frame time is <c>Frame.dt</c>.
     /// </summary>
@@ -1385,6 +1480,596 @@ namespace Tide
     {
         public global::System.Collections.Generic.List<string> keys;
         public bool more;
+    }
+
+    /// <summary>
+    /// Where one instance is in a BakedPoses: the row it shows, going on to another, and the rows it fades from after a
+    /// jump between clips.
+    /// </summary>
+    public struct BakedFrame
+    {
+        /// <summary>
+        /// x: the row shown, y: the row it goes on to; z and w: the same of the rows it fades from
+        /// </summary>
+        public global::Unity.Mathematics.int4 rows;
+
+        /// <summary>
+        /// x: how far x is on to y; y: how far z is on to w; z: how much x and y show over z and w (1: all); w: 1 where
+        /// each corner follows its heaviest bone alone
+        /// </summary>
+        public global::Unity.Mathematics.float4 blend;
+
+        /// <summary>
+        /// This frame shown <c>shown</c> of the way (0 to 1) over <c>from</c>, which it fades from.
+        /// </summary>
+        public BakedFrame FadedFrom(BakedFrame from, float shown) => throw null;
+
+        /// <summary>
+        /// ...each corner following its heaviest bone alone (or not): a far instance's, cheaper, where joints blending
+        /// can't be seen.
+        /// </summary>
+        public BakedFrame HeaviestBone(bool alone) => throw null;
+
+        /// <summary>
+        /// One row, still.
+        /// </summary>
+        public static BakedFrame Row(int row) => throw null;
+
+        /// <summary>
+        /// <c>t</c> of the way (0 to 1) from one row to the next.
+        /// </summary>
+        public static BakedFrame Between(int row, int next, float t) => throw null;
+    }
+
+    /// <summary>
+    /// A clip's rows in a BakedPoses: <c>count</c> of them from <c>first</c>, evenly over its <c>duration</c>. A clip
+    /// that loops has no row at its end, which is its start.
+    /// </summary>
+    public struct BakedClip
+    {
+        public int first;
+        public int count;
+        public float duration;
+        public bool loops;
+
+        /// <summary>
+        /// Its frame <c>seconds</c> in: between the two rows round it. Past the end it stays on its last row, or goes
+        /// round where it loops; before 0, its first.
+        /// </summary>
+        public BakedFrame At(float seconds) => throw null;
+    }
+
+    /// <summary>
+    /// One bone's skinning in a row: the top three rows of its matrix, whose fourth is 0, 0, 0, 1. Blended as rows, a
+    /// matrix is made once a corner.
+    /// </summary>
+    public struct BakedBone
+    {
+        public global::Unity.Mathematics.float4 x;
+        public global::Unity.Mathematics.float4 y;
+        public global::Unity.Mathematics.float4 z;
+        public global::Unity.Mathematics.float4x4 Matrix() => throw null;
+        public BakedBone Times(float w) => throw null;
+        public BakedBone Plus(BakedBone b) => throw null;
+
+        /// <summary>
+        /// A point, and a direction, through the matrix these rows are the top of
+        /// </summary>
+        public global::Unity.Mathematics.float3 Point(global::Unity.Mathematics.float3 p) => throw null;
+
+        public global::Unity.Mathematics.float3 Direction(global::Unity.Mathematics.float3 d) => throw null;
+        public BakedBone Toward(BakedBone b, float t) => throw null;
+        public static BakedBone Of(global::Unity.Mathematics.float4x4 m) => throw null;
+    }
+
+    /// <summary>
+    /// A place on a bone that rows carry (BakedPoses.AddSocket)
+    /// </summary>
+    public struct BakedSocket
+    {
+        public int bone;
+
+        /// <summary>
+        /// Where it is in the model at rest
+        /// </summary>
+        public BakedBone at;
+    }
+
+    /// <summary>
+    /// A model's poses, baked. Made for its rest pose, <c>BakedPoses.Of(model.defaultPose)</c>, filled once (rows from
+    /// clips, <c>AddClip</c>, or from poses the game makes, <c>Add</c>), then given to each draw of its instances,
+    /// after the frag: the GPU keeps its rows while they don't change.
+    /// </summary>
+    public struct BakedPoses
+    {
+        /// <summary>
+        /// Bones a row: the skeleton's
+        /// </summary>
+        public int bones;
+
+        /// <summary>
+        /// Rows so far
+        /// </summary>
+        public int rows;
+
+        /// <summary>
+        /// Row by row, bone by bone
+        /// </summary>
+        public global::System.Collections.Generic.List<BakedBone> skins;
+
+        public global::System.Collections.Generic.List<BakedSocket> sockets;
+
+        /// <summary>
+        /// Each bone's rest model matrix, inverted
+        /// </summary>
+        public global::System.Collections.Generic.List<global::Unity.Mathematics.float4x4> unbind;
+
+        /// <summary>
+        /// ...and as it is
+        /// </summary>
+        public global::System.Collections.Generic.List<global::Unity.Mathematics.float4x4> restAt;
+
+        public Pose rest;
+
+        /// <summary>
+        /// A row of <c>pose</c>, a pose of the model's skeleton: its number, or -1 for a pose of another skeleton, or
+        /// once the rows hold as many bones as the GPU's list does (699,050: 1024 by 2048 pixels, three a bone).
+        /// </summary>
+        public int Add(Pose pose) => throw null;
+
+        /// <summary>
+        /// A clip's rows, <c>rate</c> a second (whole steps over its duration), as it plays on this model: one of
+        /// another file binds by its bones' names, as <c>pose.Sample</c> binds it. Its rows stop where the GPU holds no
+        /// more.
+        /// </summary>
+        public BakedClip AddClip(Animation clip, float rate, Playback playback) => throw null;
+
+        public BakedClip AddClip(Animation clip, float rate) => throw null;
+
+        /// <summary>
+        /// A place on a bone that rows carry, as a prop in a hand: <c>offset</c> from the bone, in its space. Its
+        /// number, for Socket; -1 for a bone of none of the skeleton's.
+        /// </summary>
+        public int AddSocket(Bone bone, global::Unity.Mathematics.float4x4 offset) => throw null;
+
+        public int AddSocket(Bone bone) => throw null;
+
+        /// <summary>
+        /// One bone's rows in <c>frame</c>, blended. Identity for a bone the skeleton hasn't got.
+        /// </summary>
+        public BakedBone BoneRows(BakedFrame frame, int bone) => throw null;
+
+        /// <summary>
+        /// One bone's skinning in <c>frame</c>: its model matrix there times its rest one inverted.
+        /// </summary>
+        public global::Unity.Mathematics.float4x4 BoneSkin(BakedFrame frame, int bone) => throw null;
+
+        /// <summary>
+        /// Four bones' rows <c>t</c> of the way from row <c>from</c> to row <c>to</c> (each a row's first bone), summed
+        /// by weight. Every bone is read, as a branch on a weight costs more on the GPU than the read it saves
+        /// (notes/benchmarks.md).
+        /// </summary>
+        public BakedBone Weighed(int from, int to, float t, global::Unity.Mathematics.int4 joints, global::Unity.Mathematics.float4 weights) => throw null;
+
+        /// <summary>
+        /// A corner's skinning in <c>frame</c> as rows, by its bones and their weights, which sum to 1. Its heaviest
+        /// bone's alone where the frame says (HeaviestBone). A joint the skeleton hasn't got reads another bone's rows,
+        /// or zeros: the mesh's joints are the skeleton's.
+        /// </summary>
+        public BakedBone SkinRows(BakedFrame frame, global::Unity.Mathematics.int4 joints, global::Unity.Mathematics.float4 weights) => throw null;
+
+        /// <summary>
+        /// ...as a matrix.
+        /// </summary>
+        public global::Unity.Mathematics.float4x4 Skin(BakedFrame frame, global::Unity.Mathematics.int4 joints, global::Unity.Mathematics.float4 weights) => throw null;
+
+        /// <summary>
+        /// Where socket <c>socket</c> is in <c>frame</c>, in the model: its bone's skinning times where it is at rest.
+        /// Identity for one there isn't.
+        /// </summary>
+        public global::Unity.Mathematics.float4x4 Socket(BakedFrame frame, int socket) => throw null;
+
+        /// <summary>
+        /// Poses baked for a model whose rest pose is <c>rest</c>: the pose its mesh with bones is at,
+        /// <c>model.defaultPose</c>.
+        /// </summary>
+        public static BakedPoses Of(Pose rest) => throw null;
+    }
+
+    /// <summary>
+    /// What an instance shows, kept from frame to frame (a local field of its entity's): a jump to another clip, or
+    /// other rows, fades from what it showed over <c>fadeSeconds</c>, where it would snap.
+    /// </summary>
+    public struct BakedFader
+    {
+        /// <summary>
+        /// Its default is <c>0.2</c>.
+        /// </summary>
+        public float fadeSeconds;
+
+        /// <summary>
+        /// What it showed last, without its fade
+        /// </summary>
+        public BakedFrame shown;
+
+        /// <summary>
+        /// What it fades from
+        /// </summary>
+        public BakedFrame from;
+
+        /// <summary>
+        /// What it showed: a clip's first row, or the game's own number
+        /// </summary>
+        public int motion;
+
+        /// <summary>
+        /// Whether it has shown anything (Cut: not)
+        /// </summary>
+        public bool showing;
+
+        /// <summary>
+        /// How far its fade is, 0 to 1 Its default is <c>1</c>.
+        /// </summary>
+        public float faded;
+
+        /// <summary>
+        /// <c>clip</c>, <c>seconds</c> in, <c>dt</c> after the last frame.
+        /// </summary>
+        public BakedFrame Play(BakedClip clip, float seconds, float dt) => throw null;
+
+        /// <summary>
+        /// <c>frame</c>, of <c>kind</c> (the game's number for what it shows: a change of it is a jump), <c>dt</c>
+        /// after the last frame. A jump in the middle of a fade fades from whichever of the two showed more.
+        /// </summary>
+        public BakedFrame Show(BakedFrame frame, int kind, float dt) => throw null;
+
+        /// <summary>
+        /// The next frame shown snaps, with no fade: after a time unseen.
+        /// </summary>
+        public void Cut() => throw null;
+    }
+
+    /// <summary>
+    /// A mesh with bones, as BakedSkin reads it: an <c>asset Mesh&lt;BakedVertex&gt;</c> of a skinned model's file.
+    /// </summary>
+    public struct BakedVertex
+    {
+        public global::Unity.Mathematics.float3 position;
+        public global::Unity.Mathematics.float3 normal;
+        public global::Unity.Mathematics.float2 uv;
+        public global::Unity.Mathematics.int4 joints;
+        public global::Unity.Mathematics.float4 weights;
+    }
+
+    /// <summary>
+    /// An instance BakedSkin draws: where, which frame, and a tint for the frag.
+    /// </summary>
+    public struct BakedInstance
+    {
+        /// <summary>
+        /// Its default is <c>float4x4.identity</c>.
+        /// </summary>
+        public global::Unity.Mathematics.float4x4 transform;
+
+        public BakedFrame frame;
+
+        /// <summary>
+        /// Its default is <c>Color.white</c>.
+        /// </summary>
+        public global::UnityEngine.Color tint;
+    }
+
+    /// <summary>
+    /// A bone's transform against its parent's.
+    /// </summary>
+    public struct BoneTransform
+    {
+        public global::Unity.Mathematics.float3 position;
+
+        /// <summary>
+        /// Its default is <c>quaternion.identity</c>.
+        /// </summary>
+        public global::Unity.Mathematics.quaternion rotation;
+
+        /// <summary>
+        /// Its default is <c>float3(1)</c>.
+        /// </summary>
+        public global::Unity.Mathematics.float3 scale;
+    }
+
+    /// <summary>
+    /// A clip: sampled into a Pose, as the same on every machine.
+    /// </summary>
+    public struct Animation
+    {
+        /// <summary>
+        /// Its source name.
+        /// </summary>
+        public string name => throw null;
+
+        /// <summary>
+        /// How long it is, in seconds.
+        /// </summary>
+        public float duration => throw null;
+
+        /// <summary>
+        /// The skeleton it was made for, with dynamic bone lookup.
+        /// </summary>
+        public Skeleton skeleton => throw null;
+
+        /// <summary>
+        /// A new Pose of the clip <c>seconds</c> in: <c>Playback.Loop</c> wraps the time over its duration.
+        /// </summary>
+        public Pose Sample(float seconds, Playback playback = Playback.Clamp) => throw null;
+    }
+
+    /// <summary>
+    /// A bone of a skeleton, which a pose reaches without looking up its name: <c>pose[head]</c>.
+    /// </summary>
+    public struct Bone
+    {
+        /// <summary>
+        /// Its place in its skeleton, read-only: <c>pose.Models()[bone.index]</c>.
+        /// </summary>
+        public int index => throw null;
+
+        /// <summary>
+        /// The same bone of the same skeleton.
+        /// </summary>
+        public static bool operator ==(Bone a, Bone b) => throw null;
+
+        public static bool operator !=(Bone a, Bone b) => throw null;
+        public override bool Equals(object other) => throw null;
+        public override int GetHashCode() => throw null;
+    }
+
+    /// <summary>
+    /// Every bone's transform: sampled from clips, blended, edited by bone, and drawn with a model.
+    /// </summary>
+    public struct Pose
+    {
+        /// <summary>
+        /// The skeleton it's a pose of, with dynamic bone lookup.
+        /// </summary>
+        public Skeleton skeleton => throw null;
+
+        /// <summary>
+        /// Samples <c>animation</c> into this pose, reusing its transforms: a clip of another file binds by its bones'
+        /// names.
+        /// </summary>
+        public void Sample(Animation animation, float seconds, Playback playback = Playback.Clamp) => throw null;
+
+        /// <summary>
+        /// Blends this pose <c>weight</c> (0 to 1) of the way towards <c>other</c>, a pose of the same skeleton.
+        /// </summary>
+        public void Blend(Pose other, float weight) => throw null;
+
+        /// <summary>
+        /// A bone's transform, against its parent's: <c>pose[head].rotation = ...</c> changes it.
+        /// </summary>
+        public ref BoneTransform this[Bone bone] => throw null;
+
+        /// <summary>
+        /// A bone's accumulated model-space matrix, for sockets.
+        /// </summary>
+        public global::Unity.Mathematics.float4x4 Model(Bone bone) => throw null;
+
+        /// <summary>
+        /// Every bone's <c>Model</c>, by <c>bone.index</c>, in one pass.
+        /// </summary>
+        public global::System.Collections.Generic.List<global::Unity.Mathematics.float4x4> Models() => throw null;
+
+        /// <summary>
+        /// Transfers <c>source</c>'s motion onto this pose through a prepared map: false, changing nothing, where it
+        /// can't.
+        /// </summary>
+        public bool Retarget(Pose source, RetargetMap mapping) => throw null;
+    }
+
+    /// <summary>
+    /// Clips, found by name or index: a model's <c>animations</c>, or an asset of a file's. A model's own named ones
+    /// are a contract's fields (<c>SkinnedMesh&lt;V, T&gt;</c>).
+    /// </summary>
+    public struct AnimationCatalog
+    {
+        /// <summary>
+        /// How many clips it has.
+        /// </summary>
+        public int count => throw null;
+
+        /// <summary>
+        /// The clip at <c>index</c>: false, and <c>default</c>, past the end.
+        /// </summary>
+        public bool TryGetAt(int index, out Animation result) => throw null;
+
+        /// <summary>
+        /// Finds a clip by its exact source name: false, and <c>default</c>, for none or several.
+        /// </summary>
+        public bool TryGetByName(string name, out Animation result) => throw null;
+    }
+
+    /// <summary>
+    /// A skeleton's bones, found by name or index. A model's own named ones are a contract's fields
+    /// (<c>SkinnedMesh&lt;V, T&gt;</c>).
+    /// </summary>
+    public struct Bones
+    {
+        /// <summary>
+        /// How many bones the skeleton has.
+        /// </summary>
+        public int count => throw null;
+
+        /// <summary>
+        /// The bone at <c>index</c>: false, and <c>default</c>, past the end.
+        /// </summary>
+        public bool TryGetAt(int index, out Bone result) => throw null;
+
+        /// <summary>
+        /// Finds a bone by its exact source name: false, and <c>default</c>, for none or several.
+        /// </summary>
+        public bool TryGetByName(string name, out Bone result) => throw null;
+
+        /// <summary>
+        /// A bone's source name; empty for a default Bone or another skeleton's.
+        /// </summary>
+        public string NameOf(Bone bone) => throw null;
+    }
+
+    /// <summary>
+    /// A model's bones and their hierarchy: <c>bones</c>, and lookup by name.
+    /// </summary>
+    public struct Skeleton
+    {
+        /// <summary>
+        /// The skeleton's bones: <c>TryGetByName</c>, <c>TryGetAt</c>, <c>count</c>.
+        /// </summary>
+        public Bones bones => throw null;
+
+        /// <summary>
+        /// A bone's source name; empty for a default Bone or another skeleton's.
+        /// </summary>
+        public string NameOf(Bone bone) => throw null;
+
+        /// <summary>
+        /// Finds a bone by its exact source name: false, and <c>default</c>, for none or several.
+        /// </summary>
+        public bool TryGetByName(string name, out Bone result) => throw null;
+
+        /// <summary>
+        /// A new Pose of the skeleton's rest transforms.
+        /// </summary>
+        public Pose RestPose() => throw null;
+    }
+
+    /// <summary>
+    /// A humanoid calibration profile: a reference pose and which bone each role is.
+    /// </summary>
+    public struct HumanoidRig
+    {
+        public Pose referencePose;
+
+        /// <summary>
+        /// A profile discovered from a reference pose: what it can't tell stays inspectable with <c>GetStatus</c>.
+        /// </summary>
+        public static HumanoidRig Auto(Pose referencePose) => throw null;
+
+        /// <summary>
+        /// The bone a role is: setting one makes it <c>Manual</c>, <c>default</c> unmaps it.
+        /// </summary>
+        public Bone this[HumanoidBone bone] { get => throw null; set => throw null; }
+
+        /// <summary>
+        /// How a role was assigned.
+        /// </summary>
+        public HumanoidBoneStatus GetStatus(HumanoidBone bone) => throw null;
+    }
+
+    /// <summary>
+    /// A prepared humanoid transfer from one skeleton to another, with its settings.
+    /// </summary>
+    public struct RetargetMap
+    {
+        /// <summary>
+        /// Its default is <c>1</c>.
+        /// </summary>
+        public float rootScale;
+
+        public global::Unity.Mathematics.float3 rootOffset;
+        public float headingDegrees;
+
+        /// <summary>
+        /// Its default is <c>1</c>.
+        /// </summary>
+        public float spineDistribution;
+
+        /// <summary>
+        /// Its default is <c>1</c>.
+        /// </summary>
+        public float twistDistribution;
+
+        /// <summary>
+        /// Prepares the transfer from an export's skeleton, calibrated by <c>sourceRig</c>, to <c>targetRig</c>'s.
+        /// </summary>
+        public static Result<RetargetMap, RetargetError> Create(Skeleton source, HumanoidRig sourceRig, HumanoidRig targetRig) => throw null;
+
+        /// <summary>
+        /// Bakes a clip onto the target skeleton, <c>sampleRate</c> a second, as an ordinary clip. Fails with
+        /// <c>IOError.InvalidData</c>.
+        /// </summary>
+        public Result<Animation, IOError> Bake(Animation source, Skeleton target, float sampleRate = 60) => throw null;
+
+        /// <summary>
+        /// Bakes every clip of a catalog onto the target skeleton, in order.
+        /// </summary>
+        public Result<AnimationCatalog, IOError> Bake(AnimationCatalog source, Skeleton target, float sampleRate = 60) => throw null;
+    }
+
+    /// <summary>
+    /// One of a model's blend shapes.
+    /// </summary>
+    public struct BlendShape
+    {
+        /// <summary>
+        /// Its source name.
+        /// </summary>
+        public string name => throw null;
+
+        /// <summary>
+        /// The file's default weight, which the model's vertices have already.
+        /// </summary>
+        public float weight => throw null;
+    }
+
+    /// <summary>
+    /// A model's blend shapes, found by name or index.
+    /// </summary>
+    public struct BlendShapes
+    {
+        /// <summary>
+        /// How many shapes the model has.
+        /// </summary>
+        public int count => throw null;
+
+        /// <summary>
+        /// The shape at <c>index</c>: false, and <c>default</c>, past the end.
+        /// </summary>
+        public bool TryGetAt(int index, out BlendShape result) => throw null;
+
+        /// <summary>
+        /// Finds a shape by its exact source name: false, and <c>default</c>, for none or several.
+        /// </summary>
+        public bool TryGetByName(string name, out BlendShape result) => throw null;
+    }
+
+    /// <summary>
+    /// A contracted model's skeleton: <c>bones</c> is the contract's struct, its <c>Bone</c> fields the bones it names.
+    /// </summary>
+    public struct Skeleton<T>
+    {
+        /// <summary>
+        /// The bones the contract <c>T</c> names, as its <c>Bone</c> fields: <c>hero.skeleton.bones.head</c>.
+        /// </summary>
+        public T bones => throw null;
+
+        /// <summary>
+        /// A bone's source name; empty for a default Bone or another skeleton's.
+        /// </summary>
+        public string NameOf(Bone bone) => throw null;
+
+        /// <summary>
+        /// Finds a bone by its exact source name: false, and <c>default</c>, for none or several.
+        /// </summary>
+        public bool TryGetByName(string name, out Bone result) => throw null;
+
+        /// <summary>
+        /// A new Pose of the skeleton's rest transforms.
+        /// </summary>
+        public Pose RestPose() => throw null;
+
+        /// <summary>
+        /// A contracted skeleton is a plain one where one is taken.
+        /// </summary>
+        public static implicit operator Skeleton(Skeleton<T> skeleton) => throw null;
     }
 
     /// <summary>
@@ -2986,6 +3671,34 @@ namespace Tide
         /// Awaits, in local async code, an owned copy of its depth, a frame or more later.
         /// </summary>
         public TideTask<Grid2<float>> ReadDepth() => throw null;
+
+        /// <summary>
+        /// Draws a SkinnedMesh at <c>transform</c>, at its authored rest.
+        /// </summary>
+        public void SkinnedMesh<V>(SkinnedMesh<V> model, global::Unity.Mathematics.float4x4 transform) where V : struct => throw null;
+
+        public void SkinnedMesh<V, T>(SkinnedMesh<V, T> model, global::Unity.Mathematics.float4x4 transform) where V : struct where T : struct => throw null;
+
+        /// <summary>
+        /// Draws a SkinnedMesh at <c>transform</c>, deformed by <c>pose</c> before its vert runs.
+        /// </summary>
+        public void SkinnedMesh<V>(SkinnedMesh<V> model, global::Unity.Mathematics.float4x4 transform, Pose pose) where V : struct => throw null;
+
+        public void SkinnedMesh<V, T>(SkinnedMesh<V, T> model, global::Unity.Mathematics.float4x4 transform, Pose pose) where V : struct where T : struct => throw null;
+
+        /// <summary>
+        /// Draws a SkinnedMesh at <c>transform</c>, deformed by <c>pose</c>, with a texture.
+        /// </summary>
+        public void SkinnedMesh<V>(SkinnedMesh<V> model, global::Unity.Mathematics.float4x4 transform, Pose pose, Texture texture, Filter filter = default, Wrap wrap = default) where V : struct => throw null;
+
+        public void SkinnedMesh<V, T>(SkinnedMesh<V, T> model, global::Unity.Mathematics.float4x4 transform, Pose pose, Texture texture, Filter filter = default, Wrap wrap = default) where V : struct where T : struct => throw null;
+
+        /// <summary>
+        /// Draws a SkinnedMesh at <c>transform</c>, at its authored rest, with a texture.
+        /// </summary>
+        public void SkinnedMesh<V>(SkinnedMesh<V> model, global::Unity.Mathematics.float4x4 transform, Texture texture, Filter filter = default, Wrap wrap = default) where V : struct => throw null;
+
+        public void SkinnedMesh<V, T>(SkinnedMesh<V, T> model, global::Unity.Mathematics.float4x4 transform, Texture texture, Filter filter = default, Wrap wrap = default) where V : struct where T : struct => throw null;
     }
 
     /// <summary>
@@ -3184,6 +3897,47 @@ namespace Tide
     /// </summary>
     public partial struct SkinnedMesh<V> where V : struct
     {
+        /// <summary>
+        /// The model's corners, read-only.
+        /// </summary>
+        public global::System.Collections.Generic.List<V> vertices => throw null;
+
+        /// <summary>
+        /// The model's triangles, three corners each, read-only.
+        /// </summary>
+        public global::System.Collections.Generic.List<int> indices => throw null;
+
+        /// <summary>
+        /// The model's clips: <c>TryGetByName</c>, <c>TryGetAt</c> and <c>count</c>.
+        /// </summary>
+        public AnimationCatalog animations => throw null;
+
+        /// <summary>
+        /// The model's bones and their hierarchy.
+        /// </summary>
+        public Skeleton skeleton => throw null;
+
+        /// <summary>
+        /// A new Pose of the model's authored rest transforms, to sample into and edit.
+        /// </summary>
+        public Pose defaultPose => throw null;
+
+        /// <summary>
+        /// The model's blend shapes, in order.
+        /// </summary>
+        public BlendShapes blendShapes => throw null;
+
+        /// <summary>
+        /// The model with shape <c>i</c> at <c>weights[i]</c> (a missing or non-finite weight is the file's default),
+        /// baked on the CPU: the same model with new vertices.
+        /// </summary>
+        public SkinnedMesh<V> Shaped(global::System.Collections.Generic.List<float> weights) => throw null;
+
+        /// <summary>
+        /// Reads a model from a self-contained GLB file's bytes, the same on every machine. Fails with
+        /// <c>IOError.InvalidData</c>.
+        /// </summary>
+        public static Result<SkinnedMesh<V>, IOError> Decode(global::System.Collections.Generic.List<byte> bytes) => throw null;
     }
 
     /// <summary>
@@ -3191,6 +3945,51 @@ namespace Tide
     /// </summary>
     public partial struct SkinnedMesh<V, T> where V : struct
     {
+        /// <summary>
+        /// The model's corners, read-only.
+        /// </summary>
+        public global::System.Collections.Generic.List<V> vertices => throw null;
+
+        /// <summary>
+        /// The model's triangles, three corners each, read-only.
+        /// </summary>
+        public global::System.Collections.Generic.List<int> indices => throw null;
+
+        /// <summary>
+        /// The clips the contract <c>T</c> names, as its <c>Animation</c> fields: <c>hero.animations.idle</c>.
+        /// </summary>
+        public T animations => throw null;
+
+        /// <summary>
+        /// The model's bones, <c>skeleton.bones</c> the ones the contract <c>T</c> names as its <c>Bone</c> fields.
+        /// </summary>
+        public Skeleton<T> skeleton => throw null;
+
+        /// <summary>
+        /// A new Pose of the model's authored rest transforms, to sample into and edit.
+        /// </summary>
+        public Pose defaultPose => throw null;
+
+        /// <summary>
+        /// The model's blend shapes, in order.
+        /// </summary>
+        public BlendShapes blendShapes => throw null;
+
+        /// <summary>
+        /// The model with those shape weights baked in.
+        /// </summary>
+        public SkinnedMesh<V, T> Shaped(global::System.Collections.Generic.List<float> weights) => throw null;
+
+        /// <summary>
+        /// Reads a model from a self-contained GLB file's bytes, checked against the contract. Fails with
+        /// <c>IOError.InvalidData</c>.
+        /// </summary>
+        public static Result<SkinnedMesh<V, T>, IOError> Decode(global::System.Collections.Generic.List<byte> bytes) => throw null;
+
+        /// <summary>
+        /// A contracted model is a plain one where one is taken.
+        /// </summary>
+        public static implicit operator SkinnedMesh<V>(SkinnedMesh<V, T> model) => throw null;
     }
 
     /// <summary>
@@ -6613,6 +7412,34 @@ namespace Tide
         /// The shape filled by a function that takes its size too.
         /// </summary>
         public static void Shape(Shape shape, global::System.Func<global::Unity.Mathematics.float2, global::Unity.Mathematics.float2, global::UnityEngine.Color> fill) => throw null;
+
+        /// <summary>
+        /// Draws a SkinnedMesh at <c>transform</c>, at its authored rest.
+        /// </summary>
+        public static void SkinnedMesh<V>(SkinnedMesh<V> model, global::Unity.Mathematics.float4x4 transform) where V : struct => throw null;
+
+        public static void SkinnedMesh<V, T>(SkinnedMesh<V, T> model, global::Unity.Mathematics.float4x4 transform) where V : struct where T : struct => throw null;
+
+        /// <summary>
+        /// Draws a SkinnedMesh at <c>transform</c>, deformed by <c>pose</c> before its vert runs.
+        /// </summary>
+        public static void SkinnedMesh<V>(SkinnedMesh<V> model, global::Unity.Mathematics.float4x4 transform, Pose pose) where V : struct => throw null;
+
+        public static void SkinnedMesh<V, T>(SkinnedMesh<V, T> model, global::Unity.Mathematics.float4x4 transform, Pose pose) where V : struct where T : struct => throw null;
+
+        /// <summary>
+        /// Draws a SkinnedMesh at <c>transform</c>, deformed by <c>pose</c>, with a texture.
+        /// </summary>
+        public static void SkinnedMesh<V>(SkinnedMesh<V> model, global::Unity.Mathematics.float4x4 transform, Pose pose, Texture texture, Filter filter = default, Wrap wrap = default) where V : struct => throw null;
+
+        public static void SkinnedMesh<V, T>(SkinnedMesh<V, T> model, global::Unity.Mathematics.float4x4 transform, Pose pose, Texture texture, Filter filter = default, Wrap wrap = default) where V : struct where T : struct => throw null;
+
+        /// <summary>
+        /// Draws a SkinnedMesh at <c>transform</c>, at its authored rest, with a texture.
+        /// </summary>
+        public static void SkinnedMesh<V>(SkinnedMesh<V> model, global::Unity.Mathematics.float4x4 transform, Texture texture, Filter filter = default, Wrap wrap = default) where V : struct => throw null;
+
+        public static void SkinnedMesh<V, T>(SkinnedMesh<V, T> model, global::Unity.Mathematics.float4x4 transform, Texture texture, Filter filter = default, Wrap wrap = default) where V : struct where T : struct => throw null;
     }
 
     /// <summary>
@@ -7658,6 +8485,19 @@ namespace Tide
         public static void Resize<T>(this global::System.Collections.Generic.List<T> list, int count) => throw null;
     }
 
+    /// <summary>
+    /// Tide's own verts and frags, to hand a draw. A namespace that declares shaders has a TideShaders of its own,
+    /// which C# finds first there: name these <c>Tide.TideShaders.BakedSkin</c>.
+    /// </summary>
+    public static partial class TideShaders
+    {
+        /// <summary>
+        /// The vert that skins a BakedVertex from its instance's frame: <c>Draw.Instanced(mesh, items, texture,
+        /// BakedSkin, MyFrag, poses)</c>.
+        /// </summary>
+        public static VertShader<BakedVertex> BakedSkin => default;
+    }
+
     // Not declared here, and why:
     // quaternion.AxisAngle: a static of Unity.Mathematics' type, which C# can't add to; Unity.Mathematics' own by that name, where it has one
     // quaternion.Euler: a static of Unity.Mathematics' type, which C# can't add to; Unity.Mathematics' own by that name, where it has one
@@ -7673,7 +8513,6 @@ namespace Tide
     // double4x4.Scale: a static of Unity.Mathematics' type, which C# can't add to; Unity.Mathematics' own by that name, where it has one
     // double4x4.PerspectiveFov: a static of Unity.Mathematics' type, which C# can't add to; Unity.Mathematics' own by that name, where it has one
     // double4x4.Ortho: a static of Unity.Mathematics' type, which C# can't add to; Unity.Mathematics' own by that name, where it has one
-    // Draw.SkinnedMesh: the checker resolves its parameters itself, which no C# signature says
     // int.TryParse: C#'s own, which the lowering maps
     // long.TryParse: C#'s own, which the lowering maps
     // float.TryParse: C#'s own, which the lowering maps
