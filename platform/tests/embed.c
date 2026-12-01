@@ -501,6 +501,48 @@ TIDE_TEST(embed_view_carries_what_is_read)
     tide_embed_destroy(e);
 }
 
+// A local singleton, which no match holds, is in the packet as any singleton once the other program reads it: a
+// SINGLETON section of its own type, its list's handle the packet's (a data struct of com.tide.game's reads it so)
+TIDE_TEST(embed_view_carries_local_singletons)
+{
+    char *argv[] = {program};
+    tide_embed *e = start(1, argv);
+    TIDE_REQUIRE(e != NULL);
+    frames(e, 10, NULL);
+    const int32_t counter = type_named("Counter"), glance = type_named("Glance");
+    const uint32_t types = tide_game_layout.type_count + 3u;
+    TIDE_REQUIRE(counter >= 0 && glance >= 0 && types <= 256u);
+    uint32_t size = 0, count = 0;
+    const uint8_t *p = tide_embed_view(e, &size);
+    TIDE_REQUIRE(p != NULL);
+    TIDE_CHECK(section(p, size, TIDE_PACKET_SINGLETON, glance, &count, NULL) != NULL); // Everything, as nothing was said
+    uint64_t bits[4] = {0};
+    want(bits, counter);
+    tide_embed_view_want(e, bits, types);
+    frames(e, 1, NULL);
+    p = tide_embed_view(e, &size);
+    TIDE_REQUIRE(p != NULL);
+    TIDE_CHECK(section(p, size, TIDE_PACKET_SINGLETON, glance, &count, NULL) == NULL); // Not read: left out
+    want(bits, glance);
+    tide_embed_view_want(e, bits, types);
+    TIDE_CHECK(tide_embed_view_again(e));
+    p = tide_embed_view(e, &size);
+    TIDE_REQUIRE(p != NULL);
+    const uint8_t *value = section(p, size, TIDE_PACKET_SINGLETON, glance, &count, NULL);
+    TIDE_REQUIRE(value != NULL && count == 1u);
+    Glance read;
+    memcpy(&read, value, sizeof read);
+    TIDE_CHECK(read.frames >= 3);
+    uint32_t length = 0;
+    const uint8_t *first = strings_entry(p, size, read.first.at, &length);
+    TIDE_REQUIRE(first != NULL && length == 3u * sizeof(int32_t));
+    int32_t items[3];
+    memcpy(items, first, sizeof items);
+    TIDE_CHECK(items[0] == 1 && items[1] == 2 && items[2] == 3);
+    TIDE_CHECK(section(p, size, TIDE_PACKET_SINGLETON_LOCAL, glance, &count, NULL) == NULL); // Not a match singleton's part
+    tide_embed_destroy(e);
+}
+
 // What the views drew, for the other program to draw: the header says the parts, each from a multiple of 8, and
 // Show's rect and text are among the commands, the text's words in the text part.
 TIDE_TEST(embed_draw_packet)

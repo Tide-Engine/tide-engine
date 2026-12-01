@@ -5,7 +5,7 @@ namespace Tide.Game
     // What this game's C# was made from: a view packet of another build isn't read by it.
     public static class TideGameSchema
     {
-        public const string Hash = "B4BB0B422BE42014";
+        public const string Hash = "F1066AC6521B79C5";
         public const string Game = "Bounce";
         public const int TickRate = 30;
         public static readonly string[] Scenes = {  };
@@ -18,31 +18,31 @@ namespace Tide.Game
         [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Register()
         {
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Owner", typeof(global::Tide.Game.Authoring.Owner));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Spinner", typeof(global::Tide.Game.Authoring.Spinner));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Ball", typeof(global::Tide.Game.Authoring.Ball));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Time", typeof(global::Tide.Game.Authoring.Time), () => new global::Tide.Game.Authoring.Time());
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Extras", typeof(global::Tide.Game.Authoring.Extras), () => new global::Tide.Game.Authoring.Extras());
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Room", typeof(global::Tide.Game.Authoring.Room), () => new global::Tide.Game.Authoring.Room());
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "UnityEngine.LoadedScenes", typeof(global::Tide.Game.Authoring.UnityEngine.LoadedScenes), () => new global::Tide.Game.Authoring.UnityEngine.LoadedScenes());
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Bounced", typeof(global::Tide.Game.Authoring.Bounced), () => new global::Tide.Game.Authoring.Bounced());
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Trail>("Trail", global::Tide.Game.Authoring.TideGameData.Read5);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.PlateCorner>("PlateCorner", global::Tide.Game.Authoring.TideGameData.Read6);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Main>("Main", global::Tide.Game.Authoring.TideGameData.Read9);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Spinner>("Spinner", global::Tide.Game.Authoring.TideGameData.Read10);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Ball>("Ball", global::Tide.Game.Authoring.TideGameData.Read11);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Extras>("Extras", global::Tide.Game.Authoring.TideGameData.Read18);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Room>("Room", global::Tide.Game.Authoring.TideGameData.Read19);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Plates>("Plates", global::Tide.Game.Authoring.TideGameData.Read20);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Badge>("Badge", global::Tide.Game.Authoring.TideGameData.Read21);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Depths>("Depths", global::Tide.Game.Authoring.TideGameData.Read22);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Roll>("Roll", global::Tide.Game.Authoring.TideGameData.Read27);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Say>("Say", global::Tide.Game.Authoring.TideGameData.Read28);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Crowd>("Crowd", global::Tide.Game.Authoring.TideGameData.Read29);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Toss>("Toss", global::Tide.Game.Authoring.TideGameData.Read30);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.ShowBonus>("ShowBonus", global::Tide.Game.Authoring.TideGameData.Read31);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Paint>("Paint", global::Tide.Game.Authoring.TideGameData.Read32);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Bounced>("Bounced", global::Tide.Game.Authoring.TideGameData.Read34);
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Owner", typeof(global::Tide.Authoring.Owner));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Spinner", typeof(global::Tide.Authoring.Spinner));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Ball", typeof(global::Tide.Authoring.Ball));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Time", typeof(global::Tide.Authoring.Time), () => new global::Tide.Authoring.Time());
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Extras", typeof(global::Tide.Authoring.Extras), () => new global::Tide.Authoring.Extras());
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Room", typeof(global::Tide.Authoring.Room), () => new global::Tide.Authoring.Room());
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "UnityEngine.LoadedScenes", typeof(global::Tide.Authoring.UnityEngine.LoadedScenes), () => new global::Tide.Authoring.UnityEngine.LoadedScenes());
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Bounced", typeof(global::Tide.Authoring.Bounced), () => new global::Tide.Authoring.Bounced());
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Trail>("Trail", global::Tide.Authoring.TideGameData.Read5);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.PlateCorner>("PlateCorner", global::Tide.Authoring.TideGameData.Read6);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Main>("Main", global::Tide.Authoring.TideGameData.Read9);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Spinner>("Spinner", global::Tide.Authoring.TideGameData.Read10);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Ball>("Ball", global::Tide.Authoring.TideGameData.Read11, global::Tide.Authoring.TideGameData.ReadLocal11);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Extras>("Extras", global::Tide.Authoring.TideGameData.Read18);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Room>("Room", global::Tide.Authoring.TideGameData.Read19);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Plates>("Plates", global::Tide.Authoring.TideGameData.Read20);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Badge>("Badge", global::Tide.Authoring.TideGameData.Read21);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Depths>("Depths", global::Tide.Authoring.TideGameData.Read22);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Roll>("Roll", global::Tide.Authoring.TideGameData.Read27);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Say>("Say", global::Tide.Authoring.TideGameData.Read28);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Crowd>("Crowd", global::Tide.Authoring.TideGameData.Read29);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Toss>("Toss", global::Tide.Authoring.TideGameData.Read30);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.ShowBonus>("ShowBonus", global::Tide.Authoring.TideGameData.Read31);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Paint>("Paint", global::Tide.Authoring.TideGameData.Read32);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Bounced>("Bounced", global::Tide.Authoring.TideGameData.Read34);
         }
     }
 }
@@ -154,7 +154,7 @@ namespace Tide.Game
         Banned = 7,
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's struct Vertex, as Unity code has it
     [global::System.Serializable]
@@ -193,7 +193,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's struct Vertex3, as Unity code has it
     [global::System.Serializable]
@@ -232,7 +232,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's struct Shape, as Unity code has it
     [global::System.Serializable]
@@ -299,7 +299,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's struct GUITheme, as Unity code has it
     [global::System.Serializable]
@@ -399,7 +399,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's struct GUIControl, as Unity code has it
     [global::System.Serializable]
@@ -470,7 +470,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's struct Trail, as Unity code has it
     /// <summary>
@@ -509,7 +509,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's struct PlateCorner, as Unity code has it
     /// <summary>
@@ -547,7 +547,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's struct tide_hierarchy_node
     [global::Tide.Unity.TideType("tide_hierarchy_node")]
@@ -560,7 +560,7 @@ namespace Tide.Game.Authoring
         [global::System.Runtime.InteropServices.FieldOffset(48)] public global::Tide.Unity.TideEntityId previous;
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's component Main
     [global::Tide.Unity.TideType("Main")]
@@ -569,7 +569,7 @@ namespace Tide.Game.Authoring
     {
     }
 }
-namespace Tide.Game.Authoring.UnityEngine
+namespace Tide.Authoring.UnityEngine
 {
     // Tide's component UnityEngine.Source
     [global::Tide.Unity.TideType("UnityEngine.Source")]
@@ -580,7 +580,7 @@ namespace Tide.Game.Authoring.UnityEngine
         [global::System.Runtime.InteropServices.FieldOffset(4)] public int node;
     }
 }
-namespace Tide.Game.Authoring.UnityEngine.Scenes.Sample
+namespace Tide.Authoring.UnityEngine.Scenes.Sample
 {
     // Tide's component UnityEngine.Scenes.Sample.Bonus
     [global::Tide.Unity.TideType("UnityEngine.Scenes.Sample.Bonus")]
@@ -589,7 +589,7 @@ namespace Tide.Game.Authoring.UnityEngine.Scenes.Sample
     {
     }
 }
-namespace Tide.Game.Authoring.UnityEngine.Scenes.Sample
+namespace Tide.Authoring.UnityEngine.Scenes.Sample
 {
     // Tide's component UnityEngine.Scenes.Sample.Bounce
     [global::Tide.Unity.TideType("UnityEngine.Scenes.Sample.Bounce")]
@@ -598,7 +598,7 @@ namespace Tide.Game.Authoring.UnityEngine.Scenes.Sample
     {
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's component Transform
     [global::Tide.Unity.TideType("Transform")]
@@ -610,7 +610,7 @@ namespace Tide.Game.Authoring
         [global::System.Runtime.InteropServices.FieldOffset(28)] public global::UnityEngine.Vector3 localScale;
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's singleton Time, as Tide's views see it this frame: TideRunner.Get (TideSingleton)
     public sealed partial class Time : global::Tide.Unity.TideSingleton
@@ -643,7 +643,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's struct Session, as Unity code has it
     [global::System.Serializable]
@@ -690,7 +690,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's singleton Extras, as Tide's views see it this frame: TideRunner.Get (TideSingleton)
     /// <summary>
@@ -743,7 +743,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's singleton Room, as Tide's views see it this frame: TideRunner.Get (TideSingleton)
     /// <summary>
@@ -773,7 +773,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's struct Plates, as Unity code has it
     /// <summary>
@@ -782,13 +782,13 @@ namespace Tide.Game.Authoring
     [global::System.Serializable]
     public unsafe partial struct Plates
     {
-        public global::System.Collections.Generic.List<global::Tide.Game.Authoring.PlateCorner> corners;
+        public global::System.Collections.Generic.List<global::Tide.Authoring.PlateCorner> corners;
         public global::System.Collections.Generic.List<int> faces;
 
         public static Plates From(Value v, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, Plates had = default)
         {
             var s = had;
-            s.corners = global::Tide.Unity.TideRead.List<global::Tide.Game.Authoring.PlateCorner.Value, global::Tide.Game.Authoring.PlateCorner>(packet, runner, v.corners.handle, (e0, p0, r0) => global::Tide.Game.Authoring.PlateCorner.From(e0, p0, r0), s.corners);
+            s.corners = global::Tide.Unity.TideRead.List<global::Tide.Authoring.PlateCorner.Value, global::Tide.Authoring.PlateCorner>(packet, runner, v.corners.handle, (e0, p0, r0) => global::Tide.Authoring.PlateCorner.From(e0, p0, r0), s.corners);
             s.faces = global::Tide.Unity.TideRead.List<int, int>(packet, runner, v.faces.handle, (e0, p0, r0) => e0, s.faces);
             return s;
         }
@@ -810,7 +810,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's struct Badge, as Unity code has it
     /// <summary>
@@ -847,7 +847,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's struct Depths, as Unity code has it
     /// <summary>
@@ -885,7 +885,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring.UnityEngine
+namespace Tide.Authoring.UnityEngine
 {
     // Tide's singleton UnityEngine.LoadedScenes, as Tide's views see it this frame: TideRunner.Get (TideSingleton)
     public sealed partial class LoadedScenes : global::Tide.Unity.TideSingleton
@@ -918,7 +918,7 @@ namespace Tide.Game.Authoring.UnityEngine
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's singleton tide_hierarchy
     [global::Tide.Unity.TideType("tide_hierarchy")]
@@ -928,7 +928,7 @@ namespace Tide.Game.Authoring
         [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Tide.Unity.TideMap nodes;
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's singleton tide_command_state
     [global::Tide.Unity.TideType("tide_command_state")]
@@ -945,7 +945,7 @@ namespace Tide.Game.Authoring
         [global::System.Runtime.InteropServices.FieldOffset(28)] public int seq7;
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's local Ball's local fields
     [global::Tide.Unity.TideType("Ball", true)]
@@ -959,7 +959,7 @@ namespace Tide.Game.Authoring
         [global::System.Runtime.InteropServices.FieldOffset(72)] public fixed byte chime[8]; // UnityEngine.AudioClip: its bytes
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's struct Roll, as Unity code has it
     /// <summary>
@@ -997,7 +997,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's command Say: TideRunner.Send sends it, as local code's Send does (TideCommand)
     /// <summary>
@@ -1027,7 +1027,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's command Crowd: TideRunner.Send sends it, as local code's Send does (TideCommand)
     /// <summary>
@@ -1057,7 +1057,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's command Toss: TideRunner.Send sends it, as local code's Send does (TideCommand)
     /// <summary>
@@ -1091,7 +1091,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's command ShowBonus: TideRunner.Send sends it, as local code's Send does (TideCommand)
     /// <summary>
@@ -1132,7 +1132,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's command Paint: TideRunner.Send sends it, as local code's Send does (TideCommand)
     /// <summary>
@@ -1162,7 +1162,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring.UnityEngine
+namespace Tide.Authoring.UnityEngine
 {
     // Tide's command UnityEngine.OpenScene: TideRunner.Send sends it, as local code's Send does (TideCommand)
     public sealed partial class OpenScene : global::Tide.Unity.TideCommand
@@ -1190,7 +1190,7 @@ namespace Tide.Game.Authoring.UnityEngine
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's event Bounced, as this machine's local handlers hear it: TideRunner.On, OnVerified (TideEvent)
     /// <summary>

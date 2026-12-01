@@ -1,3 +1,86 @@
+## The data structs' gaps closed; Unity's side in Tide.Authoring (2026-12-01, last)
+
+The lead's brief: close the gaps the section below left, each with a test. Every pick is mine (Provisional);
+csharp-front-end.md, In Unity, has the whole of it. Supersedes `Tide.Game.Authoring` everywhere below.
+
+- **Unity's side is `Tide.Authoring[.Ns].X`** (`unity_code.c`'s `AUTHORING`): outside `Tide.Game`, so no Tide
+  namespace's data structs (`Tide.Game.<namespace>`) can meet it, a namespace named `Authoring` included. The
+  lowering names `Tide.Game[.X]` types without the prefix, so the data structs couldn't move instead. Sample,
+  CSharpSample (scripts, tests, `Game.unity`'s class identifiers), the README, docs/tools/cli.md and tidels' asset
+  renames (`unity_class_name`: `m_EditorClassIdentifier` is `Tide.Game::Tide.Authoring.X`) follow; `TideRenames`
+  reads `Tide.Authoring.` names as the type's.
+- **The analyzer skips the package's assemblies by name** (`TideAnalyzer.PackageAssemblies`, and the same list in
+  `Editor/TideCSharp.cs`): Tide.Api, Tide.Game, Tide.Runtime, Tide.Runtime.CSharp, Tide.Runtime.URP, Tide.Editor,
+  Tide.Editor.Android, Tide.Editor.iOS, Unity.Tide.CodeGen. A game's assembly named `Tide.Shooter` is lowered.
+- **Grids**: Tide.Api's `Grid2<T>`/`Grid3<T>` have a body (`Runtime/Api/Tide.Grids.cs`, a hand-written partial: their
+  cells in chunks as Tide keeps them, `GridCells<T>`; `tidec --csharp-api`'s grid members call into it,
+  `csharp_api.c`), the same outside Unity, so compiler/csharp's stand-ins compile it. A script's own grid works
+  (indexers, `size`, `Clear`, a foreach in Tide's order); `ToBytes`, `FromBytes` and `Sample` stay declarations
+  (lowered code's). A data struct's grid is read by `Tide.Unity.TideGameRead.Grid2/3` (Runtime/CSharp, which
+  references both sides; `[InternalsVisibleTo("Tide.Runtime.CSharp")]` in Tide.Api), filling the chunks' arrays it
+  had, through `TideRead.GridEntry` (the packet's grid header, now public and shared with `TideGrid`). com.tide.game's
+  asmdef references Tide.Runtime.CSharp (`build.c`).
+- **Local fields** of a data struct are read from the local part's row (`TideGameData.ReadLocal<n>`, registered as
+  `TideTypes.Data`'s third argument; `TideValue<T>.LocalIndex`/`ReadLocal`), for an entity's `Get/TryGet<T>` and the
+  runner's `Get<T>()`. **Wholly local singletons** are in the packet: `tidec --embed` writes each as a SINGLETON
+  section of its own layout type when wanted (`embed_codegen.inc`; runtime-ownership.md), so `runner.Get<Tide.Game.
+  Plates>()` reads one in a match. Writing local state from scripts: the generated classes write only Unity's
+  objects (`WriteAssets`), and a data struct is a copy, so nothing writes through one; a local singleton's Unity
+  texture has no Authoring class to hand it over either (a gap, below).
+- **Rendering resources** are in data structs as Tide.Api's types (`CK_RESOURCE`, `resources[]`): `Texture`,
+  `DepthTexture`, `Cubemap`, `DepthCubemap`, `TextureArray`, `DepthTextureArray`, `Texture3D`, `RenderTarget`,
+  `Clip`, `Font`, `Resident`, `Mesh<V>`, `SkinnedMesh<V>`, `GPUList<T>`, and Unity's `Mesh`/`Material`/`AudioClip`,
+  so game C# names them. Unity's three are read back as themselves (`TideRunner.UnityObject<T>`, the runner's table
+  by the field's number); Tide's own are left as made: they're names inside the game library's renderer and mixer
+  (a pack name, a target's slot), which no C# object stands for, and Tide.Api's `Texture` holds none.
+- **Reads make nothing new**: `TideEntity.TryGet/Get<T>` of a type holding references keeps the last value by type
+  (`TideKept<T>`, a class, so nothing is boxed) and fills its lists, maps, sets, grids and text; `Has<T>` reads no
+  value (`TideRunner.Has<T>`); the runner's `Get<T>()` kept a boxed value, which boxed at every call, and keeps a
+  `TideKept<T>` now. Measured by `DataTests.ReadingDataStructsMakesNothingNew` (Unity's GC.Alloc recorder, as
+  ScaleTests): 1,800 reads of a pillar's `Spinner` (a list), `Extras` (text, a set, lists, a grid), `Plates` and a
+  ball's `Ball` (Unity's objects) over 30 frames make 0 objects. Before, each entity read of `Spinner` made its list
+  anew, and each runner read boxed (by construction; not measured).
+- **Events**: `On/OnVerified/Off/OffVerified<T>(Action<T, TideEventInfo>)` on the runner and a `TideEntity`, beside
+  the one-parameter forms: `TideEventInfo` (Runtime/TideComponent.cs; `TideHeard` is the packet's record) has the
+  tick, `Verified`, `Target` and `TargetEntity`, for a struct (a data struct or the game's C#'s) and a TideEvent
+  class alike. `TideHearing<T>` holds both kinds of handler.
+- **tidels' renames** (`compiler/lsp/csharp.c`): `Tide.Authoring.X` is Unity's class (its `Value`, its ids with `_`),
+  `Tide.Game.X` the data struct (fields and local fields by their Tide names; a struct field's value a data struct),
+  enums `Tide.Game`'s; a namespace's rename reaches both; a two-parameter handler's first parameter takes the call's
+  type (`On<Hit>((hit, heard) => ...)`).
+- **The Sample**: `Spinner.steps`, a list with a default (`[0.5, 1, 2]`), for an entity's data struct with a list;
+  PlayMode `DataTests` (4), its asmdef referencing Tide.Api and Unity.Mathematics (so `DefaultsTests` counts
+  `Assets/Tests` among the game's assemblies, and `Assets/Tests/Editor` as the one that isn't).
+- **The flaky tests** (the section below's two): `UntitledTests` polled `Library/Tide/unity.json` with
+  `File.ReadAllText` while tide wrote it, a sharing violation on Windows: read through `Says`, which takes an
+  `IOException` as "not yet". `TideInstalledAgainWhilePlayRunsIsSaidAndPlayAgainWorks` failed when
+  `ABuildAnotherTideMadeIsntLoaded`, which runs before it, published its made-up `game-<n+1>` while the editor's tide
+  was still building (the session's first build, which an EditMode run before makes a host build: `ReplacedTests`
+  replaces tide's executable): tide wrote its real build over that number and the test deleted it, leaving a hole;
+  the embed's look for newer builds (`reload_library.inc`'s `check`, consecutive numbers) stopped there, so the next
+  test's running Play never saw tide's next build nor said the expected error. The test now waits for tide to be idle
+  and deletes only its own file (by its write time). The embed stopping at a hole isn't changed (runtime; tide never
+  leaves one itself).
+
+**Tests and runs** (Unity 6000.6.0f1, hidden batch with `-nographics -noAudio`, BelowNormal, `TIDE_HIDDEN`, a scratch
+tide from this checkout's mingw-release and debug trees by `-tide-command`): Sample EditMode 123 of 130 (6 skipped,
+`VersionTests`' launch-argument test failing only for `-tide-command`, as before), PlayMode 31 passed, 43 GPU tests
+skipped, none failed, with EditMode run first as when the flake was seen; CSharpSample EditMode 7/7 (with
+`AGamesAssemblyNamedTideIsLowered`), PlayMode 7/7 (`BounceCounter`'s verified handler takes `TideEventInfo`), and the
+Windows IL2CPP player smoke PASS (`bounces heard verified 1`, through a two-parameter handler). Native debug:
+`tide_cli_tests` unity 16/16 (`unity_code_writes_one_data_struct_a_type` checks grids, local readers, Unity's objects,
+resources and local singletons; the Sample's outline copied again), `tidels_tests` unity 3/3 and rename 11/11,
+`tide_platform_embed` 37/37 (`embed_view_carries_local_singletons`), `tidec_csharp_api`, `tide_csharp`,
+`tide_csharp_analyzer_fresh`, the `tide_cli_unity_*` tests; the 41 docs examples with a local singleton that tidec
+builds alone compile with `--embed` under `-Werror`. Not run: web (the embed's codegen runs there too), the Sample's
+GPU tests and players, a measurement of the old reads' garbage, macOS/Linux.
+
+**Gaps left**: a script can't write a data struct back (local state is written by the generated classes' Unity
+objects alone); a wholly local singleton's Unity texture or mesh has no class to hand it over (a singleton's local
+part does, its Authoring class); local singletons are read in a match only (outside one the packet has nothing); Tide's
+textures, targets, fonts and clips read as their zero; `Grid2.ToBytes`/`FromBytes`/`Sample` throw outside lowered
+code; a list of a resource reads as null.
+
 ## One data struct a type, Unity's side in Tide.Game.Authoring, the runtime in Tide.Unity (2026-12-01, latest)
 
 Owner, through the lead: breaking changes are fine now; Tide.Api is auto-referenced; every type C# doesn't declare

@@ -7,7 +7,7 @@ using UnityEngine;
 [RequireComponent(typeof(Renderer))]
 public sealed class BallTint : MonoBehaviour
 {
-    Tide.Game.Authoring.Ball ball;
+    Tide.Authoring.Ball ball;
     TideEntity view;
     Renderer shown;
     MaterialPropertyBlock block;
@@ -20,7 +20,7 @@ public sealed class BallTint : MonoBehaviour
 
     void LateUpdate()
     {
-        if (ball == null) ball = GetComponent<Tide.Game.Authoring.Ball>(); // The runner adds it as the entity shows here
+        if (ball == null) ball = GetComponent<Tide.Authoring.Ball>(); // The runner adds it as the entity shows here
         if (view == null) view = GetComponent<TideEntity>();
         if (ball == null || view == null || !view.Showing) return;
         block.SetColor("_Color", ball.color);

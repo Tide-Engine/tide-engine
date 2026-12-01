@@ -56,7 +56,8 @@ static const char *bare(const char *id)
 
 typedef enum vkind {
     V_NONE,
-    V_TYPE, // One of the schema's types: a class (a component, singleton, event, command), a struct, a layout struct
+    V_TYPE, // One of the schema's types: Unity's class of it (a component, singleton, event, command, in
+            // Tide.Authoring), a struct, a layout struct, or its data struct (Tide.Game, `data`)
     V_ENUM,
     V_USER, // A class or struct of the project's own C#, by its name: its fields', properties' and methods' types
 } vkind;
@@ -66,27 +67,48 @@ typedef struct value_type {
     int index;  // In the names' types or enums, or the project's classes
     bool value; // A class's or struct's nested Value, which has its fields but not a class's local ones
     bool many;  // A list or an array of it, whose element an indexer or a foreach gives
+    bool data;  // The type's data struct (com.tide.game's Tide.Game.Ball, which game C# and scripts share): its fields
+                // and local fields by their Tide names
 } value_type;
 
-static const value_type none = {V_NONE, -1, false, false};
+static const value_type none = {V_NONE, -1, false, false, false};
 
 static bool same_type(const value_type a, const value_type b)
 {
-    return a.kind == b.kind && a.index == b.index && a.value == b.value && a.many == b.many;
+    return a.kind == b.kind && a.index == b.index && a.value == b.value && a.many == b.many && a.data == b.data;
 }
 
 typedef struct game_types {
     unity_cs_names names;  // As the C# has them now
-    char **full;           // Each type's C# name after Tide.Game. ("Combat.Health")
+    char **full;           // Each type's Unity class's C# name after Tide.Authoring. ("Combat.Health")
     char **enum_full;
     value_type **field_types; // Each type's fields' types
     // The rename: each type's and enum's new C# name, each field's, local field's and member's, or NULL for unchanged
     char **type_new, **enum_new;
     char ***field_new, ***local_new, ***member_new;
-    // A namespace's rename: its C# name ("Tide.Game.Combat.Melee"), how many names it is, its last one and its new one
-    char *space, *space_last, *space_new;
+    // ...and of the data structs, which are named by Tide's names: each type's new last name, its fields' and its local
+    // part's fields' new names, or NULL for unchanged
+    char **data_new;
+    char ***data_field_new;
+    // A namespace's rename: its C# name ("Tide.Game.Combat.Melee": the data structs', and Unity's classes' the same
+    // after Tide.Authoring), how many names it is, its last one and its new one
+    char *space, *authoring_space, *space_last, *space_new;
     int space_names;
 } game_types;
+
+// Whether the schema's type `t` has a data struct in com.tide.game: every type but a local part and tide's own
+// internal ones (Tide.Api's own and a type of the game's C# have none either, but no C# names them as Tide.Game's)
+static bool has_data(const unity_cs_type *t)
+{
+    return strcmp(t->kind, "local") != 0 && strncmp(t->name, "tide_", 5) != 0;
+}
+
+// The last of a dotted Tide name
+static const char *last_name(const char *name)
+{
+    const char *dot = strrchr(name, '.');
+    return dot ? dot + 1 : name;
+}
 
 // A type string of the schema's ("List<Trail>", "Trail[4]", "Set<int>#map-order-2") as what C# holds of it
 static value_type value_of(const game_types *g, const char *s)
@@ -107,12 +129,12 @@ static value_type value_of(const game_types *g, const char *s)
     }
     for (int i = 0; i < g->names.type_count; i++) {
         if (strlen(g->names.types[i].name) == n && strncmp(g->names.types[i].name, s, n) == 0) {
-            return (value_type){V_TYPE, i, false, many};
+            return (value_type){V_TYPE, i, false, many, false};
         }
     }
     for (int i = 0; i < g->names.enum_count; i++) {
         if (strlen(g->names.enums[i].name) == n && strncmp(g->names.enums[i].name, s, n) == 0) {
-            return (value_type){V_ENUM, i, false, many};
+            return (value_type){V_ENUM, i, false, many, false};
         }
     }
     return none;
@@ -173,10 +195,12 @@ static bool read_types(const json *schema, game_types *g, const csharp_what what
         for (int i = 0; i < n->type_count; i++) used = used || in_space(n->types[i].name, type);
         for (int i = 0; i < n->enum_count; i++) used = used || in_space(n->enums[i].name, type);
         char *space = unity_cs_namespace(type, strlen(type));
-        jbuf full = {0};
+        jbuf full = {0}, authoring = {0};
         jb_printf(&full, "Tide.Game.%s", space);
+        jb_printf(&authoring, "Tide.Authoring.%s", space);
         free(space);
         g->space = full.data;
+        g->authoring_space = authoring.data; // As many names as the data structs'
         g->space_names = 1;
         for (const char *c = g->space; *c; c++) g->space_names += *c == '.';
         const char *last = strrchr(g->space, '.');
@@ -245,6 +269,28 @@ static bool read_types(const json *schema, game_types *g, const csharp_what what
             }
         }
     }
+    // The data structs: Tide's names, a keyword's with @ as C# writes it
+    g->data_new = calloc((size_t)n->type_count + 1, sizeof *g->data_new);
+    g->data_field_new = calloc((size_t)n->type_count + 1, sizeof *g->data_field_new);
+    if (!g->data_new || !g->data_field_new) abort();
+    for (int i = 0; i < n->type_count; i++) {
+        const unity_cs_type *was = &n->types[i], *now = &renamed.types[i];
+        if (!has_data(was)) continue;
+        if (strcmp(last_name(was->name), last_name(now->name)) != 0) {
+            g->data_new[i] = unity_cs_identifier(last_name(now->name), strlen(last_name(now->name)));
+            changed = true;
+        }
+        const int locals = was->local >= 0 ? n->types[was->local].field_count : 0;
+        g->data_field_new[i] = calloc((size_t)(was->field_count + locals) + 1, sizeof **g->data_field_new);
+        if (!g->data_field_new[i]) abort();
+        for (int k = 0; k < was->field_count + locals; k++) {
+            const char *old = k < was->field_count ? was->fields[k] : n->types[was->local].fields[k - was->field_count];
+            const char *made = k < was->field_count ? now->fields[k] : renamed.types[was->local].fields[k - was->field_count];
+            if (strcmp(old, made) == 0) continue;
+            g->data_field_new[i][k] = unity_cs_identifier(made, strlen(made));
+            changed = true;
+        }
+    }
     for (int i = 0; i < n->enum_count; i++) {
         const unity_cs_enum *was = &n->enums[i], *now = &renamed.enums[i];
         if (strcmp(was->cs, now->cs) != 0) {
@@ -280,6 +326,9 @@ static void free_types(game_types *g)
         const int locals = n->types[i].local >= 0 ? n->types[n->types[i].local].field_count : 0;
         for (int k = 0; g->local_new && g->local_new[i] && k < locals; k++) free(g->local_new[i][k]);
         free(g->local_new ? g->local_new[i] : NULL);
+        free(g->data_new ? g->data_new[i] : NULL);
+        for (int k = 0; g->data_field_new && g->data_field_new[i] && k < n->types[i].field_count + locals; k++) free(g->data_field_new[i][k]);
+        free(g->data_field_new ? g->data_field_new[i] : NULL);
     }
     for (int i = 0; i < n->enum_count; i++) {
         free(g->enum_full ? g->enum_full[i] : NULL);
@@ -295,7 +344,10 @@ static void free_types(game_types *g)
     free(g->local_new);
     free(g->enum_new);
     free(g->member_new);
+    free(g->data_new);
+    free(g->data_field_new);
     free(g->space);
+    free(g->authoring_space);
     free(g->space_last);
     free(g->space_new);
     unity_cs_free(&g->names);
@@ -904,13 +956,21 @@ static value_type resolve_names(const cs_file *f, const segment *segs, const int
         }
         value_type found = none;
         for (int c = 0; c < candidate_count && found.kind == V_NONE; c++) {
+            // Unity's classes, under Tide.Authoring
+            if (strncmp(candidates[c], "Tide.Authoring.", 15) == 0) {
+                for (int t = 0; t < g->names.type_count && found.kind == V_NONE; t++) {
+                    if (strcmp(g->full[t], candidates[c] + 15) == 0) found = (value_type){V_TYPE, t, false, false, false};
+                }
+                continue;
+            }
             if (strncmp(candidates[c], "Tide.Game.", 10) != 0) continue;
             const char *rest = candidates[c] + 10;
+            // The data structs, by Tide's names, and the enums both have
             for (int t = 0; t < g->names.type_count && found.kind == V_NONE; t++) {
-                if (strcmp(g->full[t], rest) == 0) found = (value_type){V_TYPE, t, false, false};
+                if (has_data(&g->names.types[t]) && strcmp(g->names.types[t].name, rest) == 0) found = (value_type){V_TYPE, t, false, false, true};
             }
             for (int e = 0; e < g->names.enum_count && found.kind == V_NONE; e++) {
-                if (strcmp(g->enum_full[e], rest) == 0) found = (value_type){V_ENUM, e, false, false};
+                if (strcmp(g->enum_full[e], rest) == 0) found = (value_type){V_ENUM, e, false, false, false};
             }
         }
         jb_free(&name);
@@ -919,7 +979,7 @@ static value_type resolve_names(const cs_file *f, const segment *segs, const int
         // A single name the project also declares as a variable or member somewhere: only where only a type can be
         if (k == 1 && count == 1 && !global && !same(s0, n0, "Tide") && set_has(&current->names->declared, s0, n0) && !strong) return none;
         *used = k;
-        if (found.kind == V_TYPE && k < count && same(f->text + segs[k].at, segs[k].len, "Value")
+        if (found.kind == V_TYPE && !found.data && k < count && same(f->text + segs[k].at, segs[k].len, "Value")
             && (g->names.types[found.index].base || g->names.types[found.index].live)) {
             found.value = true;
             (*used)++;
@@ -983,7 +1043,7 @@ static int skip_type(const cs_file *f, int i, value_type *type)
                 *type = found;
             } else if (found.kind == V_NONE) {
                 const int c = user_class_at(f, last);
-                if (c >= 0) *type = (value_type){V_USER, c, false, false};
+                if (c >= 0) *type = (value_type){V_USER, c, false, false, false};
             }
         }
     }
@@ -1037,6 +1097,20 @@ static value_type member(scan *s, const value_type v, const segment name)
     if (v.kind != V_TYPE) return none;
     const game_types *g = s->g;
     const unity_cs_type *t = &g->names.types[v.index];
+    if (v.data) {
+        // A data struct's fields are Tide's names, its local part's after its own; a struct field's value is a data
+        // struct too
+        const int locals = t->local >= 0 ? g->names.types[t->local].field_count : 0;
+        for (int k = 0; k < t->field_count + locals; k++) {
+            const bool own = k < t->field_count;
+            if (!same(text, n, own ? t->fields[k] : g->names.types[t->local].fields[k - t->field_count])) continue;
+            if (g->data_field_new[v.index] && g->data_field_new[v.index][k]) add_edit(s, name, g->data_field_new[v.index][k]);
+            value_type field = own ? g->field_types[v.index][k] : g->field_types[t->local][k - t->field_count];
+            if (field.kind == V_TYPE) field.data = true;
+            return field;
+        }
+        return none;
+    }
     for (int k = 0; k < t->field_count; k++) {
         if (!same(text, n, bare(t->ids[k]))) continue;
         if (g->field_new[v.index][k]) add_edit(s, name, g->field_new[v.index][k]);
@@ -1068,6 +1142,11 @@ static void enum_member(scan *s, const int e, const segment name)
 // an alias's)
 static void type_name(scan *s, const value_type type, const segment name)
 {
+    if (type.kind == V_TYPE && type.data) {
+        const char *renamed = s->g->data_new[type.index];
+        if (renamed && same(s->f->text + name.at, name.len, last_name(s->g->names.types[type.index].name))) add_edit(s, name, renamed);
+        return;
+    }
     const char *renamed = type.kind == V_TYPE ? s->g->type_new[type.index] : s->g->enum_new[type.index];
     const char *old = bare(type.kind == V_TYPE ? s->g->names.types[type.index].cs : s->g->names.enums[type.index].cs);
     if (renamed && same(s->f->text + name.at, name.len, old)) add_edit(s, name, renamed);
@@ -1106,7 +1185,7 @@ static void namespace_name(scan *s, const segment *segs, const int count, const 
         } else {
             jb_put(&full, name.data);
         }
-        const bool in = in_space(full.data, g->space);
+        const bool in = in_space(full.data, g->space) || in_space(full.data, g->authoring_space);
         jb_free(&full);
         if (!in) continue;
         if (written >= lowest && written < count && same(f->text + segs[written].at, segs[written].len, g->space_last)) {
@@ -1162,7 +1241,7 @@ static int postfix(scan *s, int i, value_type v, value_type *gives)
             continue;
         }
         if (is(f, i, "[") && f->match[i] >= 0) {
-            v = v.many ? (value_type){v.kind, v.index, v.value, false} : none;
+            v = v.many ? (value_type){v.kind, v.index, v.value, false, v.data} : none;
             i = f->match[i] + 1;
             continue;
         }
@@ -1279,7 +1358,7 @@ static int expression(scan *s, int i, value_type *gives)
     if (type.kind == V_NONE) {
         // A class of the project's: its static members
         const int c = !global && is(f, i + 1, ".") ? user_class_at(f, i) : -1;
-        if (c >= 0) return postfix(s, i + 1, (value_type){V_USER, c, false, false}, gives);
+        if (c >= 0) return postfix(s, i + 1, (value_type){V_USER, c, false, false, false}, gives);
         return i + 1;
     }
     type_name(s, type, segs[used - 1 - (type.value ? 1 : 0)]);
@@ -1424,6 +1503,18 @@ static void declarations(scan *s)
             int open = is(f, i - 1, "(") ? i - 1 : -1;
             if (open >= 0 && is(f, i + 1, ")")) open = is(f, open - 1, "(") ? open - 1 : is(f, open - 1, ",") ? f->within[open] : -1;
             else if (open < 0 && is(f, i - 1, ",")) open = f->within[i];
+            const value_type v = open >= 0 && is(f, open, "(") ? call_type(f, open) : none;
+            const char *name;
+            int n;
+            name_of(f, i, &name, &n);
+            set_add(&s->names->declared, name, n);
+            add_decl(f, i, v, v.kind != V_NONE, open >= 0 ? open : i, open >= 0 && f->match[open] >= 0 ? f->match[open] : statement_end(f, i));
+            continue;
+        }
+        // ...and the first of two, which a handler hearing what was heard beside the event has: On<Hit>((hit, heard) => ...)
+        if (plain_name(f, i) && is(f, i - 1, "(") && is(f, i + 1, ",") && plain_name(f, i + 2) && is(f, i + 3, ")")
+            && is(f, i + 4, "=>")) {
+            const int open = is(f, i - 2, "(") ? i - 2 : is(f, i - 2, ",") ? f->within[i - 1] : -1;
             const value_type v = open >= 0 && is(f, open, "(") ? call_type(f, open) : none;
             const char *name;
             int n;

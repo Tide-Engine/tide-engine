@@ -1,6 +1,6 @@
 // Written by tide unity from the game's schema. Do not edit: it changes with the game.
 #pragma warning disable
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's component Box3D.CollisionFilter: its fields as authored outside Play, its entity's values in Play (TideComponent)
     /// <summary>

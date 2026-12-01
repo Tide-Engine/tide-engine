@@ -62,8 +62,11 @@ public class DefaultsTests
         Assert.AreEqual(Folder("Assets"), folders[0]);
         CollectionAssert.Contains(folders, Folder("Assets/Tests/Defaults"));
         CollectionAssert.Contains(folders, Folder("Assets/Tests/Defaults/Modern"));
-        CollectionAssert.DoesNotContain(folders, Folder("Assets/Tests"), "an assembly that doesn't reference Tide.Api isn't the game's");
-        Assert.AreEqual(3, folders.Count, string.Join("\n", folders));
+        // The play mode tests reference Tide.Api (DataTests reads data structs' grids and vectors), so they're taken as
+        // the game's as much as any assembly that does
+        CollectionAssert.Contains(folders, Folder("Assets/Tests"));
+        CollectionAssert.DoesNotContain(folders, Folder("Assets/Tests/Editor"), "an assembly that doesn't reference Tide.Api isn't the game's");
+        Assert.AreEqual(4, folders.Count, string.Join("\n", folders));
     }
 
     [Test]

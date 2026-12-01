@@ -12755,7 +12755,7 @@ typedef struct unity_path {
 } unity_path;
 
 // A component a rename moves (its own, or its namespace's): its qualified Tide names, its script's GUIDs and its C#
-// class's whole name (`Tide.Game.Combat.Health`), which Unity's m_EditorClassIdentifier ends with
+// class's whole name (`Tide.Authoring.Combat.Health`), which Unity's m_EditorClassIdentifier ends with
 typedef struct unity_moved {
     char type[256], new_type[256];
     char guid[33], new_guid[33];
@@ -13031,7 +13031,7 @@ static void unity_rename_file(void *user, const char *path)
                 if (g) unity_edit(u, number, line, (int)(g - line), (int)(g - line) + 32, u->moved[k].new_guid);
             }
         } else if (ours >= 0 && u->moved_count && strncmp(line, "  m_EditorClassIdentifier: ", 27) == 0) {
-            // `Tide.Game::Tide.Game.Combat.Health`: from where the old and new class names part
+            // `Tide.Game::Tide.Authoring.Combat.Health`: from where the old and new class names part
             const size_t len = strlen(line) - (line[strlen(line) - 1] == '\r' ? 1 : 0);
             for (int k = 0; k < u->moved_count; k++) {
                 const unity_moved *m = &u->moved[k];
@@ -13260,14 +13260,14 @@ static void unity_struct_paths(unity_rename *u, const int which, const decl *d, 
     }
 }
 
-// A C# class's whole name, as unity_code.c names it (unity_names.h): `Tide.Game.Combat.Health` of `Combat.Health`
+// A C# class's whole name, as unity_code.c names it (unity_names.h): `Tide.Authoring.Combat.Health` of `Combat.Health`
 static void unity_class_name(const char *qualified, char *out, const size_t size)
 {
     const char *dot = strrchr(qualified, '.');
     char *space = dot ? unity_cs_namespace(qualified, (size_t)(dot - qualified)) : NULL;
     const char *last = dot ? dot + 1 : qualified;
     char *name = unity_cs_identifier(last, strlen(last));
-    snprintf(out, size, "Tide.Game.%s%s%s", space ? space : "", space ? "." : "", name[0] == '@' ? name + 1 : name);
+    snprintf(out, size, "Tide.Authoring.%s%s%s", space ? space : "", space ? "." : "", name[0] == '@' ? name + 1 : name);
     free(space);
     free(name);
 }

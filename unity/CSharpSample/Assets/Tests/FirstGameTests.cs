@@ -4,14 +4,14 @@ using Tide.Unity;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
-using Body = Tide.Game.Authoring.Balls.Body.Value;
-using Ball = Tide.Game.Authoring.Balls.Ball.Value;
-using Thrower = Tide.Game.Authoring.Balls.Thrower.Value;
+using Body = Tide.Authoring.Balls.Body.Value;
+using Ball = Tide.Authoring.Balls.Ball.Value;
+using Thrower = Tide.Authoring.Balls.Thrower.Value;
 
 // The game written in C# (Assets/Game/FirstGame.cs, plain Assets: Assembly-CSharp) in play mode: Unity compiled it, the
 // analyzer lowered it to Tide, tide built that with Assets/Tide/Glow.tide and the Box3D package, and Tide runs its
 // match in Unity's frames. A test's assembly can't reference Assembly-CSharp, so the game's own structs are read here
-// through what com.tide.game has of them, their components' layouts (Tide.Game.Authoring.Balls.Body.Value, which
+// through what com.tide.game has of them, their components' layouts (Tide.Authoring.Balls.Body.Value, which
 // TideEntity.Get reads as it reads the game's struct, BallLook's), and the scripts of the game's are reached by
 // SendMessage and their fields. Box3D's and Glow are com.tide.game's data structs, the same scripts and game C# use.
 public sealed class FirstGameTests
@@ -102,7 +102,7 @@ public sealed class FirstGameTests
         yield return Started();
         var authored = GameObject.Find("Authored Ball")?.GetComponent<TideEntity>();
         Assert.IsNotNull(authored);
-        Assert.IsNotNull(authored.GetComponent<Tide.Game.Authoring.Balls.Body>(), "authored with the generated component");
+        Assert.IsNotNull(authored.GetComponent<Tide.Authoring.Balls.Body>(), "authored with the generated component");
         yield return Until(() => authored.Showing, 5f);
         Assert.IsTrue(authored.Showing, "the scene's GameObject shows its entity");
         var body = authored.Get<Body>();
@@ -110,7 +110,7 @@ public sealed class FirstGameTests
         Assert.AreEqual(new Vector2(10, 0), body.velocity, "and the velocity");
         yield return Until(() => false, 0.5f);
         Assert.Greater(authored.Get<Body>().position.x, body.position.x + 2f, "Move moves it as any Body");
-        Assert.Greater(authored.GetComponent<Tide.Game.Authoring.Balls.Body>().position.x, body.position.x + 2f, "its component, live");
+        Assert.Greater(authored.GetComponent<Tide.Authoring.Balls.Body>().position.x, body.position.x + 2f, "its component, live");
     }
 
     // A MonoBehaviour calls the game's command through the generated TideCommands (player.AsEntity().Toss(...)): it's
@@ -151,7 +151,7 @@ public sealed class FirstGameTests
     }
 
     // A script of the game's hears its C# event and reads its singleton, as their own structs (BounceCounter:
-    // On<Bounced>, OnVerified<Bounced>, Get<Bounces>())
+    // On<Bounced>, OnVerified<Bounced> with its tick, verified and target beside it, Get<Bounces>())
     [UnityTest]
     public IEnumerator ScriptsReadTheGamesSingletonAndHearItsEvents()
     {
@@ -163,6 +163,9 @@ public sealed class FirstGameTests
         Assert.Greater((int)Field(counter, "verified"), 0, "and once confirmed");
         Assert.AreEqual(200f, (float)Field(counter, "speed"), 0.01f, "with the speed the event carries");
         Assert.GreaterOrEqual((int)Field(counter, "counted"), 1, "the singleton counted it");
+        Assert.Greater((uint)Field(counter, "tick"), 0u, "a handler taking what was heard has the event's tick");
+        Assert.IsTrue((bool)Field(counter, "toldVerified"), "that it's verified");
+        Assert.IsTrue((bool)Field(counter, "toTheWorld"), "and that it was sent to the match, no entity");
         Object.Destroy(counter.gameObject);
     }
 

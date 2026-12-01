@@ -68,7 +68,7 @@ public class IconTests
         var made = new GameObject("Icons");
         try
         {
-            var ball = made.AddComponent<Tide.Game.Authoring.Ball>();
+            var ball = made.AddComponent<Tide.Authoring.Ball>();
             var runner = made.AddComponent<Tide.Unity.TideRunner>();
             foreach (var (component, path) in new (Component, string)[]
                      {

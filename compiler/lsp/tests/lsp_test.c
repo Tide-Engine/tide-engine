@@ -7437,7 +7437,7 @@ TIDE_TEST(lsp_rename_reaches_unity_assets)
                "--- !u!114 &50\n"
                "MonoBehaviour:\n"
                "  m_Script: {fileID: 11500000, guid: 3c0696cc9d36fc389947e23ca18dad65, type: 3}\n" // line 2: Health's
-               "  m_EditorClassIdentifier: Tide.Game::Tide.Game.Health\n"
+               "  m_EditorClassIdentifier: Tide.Game::Tide.Authoring.Health\n"
                "  hp: 10\n" // line 4
                "  armor: 1\n"
                "  hold:\n"
@@ -7479,7 +7479,7 @@ TIDE_TEST(lsp_rename_reaches_unity_assets)
     TIDE_CHECK(has(renamed, "{\"range\":{\"start\":{\"line\":15,\"character\":13},\"end\":{\"line\":15,\"character\":19}},\"newText\":\"Vitality\"}"));
     TIDE_CHECK(!has(renamed, "Other.prefab"));
     TIDE_CHECK(has(renamed, "{\"range\":{\"start\":{\"line\":2,\"character\":37},\"end\":{\"line\":2,\"character\":69}},\"newText\":\"d51eee06e4b36a1bd29798379cb8e68f\"}"));
-    TIDE_CHECK(has(renamed, "{\"range\":{\"start\":{\"line\":3,\"character\":48},\"end\":{\"line\":3,\"character\":54}},\"newText\":\"Vitality\"}"));
+    TIDE_CHECK(has(renamed, "{\"range\":{\"start\":{\"line\":3,\"character\":53},\"end\":{\"line\":3,\"character\":59}},\"newText\":\"Vitality\"}"));
     TIDE_CHECK(!has(renamed, "\"line\":8,"));
     const char *field = request_at(uri, "textDocument/rename", 0, 23, "\"newName\":\"health\"");
     TIDE_CHECK(has(field, "{\"range\":{\"start\":{\"line\":6,\"character\":12},\"end\":{\"line\":6,\"character\":14}},\"newText\":\"health\"}"));
@@ -7586,32 +7586,32 @@ TIDE_TEST(lsp_rename_reaches_unity_scripts)
                "{\"name\": \"Say\", \"kind\": \"command\", \"local\": -1, \"fields\": [{\"name\": \"text\", \"type\": \"string\"}]}\n"
                "], \"enums\": [{\"name\": \"Mode\", \"members\": [\"Calm\", \"Angry\"], \"values\": [0, 1]}]}\n");
     write_file("lsp_unity_cs/Packages/com.tide.game/package.json", "{\"name\": \"com.tide.game\"}\n");
-    static const char generated[] = "namespace Tide.Game\n{\n    public sealed partial class Health : global::Tide.TideComponent\n"
+    static const char generated[] = "namespace Tide.Authoring\n{\n    public sealed partial class Health : global::Tide.Unity.TideComponent\n"
                                     "    {\n        public int hp;\n    }\n}\n";
     write_file("lsp_unity_cs/Packages/com.tide.game/Components/Health.cs", generated);
     write_file("lsp_unity_cs/Packages/com.studio.tools/package.json", "{\"name\": \"com.studio.tools\"}\n");
-    static const char tool[] = "using Tide.Game;\n\npublic static class Tool\n{\n    public static void Heal(Health health) { health.hp = 10; }\n}\n";
+    static const char tool[] = "using Tide.Authoring;\n\npublic static class Tool\n{\n    public static void Heal(Health health) { health.hp = 10; }\n}\n";
     write_file("lsp_unity_cs/Packages/com.studio.tools/Tool.cs", tool);
     write_file("lsp_unity_cs/Packages/manifest.json", "{\"dependencies\": {\"com.local.thing\": \"file:../LocalPackage\", "
                                                        "\"com.unity.modules.ui\": \"1.0.0\"}}\n");
     write_file("lsp_unity_cs/LocalPackage/package.json", "{\"name\": \"com.local.thing\"}\n");
-    static const char local[] = "public class Thing\n{\n    Tide.Game.Health held;\n    void Hurt() { held.hp -= 1; }\n}\n";
+    static const char local[] = "public class Thing\n{\n    Tide.Authoring.Health held;\n    void Hurt() { held.hp -= 1; }\n}\n";
     write_file("lsp_unity_cs/LocalPackage/Thing.cs", local);
     static const char player[] =
         "using UnityEngine;\n"
-        "using Tide;\n"
-        "using Tide.Game;\n"
-        "using Tide.Game.Combat;\n"
-        "using H = Tide.Game.Health;\n"
+        "using Tide.Unity;\n"
+        "using Tide.Authoring;\n"
+        "using Tide.Authoring.Combat;\n"
+        "using H = Tide.Authoring.Health;\n"
         "\n"
         "// Health.hp in a comment stays, as does /* hp */ and \"hp\" in a string\n"
-        "/// <summary>Heals <see cref=\"Health.hp\"/>, and has a <see cref=\"Tide.Game.Combat.Blade\"/></summary>\n"
+        "/// <summary>Heals <see cref=\"Health.hp\"/>, and has a <see cref=\"Tide.Authoring.Combat.Blade\"/></summary>\n"
         "public class Player : MonoBehaviour\n"
         "{\n"
         "    public Health health;\n"
         "    public Shield shield;\n"
         "    public TideRunner runner;\n"
-        "    Mode mode = Mode.Calm;\n"
+        "    Tide.Game.Mode mode = Tide.Game.Mode.Calm;\n"
         "    GameState state;\n"
         "\n"
         "    Health Find() => health;\n"
@@ -7626,10 +7626,10 @@ TIDE_TEST(lsp_rename_reaches_unity_scripts)
         "        h.heard++;\n"
         "        var text = \"health.hp\";\n"
         "        Debug.Log($\"{health.hp} hp and {h.armor:F2} {text}\");\n"
-        "        Tide.Game.Health full = health;\n"
-        "        global::Tide.Game.Health g = full;\n"
+        "        Tide.Authoring.Health full = health;\n"
+        "        global::Tide.Authoring.Health g = full;\n"
         "        g.Value_ = 4;\n"
-        "        Tide.Game.Trail streak = h.trail;\n"
+        "        Tide.Authoring.Trail streak = h.trail;\n"
         "        runner.Get<Extras>().score++;\n"
         "        runner.On<Hit>(hit => Debug.Log(hit.damage));\n"
         "        runner.Send(new Say { text = \"hi\" });\n"
@@ -7639,7 +7639,7 @@ TIDE_TEST(lsp_rename_reaches_unity_scripts)
         "        other.hp = 3;\n"
         "        H alias = health;\n"
         "        foreach (var each in GetComponents<Health>()) each.hp = 0;\n"
-        "        switch (mode) { case Mode.Angry: break; }\n"
+        "        switch (mode) { case Tide.Game.Mode.Angry: break; }\n"
         "        object thing = health;\n"
         "        ((Health)thing).armor = 1;\n"
         "        (thing as Health).armor = 2;\n"
@@ -7649,7 +7649,15 @@ TIDE_TEST(lsp_rename_reaches_unity_scripts)
         "        Find().hp = 7;\n"
         "        GameState.Instance.Current.hp = 8;\n"
         "        state.Pick().hp = 9;\n"
-        "        Tide.Game.Combat.Blade qualified = blade;\n"
+        "        Tide.Authoring.Combat.Blade qualified = blade;\n"
+        "        var facts = GetComponent<TideEntity>().Get<Tide.Game.Health>();\n"
+        "        facts.hp = 11;\n"
+        "        facts.heard = 12;\n"
+        "        facts.Value = 13;\n"
+        "        facts.trail.length = 14;\n"
+        "        Tide.Game.Combat.Blade cutter = default;\n"
+        "        cutter.sharpness = 15;\n"
+        "        runner.On<Tide.Game.Hit>((struck, heard) => Debug.Log(struck.damage));\n"
         "    }\n"
         "}\n"
         "\n"
@@ -7660,9 +7668,9 @@ TIDE_TEST(lsp_rename_reaches_unity_scripts)
                               "    public class Use { Trail trail; void F() { trail.length = 1; } }\n}\n";
     write_file("lsp_unity_cs/Assets/Scripts/Own.cs", own);
     // A partial class of the project's in two files: one's fields, the other's methods
-    static const char state[] = "using Tide.Game;\n\npublic partial class GameState\n{\n    public static GameState Instance;\n"
+    static const char state[] = "using Tide.Authoring;\n\npublic partial class GameState\n{\n    public static GameState Instance;\n"
                                 "    public Health Current;\n}\n";
-    static const char state_more[] = "using Tide.Game;\n\npublic partial class GameState\n{\n    public Health Pick() => Current;\n"
+    static const char state_more[] = "using Tide.Authoring;\n\npublic partial class GameState\n{\n    public Health Pick() => Current;\n"
                                      "    void Hit() { Current.hp -= 1; }\n}\n";
     write_file("lsp_unity_cs/Assets/Scripts/State.cs", state);
     write_file("lsp_unity_cs/Assets/Scripts/StateMore.cs", state_more);
@@ -7677,7 +7685,7 @@ TIDE_TEST(lsp_rename_reaches_unity_scripts)
              "--- !u!114 &50\n"
              "MonoBehaviour:\n"
              "  m_Script: {fileID: 11500000, guid: %s, type: 3}\n" // line 3
-             "  m_EditorClassIdentifier: Tide.Game::Tide.Game.Combat.Blade\n"
+             "  m_EditorClassIdentifier: Tide.Game::Tide.Authoring.Combat.Blade\n"
              "  sharpness: 2\n"
              "--- !u!114 &51\n"
              "MonoBehaviour:\n"
@@ -7687,7 +7695,7 @@ TIDE_TEST(lsp_rename_reaches_unity_scripts)
              "    values: sharpness = 1\n",
              blade_guid);
     write_file("lsp_unity_cs/Assets/Blade.prefab", prefab);
-    write_file("lsp_unity_cs/Assets/Samples~/Left.cs", "using Tide.Game;\nclass Left { Health h; void F() { h.hp = 1; } }\n");
+    write_file("lsp_unity_cs/Assets/Samples~/Left.cs", "using Tide.Authoring;\nclass Left { Health h; void F() { h.hp = 1; } }\n");
 
     char root[700], uri[700];
     const char *dir = game_dir[0] == '/' ? game_dir + 1 : game_dir;
@@ -7719,17 +7727,20 @@ TIDE_TEST(lsp_rename_reaches_unity_scripts)
     TIDE_CHECK(has_edit(hp, cs_edit(player, "Pick().hp", 0, 7, 2, "health")));
     TIDE_CHECK(has_edit(hp, cs_edit(state_more, "Current.hp", 0, 8, 2, "health")));
     TIDE_CHECK(has_edit(hp, cs_edit(player, "cref=\"Health.hp", 0, 13, 2, "health")));
+    // ...and through the data struct (Tide.Game.Health), whose fields are Tide's names
+    TIDE_CHECK(has_edit(hp, cs_edit(player, "facts.hp", 0, 6, 2, "health")));
     const char *armor = request_at(uri, "textDocument/rename", 0, 31, "\"newName\":\"plating\"");
     TIDE_CHECK(has_edit(armor, cs_edit(player, "((Health)thing).armor", 0, 16, 5, "plating")));
     TIDE_CHECK(has_edit(armor, cs_edit(player, "(thing as Health).armor", 0, 18, 5, "plating")));
     TIDE_CHECK(has_edit(armor, cs_edit(player, "h.armor:F2", 0, 2, 5, "plating")));
     // The type: wherever the usings make the name Health's, and qualified; the alias's uses are the alias's
     const char *type = request_at(uri, "textDocument/rename", 0, 12, "\"newName\":\"Vitality\"");
-    TIDE_CHECK(has_edit(type, cs_edit(player, "using H = Tide.Game.Health", 0, 20, 6, "Vitality")));
+    TIDE_CHECK(has_edit(type, cs_edit(player, "using H = Tide.Authoring.Health", 0, 25, 6, "Vitality")));
     TIDE_CHECK(has_edit(type, cs_edit(player, "public Health health", 0, 7, 6, "Vitality")));
     TIDE_CHECK(has_edit(type, cs_edit(player, "GetComponent<Health>", 0, 13, 6, "Vitality")));
-    TIDE_CHECK(has_edit(type, cs_edit(player, "Tide.Game.Health full", 0, 10, 6, "Vitality")));
-    TIDE_CHECK(has_edit(type, cs_edit(player, "global::Tide.Game.Health", 0, 18, 6, "Vitality")));
+    TIDE_CHECK(has_edit(type, cs_edit(player, "Tide.Authoring.Health full", 0, 15, 6, "Vitality")));
+    TIDE_CHECK(has_edit(type, cs_edit(player, "global::Tide.Authoring.Health", 0, 23, 6, "Vitality")));
+    TIDE_CHECK(has_edit(type, cs_edit(player, "Get<Tide.Game.Health>", 0, 14, 6, "Vitality")));
     TIDE_CHECK(has_edit(type, cs_edit(player, "GetComponents<Health>", 0, 14, 6, "Vitality")));
     TIDE_CHECK(has_edit(type, cs_edit(tool, "Heal(Health", 0, 5, 6, "Vitality")));
     TIDE_CHECK(!has(type, cs_edit(player, "health;", 0, 0, 6, "Vitality")));
@@ -7745,8 +7756,10 @@ TIDE_TEST(lsp_rename_reaches_unity_scripts)
     // A local field, and a field whose C# name has _ after (Value, a member of the class): renamed to a plain one
     const char *heard = request_at(uri, "textDocument/rename", 0, (int)(strstr(game, "heard") - game), "\"newName\":\"times\"");
     TIDE_CHECK(has_edit(heard, cs_edit(player, "h.heard", 0, 2, 5, "times")));
+    TIDE_CHECK(has_edit(heard, cs_edit(player, "facts.heard", 0, 6, 5, "times")));
     const char *value = request_at(uri, "textDocument/rename", 0, (int)(strstr(game, "Value") - game), "\"newName\":\"count\"");
     TIDE_CHECK(has_edit(value, cs_edit(player, "g.Value_", 0, 2, 6, "count")));
+    TIDE_CHECK(has_edit(value, cs_edit(player, "facts.Value", 0, 6, 5, "count"))); // The data struct's is Tide's name
     // ...and a plain one renamed to a name that clashes: its C# name has _ after
     const char *shield = request_at(uri, "textDocument/rename", 1, 23, "\"newName\":\"Value\"");
     TIDE_CHECK(has_edit(shield, cs_edit(player, "shield.hp", 0, 7, 2, "Value_")));
@@ -7754,16 +7767,18 @@ TIDE_TEST(lsp_rename_reaches_unity_scripts)
     // A struct's field through a component's field; not the project's own Trail's, nor Other's
     const char *length = request_at(uri, "textDocument/rename", 2, 21, "\"newName\":\"size\"");
     TIDE_CHECK(has_edit(length, cs_edit(player, "h.trail.length", 0, 8, 6, "size")));
+    TIDE_CHECK(has_edit(length, cs_edit(player, "facts.trail.length", 0, 12, 6, "size")));
     TIDE_CHECK(!has(length, "Own.cs"));
     // The struct: qualified only, as the project has a Trail of its own
     const char *trail = request_at(uri, "textDocument/rename", 2, 7, "\"newName\":\"Streak\"");
-    TIDE_CHECK(has_edit(trail, cs_edit(player, "Tide.Game.Trail", 0, 10, 5, "Streak")));
+    TIDE_CHECK(has_edit(trail, cs_edit(player, "Tide.Authoring.Trail", 0, 15, 5, "Streak")));
     TIDE_CHECK(!has(trail, "Own.cs"));
     // A singleton's field through a generic call, an event's in a lambda, a command's in an initializer
     const char *score = request_at(uri, "textDocument/rename", 3, 23, "\"newName\":\"points\"");
     TIDE_CHECK(has_edit(score, cs_edit(player, ".score", 0, 1, 5, "points")));
     const char *damage = request_at(uri, "textDocument/rename", 4, 17, "\"newName\":\"amount\"");
     TIDE_CHECK(has_edit(damage, cs_edit(player, "hit.damage", 0, 4, 6, "amount")));
+    TIDE_CHECK(has_edit(damage, cs_edit(player, "struck.damage", 0, 7, 6, "amount")));
     const char *text = request_at(uri, "textDocument/rename", 5, 16, "\"newName\":\"line\"");
     TIDE_CHECK(has_edit(text, cs_edit(player, "text = \"hi\"", 0, 0, 4, "line")));
     TIDE_CHECK(!has(text, cs_edit(player, "var text", 0, 4, 4, "line")) && !has(text, cs_edit(player, "{text}", 0, 1, 4, "line")));
@@ -7780,17 +7795,19 @@ TIDE_TEST(lsp_rename_reaches_unity_scripts)
     TIDE_CHECK(has_edit(blade, cs_edit(player, "<Blade>", 0, 1, 5, "Sword")));
     const char *sharpness = request_at(uri, "textDocument/rename", 7, 44, "\"newName\":\"edge\"");
     TIDE_CHECK(has_edit(sharpness, cs_edit(player, "blade.sharpness", 0, 6, 9, "edge")));
+    TIDE_CHECK(has_edit(sharpness, cs_edit(player, "cutter.sharpness", 0, 7, 9, "edge")));
     // The namespace: where a using, a qualified name or a cref names it; in the prefab, the component's new script GUID,
     // its class's name and its TideEntity list's type
     const char *combat = request_at(uri, "textDocument/rename", 7, 12, "\"newName\":\"Fight\"");
-    TIDE_CHECK(has_edit(combat, cs_edit(player, "using Tide.Game.Combat", 0, 16, 6, "Fight")));
-    TIDE_CHECK(has_edit(combat, cs_edit(player, "Tide.Game.Combat.Blade qualified", 0, 10, 6, "Fight")));
-    TIDE_CHECK(has_edit(combat, cs_edit(player, "cref=\"Tide.Game.Combat", 0, 16, 6, "Fight")));
+    TIDE_CHECK(has_edit(combat, cs_edit(player, "using Tide.Authoring.Combat", 0, 21, 6, "Fight")));
+    TIDE_CHECK(has_edit(combat, cs_edit(player, "Tide.Authoring.Combat.Blade qualified", 0, 15, 6, "Fight")));
+    TIDE_CHECK(has_edit(combat, cs_edit(player, "cref=\"Tide.Authoring.Combat", 0, 21, 6, "Fight")));
+    TIDE_CHECK(has_edit(combat, cs_edit(player, "Tide.Game.Combat.Blade cutter", 0, 10, 6, "Fight"))); // The data struct's
     TIDE_CHECK(!has(combat, cs_edit(player, "Blade blade", 0, 0, 5, "Fight")));
     char guid_edit[256];
     snprintf(guid_edit, sizeof guid_edit, "{\"range\":{\"start\":{\"line\":3,\"character\":37},\"end\":{\"line\":3,\"character\":69}},\"newText\":\"%s\"}", fight_guid);
     TIDE_CHECK(has_edit(combat, guid_edit));
-    TIDE_CHECK(has_edit(combat, "{\"range\":{\"start\":{\"line\":4,\"character\":48},\"end\":{\"line\":4,\"character\":60}},\"newText\":\"Fight.Blade\"}"));
+    TIDE_CHECK(has_edit(combat, "{\"range\":{\"start\":{\"line\":4,\"character\":53},\"end\":{\"line\":4,\"character\":65}},\"newText\":\"Fight.Blade\"}"));
     TIDE_CHECK(has_edit(combat, "{\"range\":{\"start\":{\"line\":10,\"character\":10},\"end\":{\"line\":10,\"character\":22}},\"newText\":\"Fight.Blade\"}"));
 
     static const char *const files[] = {"Assets/Tide/game.tide", "Assets/Scripts/Player.cs", "Assets/Scripts/Own.cs", "Assets/Samples~/Left.cs",

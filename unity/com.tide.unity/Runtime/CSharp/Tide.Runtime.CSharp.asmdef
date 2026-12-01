@@ -3,11 +3,12 @@
     "rootNamespace": "Tide.Unity",
     "references": [
         "Tide.Runtime",
-        "Tide.Api"
+        "Tide.Api",
+        "Unity.Mathematics"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
-    "allowUnsafeCode": false,
+    "allowUnsafeCode": true,
     "overrideReferences": false,
     "precompiledReferences": [],
     "autoReferenced": true,

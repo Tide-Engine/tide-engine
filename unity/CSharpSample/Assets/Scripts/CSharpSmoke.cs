@@ -30,11 +30,19 @@ namespace Balls
             while (UnityEngine.Time.realtimeSinceStartup < deadline && ((ball = Find(false)) == null || (player = Find(true)) == null)) yield return null;
             var runner = TideRunner.Current;
             if (runner != null) runner.EditInput += Hold;
+            // The game's C# event as its struct, with its tick and verified beside it
+            var told = 0;
+            Action<Bounced, TideEventInfo> heard = (bounced, info) => told += info.Verified && info.Tick > 0 && bounced.speed > 0 ? 1 : 0;
+            runner?.OnVerified(heard);
             var first = ball != null ? ball.Get<Body>() : default;
             if (player != null) gameObject.AddComponent<BallTosser>().TossFrom(player);
             var until = UnityEngine.Time.realtimeSinceStartup + 1f;
             steer = true;
             while (UnityEngine.Time.realtimeSinceStartup < until) yield return null;
+            // Setup's ball reaches a wall about a second in
+            until = UnityEngine.Time.realtimeSinceStartup + 5f;
+            while (told == 0 && UnityEngine.Time.realtimeSinceStartup < until) yield return null;
+            runner?.OffVerified(heard);
             ball = Find(false);
             player = Find(true);
             var crate = Crate();
@@ -47,10 +55,10 @@ namespace Balls
             var tossed = thrower.tossed == 1 && thrower.last != default;
             var dropped = crate != null && fell < 9.5f && Mathf.Abs(glow - fell) < 0.5f;
             var ok = runner != null && runner.Running && moved && Mathf.Approximately(now.radius, 20f) && player != null && player.Mine &&
-                     Mathf.Approximately(mine.radius, 16f) && Mathf.Approximately(mine.velocity.x, 250f) && tossed && dropped;
+                     Mathf.Approximately(mine.radius, 16f) && Mathf.Approximately(mine.velocity.x, 250f) && tossed && dropped && told > 0;
             UnityEngine.Debug.Log($"Tide C# smoke: running {runner != null && runner.Running}, ball {now.position:F1} radius {now.radius} moved {moved}, " +
                                   $"player mine {player != null && player.Mine} radius {mine.radius} velocity {mine.velocity:F1}, tossed {thrower.tossed}, " +
-                                  $"crate at {fell:F2} glow {glow:F2}: {(ok ? "PASS" : "FAIL")}");
+                                  $"crate at {fell:F2} glow {glow:F2}, bounces heard verified {told}: {(ok ? "PASS" : "FAIL")}");
             Application.Quit(ok ? 0 : 1);
         }
 

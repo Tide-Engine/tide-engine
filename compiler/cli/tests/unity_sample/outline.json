@@ -23,6 +23,12 @@
           "name": "badge",
           "type": "char",
           "line": 18
+        },
+        {
+          "name": "steps",
+          "type": "List<float>",
+          "line": 19,
+          "doc": "A list each pillar holds, which a script reads through its data struct (DataTests)"
         }
       ]
     },
@@ -30,52 +36,52 @@
       "kind": "singleton",
       "name": "Extras",
       "file": "Tide/Bounce.tide",
-      "line": 21,
+      "line": 22,
       "column": 11,
       "fields": [
         {
           "name": "bonus",
           "type": "Entity",
-          "line": 23
+          "line": 24
         },
         {
           "name": "again",
           "type": "Entity",
-          "line": 24,
+          "line": 25,
           "doc": "Bonus, twice"
         },
         {
           "name": "tossed",
           "type": "Entity",
-          "line": 25
+          "line": 26
         },
         {
           "name": "said",
           "type": "string",
-          "line": 26
+          "line": 27
         },
         {
           "name": "speakers",
           "type": "Set<PlayerID>",
-          "line": 27,
+          "line": 28,
           "doc": "Who's said something"
         },
         {
           "name": "board",
           "type": "Grid2<byte>",
-          "line": 28,
+          "line": 29,
           "doc": "A cell for each line said"
         },
         {
           "name": "crowd",
           "type": "List<Entity>",
-          "line": 29,
+          "line": 30,
           "doc": "Crowd's balls"
         },
         {
           "name": "lines",
           "type": "List<string>",
-          "line": 30,
+          "line": 31,
           "doc": "Every line said, in order"
         }
       ]
@@ -84,14 +90,14 @@
       "kind": "command",
       "name": "Say",
       "file": "Tide/Bounce.tide",
-      "line": 34,
+      "line": 35,
       "column": 22,
       "doc": "A line from Unity's UI, which the match keeps for everyone: TideRunner.Get<Extras>().said in C#",
       "fields": [
         {
           "name": "text",
           "type": "string",
-          "line": 34,
+          "line": 35,
           "doc": "A line from Unity's UI, which the match keeps for everyone: TideRunner.Get<Extras>().said in C#"
         }
       ],
@@ -106,14 +112,14 @@
       "kind": "command",
       "name": "Crowd",
       "file": "Tide/Bounce.tide",
-      "line": 45,
+      "line": 46,
       "column": 20,
       "doc": "Balls nobody rolls, as many as asked for: what a busy match costs Unity each frame (ScaleTests)",
       "fields": [
         {
           "name": "count",
           "type": "int",
-          "line": 45,
+          "line": 46,
           "doc": "Balls nobody rolls, as many as asked for: what a busy match costs Unity each frame (ScaleTests)"
         }
       ],
@@ -128,14 +134,14 @@
       "kind": "command",
       "name": "Toss",
       "file": "Tide/Bounce.tide",
-      "line": 63,
+      "line": 64,
       "column": 18,
       "doc": "A ball nobody rolls, in and out of the box: a GameObject made and let go of as its entity comes and goes, which\nTideRunner's pool keeps for the next",
       "fields": [
         {
           "name": "on",
           "type": "bool",
-          "line": 63,
+          "line": 64,
           "doc": "A ball nobody rolls, in and out of the box: a GameObject made and let go of as its entity comes and goes, which\nTideRunner's pool keeps for the next"
         }
       ],
@@ -150,20 +156,20 @@
       "kind": "command",
       "name": "ShowBonus",
       "file": "Tide/Bounce.tide",
-      "line": 78,
+      "line": 79,
       "column": 30,
       "doc": "Bonus.unity's entities, while a player has them: the match loads the scene, and Unity loads it with them. Twice:\nthe scene again beside it, which Unity loads another of",
       "fields": [
         {
           "name": "on",
           "type": "bool",
-          "line": 78,
+          "line": 79,
           "doc": "Bonus.unity's entities, while a player has them: the match loads the scene, and Unity loads it with them. Twice:\nthe scene again beside it, which Unity loads another of"
         },
         {
           "name": "twice",
           "type": "bool",
-          "line": 78,
+          "line": 79,
           "doc": "Bonus.unity's entities, while a player has them: the match loads the scene, and Unity loads it with them. Twice:\nthe scene again beside it, which Unity loads another of"
         }
       ],
@@ -178,18 +184,18 @@
       "kind": "input",
       "name": "Roll",
       "file": "Tide/Bounce.tide",
-      "line": 100,
+      "line": 101,
       "column": 7,
       "fields": [
         {
           "name": "move",
           "type": "float2",
-          "line": 102
+          "line": 103
         },
         {
           "name": "jump",
           "type": "bool",
-          "line": 103
+          "line": 104
         }
       ]
     },
@@ -197,19 +203,19 @@
       "kind": "struct",
       "name": "Trail",
       "file": "Tide/Bounce.tide",
-      "line": 118,
+      "line": 119,
       "column": 8,
       "doc": "A ball's trail, which a prefab sets in Unity's inspector as any struct field",
       "fields": [
         {
           "name": "length",
           "type": "float",
-          "line": 120
+          "line": 121
         },
         {
           "name": "tint",
           "type": "Color",
-          "line": 121
+          "line": 122
         }
       ]
     },
@@ -217,67 +223,67 @@
       "kind": "component",
       "name": "Ball",
       "file": "Tide/Bounce.tide",
-      "line": 125,
+      "line": 126,
       "column": 11,
       "doc": "Each player's ball, which Tide rolls and Unity shows (Roller.prefab)",
       "fields": [
         {
           "name": "velocity",
           "type": "float3",
-          "line": 128,
+          "line": 129,
           "doc": "Metres a second"
         },
         {
           "name": "color",
           "type": "Color",
-          "line": 129
+          "line": 130
         },
         {
           "name": "seat",
           "type": "int",
-          "line": 130
+          "line": 131
         },
         {
           "name": "bounces",
           "type": "int",
-          "line": 131
+          "line": 132
         },
         {
           "name": "trail",
           "type": "Trail",
-          "line": 132
+          "line": 133
         },
         {
           "name": "heard",
           "type": "int",
-          "line": 133,
+          "line": 134,
           "local": true,
           "doc": "This machine's, as its local handler counts its bounces (Heard)"
         },
         {
           "name": "mark",
           "type": "Texture",
-          "line": 136,
+          "line": 137,
           "local": true,
           "doc": "One of Unity's own textures, set on the prefab in Unity's inspector (Roller.prefab: Mark.png, as Unity\nimported it), which Marks draws"
         },
         {
           "name": "badge",
           "type": "UnityEngine.Mesh",
-          "line": 139,
+          "line": 140,
           "local": true,
           "doc": "Unity's own objects, set on the prefab the same way, which Tide's code hands back to Unity: Emblem draws the\nmesh with the material over the ball, and Heard plays the clip through Unity's audio"
         },
         {
           "name": "badgeLook",
           "type": "UnityEngine.Material",
-          "line": 140,
+          "line": 141,
           "local": true
         },
         {
           "name": "chime",
           "type": "UnityEngine.AudioClip",
-          "line": 141,
+          "line": 142,
           "local": true
         }
       ]
@@ -286,14 +292,14 @@
       "kind": "event",
       "name": "Bounced",
       "file": "Tide/Bounce.tide",
-      "line": 145,
+      "line": 146,
       "column": 7,
       "doc": "A ball hitting the floor: C# hears it as local handlers do (TideRunner.On, OnVerified, the ball's TideEntity.On)",
       "fields": [
         {
           "name": "speed",
           "type": "float",
-          "line": 147
+          "line": 148
         }
       ],
       "localHandlers": [
@@ -304,14 +310,14 @@
       "kind": "command",
       "name": "Paint",
       "file": "Tide/Bounce.tide",
-      "line": 158,
+      "line": 159,
       "column": 22,
       "doc": "Sent to a ball: TideRunner.Send(new Paint { ... }, ballGameObject) in C#",
       "fields": [
         {
           "name": "color",
           "type": "Color",
-          "line": 158,
+          "line": 159,
           "doc": "Sent to a ball: TideRunner.Send(new Paint { ... }, ballGameObject) in C#"
         }
       ],
@@ -327,18 +333,18 @@
       "kind": "singleton",
       "name": "Room",
       "file": "Tide/Bounce.tide",
-      "line": 163,
+      "line": 164,
       "column": 11,
       "fields": [
         {
           "name": "arrivals",
           "type": "int",
-          "line": 165
+          "line": 166
         },
         {
           "name": "balls",
           "type": "Map<PlayerID, Entity>",
-          "line": 166
+          "line": 167
         }
       ]
     },
@@ -346,18 +352,18 @@
       "kind": "struct",
       "name": "PlateCorner",
       "file": "Tide/Bounce.tide",
-      "line": 221,
+      "line": 222,
       "column": 8,
       "fields": [
         {
           "name": "position",
           "type": "float3",
-          "line": 223
+          "line": 224
         },
         {
           "name": "uv",
           "type": "float2",
-          "line": 224
+          "line": 225
         }
       ]
     },
@@ -365,19 +371,19 @@
       "kind": "singleton",
       "name": "Plates",
       "file": "Tide/Bounce.tide",
-      "line": 227,
+      "line": 228,
       "column": 17,
       "local": true,
       "fields": [
         {
           "name": "corners",
           "type": "List<PlateCorner>",
-          "line": 229
+          "line": 230
         },
         {
           "name": "faces",
           "type": "List<int>",
-          "line": 230
+          "line": 231
         }
       ]
     },
@@ -385,7 +391,7 @@
       "kind": "singleton",
       "name": "Badge",
       "file": "Tide/Bounce.tide",
-      "line": 264,
+      "line": 265,
       "column": 17,
       "local": true,
       "doc": "A render target Tide draws into, shown at the top right (yellow over its top left, green elsewhere), and stencil:\na circle storing 1 where it is, and a cyan square drawn only there",
@@ -393,12 +399,12 @@
         {
           "name": "image",
           "type": "RenderTarget",
-          "line": 266
+          "line": 267
         },
         {
           "name": "made",
           "type": "bool",
-          "line": 267
+          "line": 268
         }
       ]
     },
@@ -406,7 +412,7 @@
       "kind": "singleton",
       "name": "Depths",
       "file": "Tide/Bounce.tide",
-      "line": 296,
+      "line": 297,
       "column": 17,
       "local": true,
       "doc": "A multisampled target's depth, which Unity resolves to one sample a pixel for a frag to read: a cube drawn into it,\nits depth shown at the bottom left, darker where the cube is nearer than the far limit",
@@ -414,17 +420,17 @@
         {
           "name": "image",
           "type": "RenderTarget",
-          "line": 298
+          "line": 299
         },
         {
           "name": "depth",
           "type": "DepthTexture",
-          "line": 299
+          "line": 300
         },
         {
           "name": "made",
           "type": "bool",
-          "line": 300
+          "line": 301
         }
       ]
     }

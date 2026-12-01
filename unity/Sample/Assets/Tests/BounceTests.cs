@@ -51,17 +51,17 @@ public sealed unsafe class BounceTests
         yield return Until(() => runner.State == TideSessionState.Connected && runner.Packet.InMatch, 10f);
         Assert.AreEqual(TideSessionState.Connected, runner.State);
         Assert.IsFalse(SceneManager.GetSceneByPath(Bonus).isLoaded, "Bonus isn't the match's yet");
-        Assert.IsTrue(runner.Send(new Tide.Game.Authoring.ShowBonus { on = true }), "the command is the game's");
+        Assert.IsTrue(runner.Send(new Tide.Authoring.ShowBonus { on = true }), "the command is the game's");
         yield return Until(() => Totem() != null, 10f);
         var totem = Totem();
         Assert.IsNotNull(totem, "Unity loaded Bonus as the match did, and the Totem shows its entity");
-        Assert.AreEqual(3f, totem.GetComponent<Tide.Game.Authoring.Spinner>()?.speed, "with the scene's Spinner, live");
+        Assert.AreEqual(3f, totem.GetComponent<Tide.Authoring.Spinner>()?.speed, "with the scene's Spinner, live");
         Assert.IsTrue(SceneManager.GetSceneByPath(Bounce).isLoaded, "beside Bounce");
         // Spinning is "without scene Bonus": the totem stays as Bonus has it
         var turn = totem.transform.rotation;
         yield return Until(() => false, 1f);
         Assert.Less(Quaternion.Angle(turn, totem.transform.rotation), 0.01f, "Bonus's totem doesn't spin");
-        runner.Send(new Tide.Game.Authoring.ShowBonus { on = false });
+        runner.Send(new Tide.Authoring.ShowBonus { on = false });
         yield return Until(() => !SceneManager.GetSceneByPath(Bonus).isLoaded, 10f);
         Assert.IsFalse(SceneManager.GetSceneByPath(Bonus).isLoaded, "and unloaded it as the match did");
     }
@@ -100,13 +100,13 @@ public sealed unsafe class BounceTests
         yield return null;
         var runner = Object.FindAnyObjectByType<TideRunner>();
         yield return Connected(runner);
-        Assert.IsTrue(runner.Send(new Tide.Game.Authoring.ShowBonus { on = true, twice = true }));
+        Assert.IsTrue(runner.Send(new Tide.Authoring.ShowBonus { on = true, twice = true }));
         yield return Until(() => Totems().Count == 2, 10f);
         var totems = Totems();
         Assert.AreEqual(2, totems.Count, "two of Bonus, each with its Totem showing");
         Assert.AreNotEqual(totems[0].Entity.Id, totems[1].Entity.Id, "each its own entity");
         Assert.IsTrue(totems[0].gameObject.scene != totems[1].gameObject.scene, "in a scene of its own");
-        runner.Send(new Tide.Game.Authoring.ShowBonus { on = false });
+        runner.Send(new Tide.Authoring.ShowBonus { on = false });
         yield return Until(() => Open(Bonus) == 0, 10f);
         Assert.AreEqual(0, Open(Bonus), "both unloaded as the match did");
     }
@@ -127,7 +127,7 @@ public sealed unsafe class BounceTests
         yield return Until(() => false, 1f);
         Assert.AreEqual(0, Totems().Count, "the local Bonus's Totem shows no entity");
 
-        Assert.IsTrue(runner.Send(new Tide.Game.Authoring.ShowBonus { on = true }));
+        Assert.IsTrue(runner.Send(new Tide.Authoring.ShowBonus { on = true }));
         yield return Until(() => Totems().Count == 1 && Open(Bonus) == 2, 10f);
         Assert.AreEqual(2, Open(Bonus), "the match's Bonus, beside the local one");
         var totem = Totems();
@@ -141,7 +141,7 @@ public sealed unsafe class BounceTests
 
         yield return SceneManager.LoadSceneAsync(Bonus, LoadSceneMode.Additive);
         local = SceneManager.GetSceneAt(SceneManager.sceneCount - 1);
-        runner.Send(new Tide.Game.Authoring.ShowBonus { on = false });
+        runner.Send(new Tide.Authoring.ShowBonus { on = false });
         yield return Until(() => Open(Bonus) == 1, 10f);
         Assert.AreEqual(1, Open(Bonus), "the match let its Bonus go");
         Assert.IsTrue(local.isLoaded, "and the local one stays");
@@ -225,7 +225,7 @@ public sealed unsafe class BounceTests
     {
         foreach (var view in Object.FindObjectsByType<TideEntity>())
         {
-            if (view.Showing && view.TryGetComponent(out Tide.Game.Authoring.Ball ball) && ball.seat == -1) return view;
+            if (view.Showing && view.TryGetComponent(out Tide.Authoring.Ball ball) && ball.seat == -1) return view;
         }
         return null;
     }
@@ -246,17 +246,17 @@ public sealed unsafe class BounceTests
         var runner = Object.FindAnyObjectByType<TideRunner>();
         runner.pool = true;
         yield return Connected(runner);
-        Assert.IsTrue(runner.Send(new Tide.Game.Authoring.Toss { on = true }));
+        Assert.IsTrue(runner.Send(new Tide.Authoring.Toss { on = true }));
         yield return Until(() => Tossed() != null, 10f);
         var first = Tossed();
         Assert.IsNotNull(first, "the tossed ball shows");
         var made = first.gameObject;
         var entity = first.Entity.Id;
-        Assert.IsTrue(runner.Send(new Tide.Game.Authoring.Toss { on = false }));
+        Assert.IsTrue(runner.Send(new Tide.Authoring.Toss { on = false }));
         yield return Until(() => !made.activeSelf, 10f);
         Assert.IsFalse(made.activeSelf, "its GameObject is kept, inactive, as its entity went");
         Assert.AreEqual("Tide pool", made.transform.parent != null ? made.transform.parent.name : null, "in the pool");
-        Assert.IsTrue(runner.Send(new Tide.Game.Authoring.Toss { on = true }));
+        Assert.IsTrue(runner.Send(new Tide.Authoring.Toss { on = true }));
         yield return Until(() => Tossed() != null, 10f);
         var second = Tossed();
         Assert.IsNotNull(second, "the next tossed ball shows");
@@ -294,13 +294,13 @@ public sealed unsafe class BounceTests
         var spawner = new CountingSpawner();
         runner.Spawner = spawner;
         yield return Connected(runner);
-        Assert.IsTrue(runner.Send(new Tide.Game.Authoring.Toss { on = true }));
+        Assert.IsTrue(runner.Send(new Tide.Authoring.Toss { on = true }));
         yield return Until(() => Tossed() != null, 10f);
         var tossed = Tossed();
         Assert.IsNotNull(tossed, "the tossed ball shows");
         var made = tossed.gameObject;
         Assert.Contains(made, spawner.made, "through a GameObject from the spawner");
-        Assert.IsTrue(runner.Send(new Tide.Game.Authoring.Toss { on = false }));
+        Assert.IsTrue(runner.Send(new Tide.Authoring.Toss { on = false }));
         yield return Until(() => spawner.released.Contains(made), 10f);
         Assert.Contains(made, spawner.released, "which it let go of as its entity went");
     }
@@ -309,7 +309,7 @@ public sealed unsafe class BounceTests
     {
         foreach (var view in Object.FindObjectsByType<TideEntity>())
         {
-            if (view.Showing && view.Mine && view.GetComponent<Tide.Game.Authoring.Ball>() != null) return view;
+            if (view.Showing && view.Mine && view.GetComponent<Tide.Authoring.Ball>() != null) return view;
         }
         return null;
     }
@@ -326,25 +326,25 @@ public sealed unsafe class BounceTests
         int heard = 0, verified = 0, own = 0;
         GameObject target = null;
         var speed = 0f;
-        runner.On<Tide.Game.Authoring.Bounced>(e =>
+        runner.On<Tide.Authoring.Bounced>(e =>
         {
             heard++;
             target = e.Target;
             speed = e.speed;
         });
-        runner.OnVerified<Tide.Game.Authoring.Bounced>(e => verified += e.Verified ? 1 : 0);
+        runner.OnVerified<Tide.Authoring.Bounced>(e => verified += e.Verified ? 1 : 0);
         TideEntity ball = null;
         // As soon as the ball shows: it's dropped from 2 units up, and bounces as it lands
         yield return Until(() => (ball = MyBall()) != null, 10f);
         Assert.IsNotNull(ball, "the player's ball shows");
-        ball.On<Tide.Game.Authoring.Bounced>(e => own++);
+        ball.On<Tide.Authoring.Bounced>(e => own++);
         yield return Until(() => heard >= 2 && verified >= 2, 10f);
         Assert.GreaterOrEqual(heard, 2, "the ball bounced, as this machine heard it");
         Assert.AreEqual(heard, verified, "each heard again once the server confirmed it");
         Assert.AreEqual(heard, own, "the ball's view heard those sent to its entity");
         Assert.AreEqual(ball.gameObject, target, "sent to the ball");
         Assert.Greater(speed, 2f, "with the event's fields");
-        Assert.AreEqual(heard, ball.GetComponent<Tide.Game.Authoring.Ball>().heard, "its local field, as the local handler counted");
+        Assert.AreEqual(heard, ball.GetComponent<Tide.Authoring.Ball>().heard, "its local field, as the local handler counted");
     }
 
     // The game's sound plays through Unity's: the ball's bonk as it lands (its local handler's Audio.Play), Tide's
@@ -404,25 +404,25 @@ public sealed unsafe class BounceTests
         TideEntity ball = null;
         yield return Until(() => (ball = MyBall()) != null, 10f);
         Assert.IsNotNull(ball, "the player's ball shows");
-        var room = runner.Get<Tide.Game.Authoring.Room>();
+        var room = runner.Get<Tide.Authoring.Room>();
         Assert.IsNotNull(room, "the match's singleton");
         Assert.AreEqual(1, room.arrivals, "as the match has it");
         // What the game's Tide code logs (Debug.Log, in Say's handler) is in Unity's Console
         LogAssert.Expect(LogType.Log, "said héllo, Tide");
-        Assert.IsTrue(runner.Send(new Tide.Game.Authoring.Say { text = "héllo, Tide" }));
-        yield return Until(() => runner.Get<Tide.Game.Authoring.Extras>()?.said == "héllo, Tide", 10f);
-        var extras = runner.Get<Tide.Game.Authoring.Extras>();
+        Assert.IsTrue(runner.Send(new Tide.Authoring.Say { text = "héllo, Tide" }));
+        yield return Until(() => runner.Get<Tide.Authoring.Extras>()?.said == "héllo, Tide", 10f);
+        var extras = runner.Get<Tide.Authoring.Extras>();
         Assert.AreEqual("héllo, Tide", extras?.said, "the command's text, kept by the match");
         // A set, a grid and a map of the match's, live as C#'s
         Assert.AreEqual(1, extras.speakers.Count, "who said it, in a set");
         Assert.AreEqual(new Vector3Int(8, 8, 0), extras.board.Size, "a grid's size");
         Assert.AreEqual(1, extras.board[3, 4], "and its cell the command counted");
         Assert.AreEqual(0, extras.board[5, 5], "a cell nothing set is zero");
-        Assert.AreEqual(1, runner.Get<Tide.Game.Authoring.Room>().balls.Count, "the room's map of balls");
-        foreach (var pair in runner.Get<Tide.Game.Authoring.Room>().balls) Assert.AreEqual(ball.gameObject, pair.Value, "its value the ball's GameObject");
+        Assert.AreEqual(1, runner.Get<Tide.Authoring.Room>().balls.Count, "the room's map of balls");
+        foreach (var pair in runner.Get<Tide.Authoring.Room>().balls) Assert.AreEqual(ball.gameObject, pair.Value, "its value the ball's GameObject");
         var red = new Color(1, 0, 0, 1);
-        Assert.IsTrue(runner.Send(new Tide.Game.Authoring.Paint { color = red }, ball.gameObject));
-        var live = ball.GetComponent<Tide.Game.Authoring.Ball>();
+        Assert.IsTrue(runner.Send(new Tide.Authoring.Paint { color = red }, ball.gameObject));
+        var live = ball.GetComponent<Tide.Authoring.Ball>();
         yield return Until(() => live.color == red, 10f);
         Assert.AreEqual(red, live.color, "the command went to the ball's entity");
     }
@@ -546,7 +546,7 @@ public sealed unsafe class BounceTests
         {
             foreach (var view in Object.FindObjectsByType<TideEntity>())
             {
-                if (view.Mine && view.GetComponent<Tide.Game.Authoring.Ball>() != null) ball = view;
+                if (view.Mine && view.GetComponent<Tide.Authoring.Ball>() != null) ball = view;
             }
             return ball != null;
         }, 10f);
@@ -625,7 +625,7 @@ public sealed unsafe class BounceTests
         Assert.IsTrue(Near(At(new Vector3(-0.375f, 0.02f, -2.25f)), blue, 0.03f), $"{when}and its blue one: {At(new Vector3(-0.375f, 0.02f, -2.25f))}");
         var under = At(new Vector3(-1.1f, -0.05f, 1.75f));
         Assert.IsFalse(Near(under, orange, 0.2f) || Near(under, blue, 0.2f), $"{when}the plate under the floor is hidden: {under}");
-        var live = ball.GetComponent<Tide.Game.Authoring.Ball>();
+        var live = ball.GetComponent<Tide.Authoring.Ball>();
         // Unity's own mesh in Unity's own material, drawn by Unity where Tide's Emblem view said: an unlit magenta cube
         // two units over the ball
         var badge = At(ball.transform.position + new Vector3(0, 2f, 0));
@@ -716,7 +716,7 @@ public sealed unsafe class BounceTests
         {
             foreach (var view in Object.FindObjectsByType<TideEntity>())
             {
-                if (view.Mine && view.GetComponent<Tide.Game.Authoring.Ball>() != null) ball = view;
+                if (view.Mine && view.GetComponent<Tide.Authoring.Ball>() != null) ball = view;
             }
             return ball != null;
         }, 10f);
@@ -740,7 +740,7 @@ public sealed unsafe class BounceTests
         RenderTexture.active = null;
         var dump = System.Environment.GetEnvironmentVariable("TIDE_UNITY_SCENE_DUMP");
         if (!string.IsNullOrEmpty(dump)) System.IO.File.WriteAllBytes(dump, read.EncodeToPNG());
-        var live = ball.GetComponent<Tide.Game.Authoring.Ball>();
+        var live = ball.GetComponent<Tide.Authoring.Ball>();
         var p = scene.WorldToScreenPoint(ball.transform.position + new Vector3(0, 1.2f, 0));
         var cube = read.GetPixel(Mathf.RoundToInt(p.x), Mathf.RoundToInt(p.y));
         Assert.IsTrue(Near(cube, live.color, 0.03f), $"the cube over the ball, where the scene view sees it: {cube} for {live.color}");
@@ -782,6 +782,14 @@ public sealed unsafe class BounceTests
     [UnityTest]
     public IEnumerator ABuildAnotherTideMadeIsntLoaded()
     {
+#if UNITY_EDITOR
+        // The editor's own tide builds beside this test (its first builds of the session, as the run starts): one it
+        // finished while the made-up build was there took that build's number, was deleted with it, and left a hole in
+        // the numbers, at which the next Play's embed stopped looking for newer builds (the flaky failure of
+        // TideInstalledAgainWhilePlayRunsIsSaidAndPlayAgainWorks, which ran next). So the made-up build waits for tide
+        // to be done, and only it is taken away.
+        yield return Until(() => !(Service?.GetMethod("Describe")?.Invoke(null, null) is string state && state == "building the game"), 180f);
+#endif
         SceneManager.LoadScene(Bounce);
         yield return null;
         var runner = Object.FindAnyObjectByType<TideRunner>();
@@ -820,9 +828,11 @@ public sealed unsafe class BounceTests
         var foreign = System.IO.Path.Combine(folder, $"game-{built + 1}{TideLibrary.LibrarySuffix}");
         LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex(
             "was built by tide .*, and what runs it by tide .*, so it isn't loaded.*leave Play, wait for tide's build, and enter Play again"));
+        var madeUp = System.DateTime.MinValue;
         try
         {
             System.IO.File.WriteAllBytes(foreign, library);
+            madeUp = System.IO.File.GetLastWriteTimeUtc(foreign);
             var tick = runner.Status.predictedTick;
             yield return Until(() => false, 1.5f); // The embed looks for a newer build ten times a second
             Assert.AreEqual(running, Newest("loaded-"), "the build that was running still is: no copy of the other was kept");
@@ -832,7 +842,9 @@ public sealed unsafe class BounceTests
         }
         finally
         {
-            System.IO.File.Delete(foreign); // The next Play takes the newest build there, which must be this tide's
+            // The next Play takes the newest build there, which must be this tide's: the made-up one goes, but not a
+            // build of tide's that took its number since
+            if (System.IO.File.Exists(foreign) && System.IO.File.GetLastWriteTimeUtc(foreign) == madeUp) System.IO.File.Delete(foreign);
         }
         // What the message says to do works: the game ended and started again runs the newest build of this tide's
         Object.Destroy(runner.gameObject);
@@ -955,7 +967,7 @@ public sealed unsafe class BounceTests
             yield return null;
             foreach (var view in Object.FindObjectsByType<TideEntity>())
             {
-                if (view.GetComponent<Tide.Game.Authoring.Ball>() != null) ball = view;
+                if (view.GetComponent<Tide.Authoring.Ball>() != null) ball = view;
             }
         }
         Assert.IsTrue(runner.Running, "the game started");
@@ -963,9 +975,9 @@ public sealed unsafe class BounceTests
         Assert.IsNotNull(ball, "the player's ball is shown");
         Assert.IsTrue(ball.Mine, "and it's this machine's");
         // Its Ball component is the entity's in Play: the color the match gave it, as the packet has it
-        var live = ball.GetComponent<Tide.Game.Authoring.Ball>();
+        var live = ball.GetComponent<Tide.Authoring.Ball>();
         Assert.Greater(live.color.r + live.color.g + live.color.b, 0.1f, "with the color the match gave it");
-        Assert.IsTrue(ball.TryGet(out Tide.Game.Authoring.Ball.Value value), "and its value, read through the generated layout");
+        Assert.IsTrue(ball.TryGet(out Tide.Authoring.Ball.Value value), "and its value, read through the generated layout");
         Assert.AreEqual(value.color, live.color);
         // Dropped from 2 units up, the ball falls onto the floor and stays on it: Tide's clock is the frames' real
         // lengths, which a run in batch mode makes short, so this waits by time
@@ -1001,7 +1013,7 @@ public sealed unsafe class BounceTests
             var view = pillar.GetComponent<TideEntity>();
             Assert.IsNotNull(view, $"pillar {i} has its TideEntity");
             Assert.IsTrue(view.Showing, $"pillar {i} shows an entity");
-            var spinner = view.GetComponent<Tide.Game.Authoring.Spinner>();
+            var spinner = view.GetComponent<Tide.Authoring.Spinner>();
             Assert.IsNotNull(spinner, $"pillar {i} has its Spinner");
             Assert.AreEqual(i == 0 ? 1.5f : -0.75f, spinner.speed, 1e-6f, "with the speed the scene gave it");
             Assert.AreEqual('S', spinner.badge, "and its char's default, its code point");

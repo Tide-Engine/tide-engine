@@ -3,6 +3,7 @@
     "rootNamespace": "Tide.Game",
     "references": [
         "Tide.Runtime",
+        "Tide.Runtime.CSharp",
         "Tide.Api",
         "Unity.Mathematics"
     ],

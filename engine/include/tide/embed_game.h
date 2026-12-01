@@ -23,7 +23,8 @@
 //                      u32 stride, u32 bytes (after the header), u32 0
 //     COMPONENT, COMPONENT_LOCAL: count u32 rows (places among the
 //                      entities), up to 8 bytes, then count values
-//     SINGLETON, SINGLETON_LOCAL: one value
+//     SINGLETON, SINGLETON_LOCAL: one value (a local singleton's is a
+//                      SINGLETON of its own type, in the embed's packet)
 //     STRINGS:         count {u32 offset, u32 length} entries, then the bytes
 //                      they're in, each entry's from a multiple of 8 of them,
 //                      so it's read in place. A text, list, map, set or grid field of a

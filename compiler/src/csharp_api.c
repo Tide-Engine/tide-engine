@@ -687,19 +687,19 @@ static const struct {
                        "fewer, the rest go.",
      "public static void Resize<T>(this global::System.Collections.Generic.List<T> list, int count) => throw null;"},
 
-    {"Grid2<T>", "A grid of that size, in cells: 0 leaves an axis open.", "public Grid2(int width, int height) => throw null;"},
+    {"Grid2<T>", "A grid of that size, in cells: 0 leaves an axis open.", "public Grid2(int width, int height) => this = Made(width, height);"},
     {"Grid2<T>", "Its cells' places, in a foreach: `foreach (var at in grid)`.",
-     "public global::System.Collections.Generic.IEnumerator<global::Unity.Mathematics.int2> GetEnumerator() => throw null;"},
+     "public global::System.Collections.Generic.IEnumerator<global::Unity.Mathematics.int2> GetEnumerator() => Places();"},
     {"Texture", "A grid of colors is a texture where one goes.",
      "public static implicit operator Texture(Grid2<global::UnityEngine.Color> grid) => throw null;"},
     {"Texture", "A grid of floats is a texture where one goes.", "public static implicit operator Texture(Grid2<float> grid) => throw null;"},
     {"Instance", "A normal of the mesh as it is in the world: the instance's transform turns it, kept length 1.",
      "public global::Unity.Mathematics.float3 Normal(global::Unity.Mathematics.float3 normal) => throw null;"},
-    {"Grid2<T>", "The cell at (x, y).", "public T this[int x, int y] { get => throw null; set => throw null; }"},
+    {"Grid2<T>", "The cell at (x, y).", "public T this[int x, int y] { get => Cell(x, y); set => SetCell(x, y, value); }"},
     {"Grid2<T>", "The cell at `at`.",
-     "public T this[global::Unity.Mathematics.int2 at] { get => throw null; set => throw null; }"},
-    {"Grid2<T>", "The grid's size, 0 on the axes where it's open.", "public global::Unity.Mathematics.int2 size => throw null;"},
-    {"Grid2<T>", "Sets every cell back to zero, keeping the size.", "public void Clear() => throw null;"},
+     "public T this[global::Unity.Mathematics.int2 at] { get => Cell(at.x, at.y); set => SetCell(at.x, at.y, value); }"},
+    {"Grid2<T>", "The grid's size, 0 on the axes where it's open.", "public global::Unity.Mathematics.int2 size => Size();"},
+    {"Grid2<T>", "Sets every cell back to zero, keeping the size.", "public void Clear() => ClearCells();"},
     {"Grid2<T>", "The grid as bytes, its size and its cells, which `FromBytes` reads back.",
      "public global::System.Collections.Generic.List<byte> ToBytes() => throw null;"},
     {"Grid2<T>", "The grid that bytes `ToBytes` wrote are. Fails with `IOError.InvalidData`.",
@@ -708,12 +708,12 @@ static const struct {
                  "the grid's own.",
      "public global::UnityEngine.Color Sample(global::Unity.Mathematics.float2 uv, Filter filter = default, Wrap wrap = default) => throw null;"},
     {"Grid3<T>", "A grid of that size, in cells: 0 leaves an axis open.",
-     "public Grid3(int width, int height, int depth) => throw null;"},
-    {"Grid3<T>", "The cell at (x, y, z).", "public T this[int x, int y, int z] { get => throw null; set => throw null; }"},
+     "public Grid3(int width, int height, int depth) => this = Made(width, height, depth);"},
+    {"Grid3<T>", "The cell at (x, y, z).", "public T this[int x, int y, int z] { get => Cell(x, y, z); set => SetCell(x, y, z, value); }"},
     {"Grid3<T>", "The cell at `at`.",
-     "public T this[global::Unity.Mathematics.int3 at] { get => throw null; set => throw null; }"},
-    {"Grid3<T>", "The grid's size, 0 on the axes where it's open.", "public global::Unity.Mathematics.int3 size => throw null;"},
-    {"Grid3<T>", "Sets every cell back to zero, keeping the size.", "public void Clear() => throw null;"},
+     "public T this[global::Unity.Mathematics.int3 at] { get => Cell(at.x, at.y, at.z); set => SetCell(at.x, at.y, at.z, value); }"},
+    {"Grid3<T>", "The grid's size, 0 on the axes where it's open.", "public global::Unity.Mathematics.int3 size => Size();"},
+    {"Grid3<T>", "Sets every cell back to zero, keeping the size.", "public void Clear() => ClearCells();"},
     {"Grid3<T>", "The grid as bytes, its size and its cells, which `FromBytes` reads back.",
      "public global::System.Collections.Generic.List<byte> ToBytes() => throw null;"},
     {"Grid3<T>", "The grid that bytes `ToBytes` wrote are. Fails with `IOError.InvalidData`.",
@@ -1543,15 +1543,6 @@ static bool named_n(const char *name, const char *tide, const size_t n)
     return strlen(name) == n && memcmp(name, tide, n) == 0;
 }
 
-// Whether a function's type has a `mut` parameter, which C#'s Func and Action can't say
-static bool memmem_mut(const char *tide, const size_t n)
-{
-    for (size_t i = 0; i + 4 <= n; i++) {
-        if (memcmp(tide + i, "mut ", 4) == 0 && (i == 0 || tide[i - 1] == '<' || tide[i - 1] == ' ')) return true;
-    }
-    return false;
-}
-
 static char *malloc_copy(const char *s)
 {
     const size_t n = strlen(s);
@@ -1561,29 +1552,27 @@ static char *malloc_copy(const char *s)
     return c;
 }
 
-// The C# of a type the files or Tide name (csharp_named): a type of the files' is its data struct or enum; Tide's own
-// is Tide.Api's; a model, a mesh, a GPU list or a task is Tide.Api's generic of its arguments' C#
+// A frag or vert with Func parameters, a configured stage (`Render3D.Lit { surface = ... }`), of the files given: the
+// checker makes its type where code names it as one
+static bool data_stage(const decl *d)
+{
+    return d->kind == DECL_SHADER && !d->is_compute && given(d) && d->binding_type && d->binding_type->fields.count;
+}
+
+// The C# of a type the files or Tide name (csharp_named): a type of the files' is its data struct or enum, a stage its
+// struct; Tide's own is Tide.Api's; an asset or a task is Tide.Api's generic of its argument's C#
 static char *data_named(void *user, const char *tide, const size_t n)
 {
     const program *prog = user;
     const char *lt = memchr(tide, '<', n);
     if (lt && tide[n - 1] == '>') {
         static const char *const forms[][2] = {
-            {"Mesh", "global::Tide.Mesh"}, {"SkinnedMesh", "global::Tide.SkinnedMesh"}, {"GPUList", "global::Tide.GPUList"},
-            {"Asset", "global::Tide.Asset"}, {"Task", "global::Tide.TideTask"},
-            {"LocalTask", "global::Tide.TideTask"},
+            {"Asset", "global::Tide.Asset"}, {"Task", "global::Tide.TideTask"}, {"LocalTask", "global::Tide.TideTask"},
         };
         const size_t base = (size_t)(lt - tide);
         const char *cs = NULL;
         for (size_t i = 0; i < sizeof forms / sizeof forms[0] && !cs; i++) {
             if (named_n(forms[i][0], tide, base)) cs = forms[i][1];
-        }
-        // A function's type: C#'s Func, or its Action where the last is `void`; none with a `mut` parameter here
-        const bool function = named_n("Func", tide, base);
-        const bool action = function && n >= 6 && memcmp(tide + n - 6, " void>", 6) == 0;
-        if (function) cs = action ? "global::System.Action" : "global::System.Func";
-        if (function && (memmem_mut(tide, n) || (action && memchr(tide, ',', n) == NULL))) {
-            return action && !memmem_mut(tide, n) ? malloc_copy("global::System.Action") : NULL;
         }
         if (!cs) return NULL;
         sb out = {0};
@@ -1595,7 +1584,6 @@ static char *data_named(void *user, const char *tide, const size_t n)
             if (!end && (tide[i] == '<' || tide[i] == '[')) depth++;
             else if (!end && (tide[i] == '>' || tide[i] == ']')) depth--;
             if (!end && !(tide[i] == ',' && depth == 0)) continue;
-            if (end && action) break; // An Action's `void`
             int length = 0;
             char *arg = csharp_data_type(tide + start, i - start, data_named, user, &length);
             if (!arg) return NULL;
@@ -1606,14 +1594,9 @@ static char *data_named(void *user, const char *tide, const size_t n)
         sb_put(&out, ">");
         return malloc_copy(out.data);
     }
-    if (n && tide[n - 1] == '?') { // T?: C#'s own
-        int length = 0;
-        char *inner = csharp_data_type(tide, n - 1, data_named, user, &length);
-        if (!inner) return NULL;
-        sb out = {0};
-        sb_printf(&out, "%s?", inner);
-        free(inner);
-        return malloc_copy(out.data);
+    for (int i = 0; i < prog->decls.count; i++) {
+        const decl *d = prog->decls.items[i];
+        if (data_stage(d) && named_n(full_name_of(d), tide, n)) return csharp_data_full("global::Tide.Game", full_name_of(d));
     }
     if (is_math_type(tide, n)) { // Unity.Mathematics' others: int4, bool2, double3, float3x3...
         sb out = {0};
@@ -1649,33 +1632,9 @@ static char *data_named(void *user, const char *tide, const size_t n)
     return malloc_copy(out.data);
 }
 
-static char *data_type_of(const program *prog, const type t, int *length);
-
-// A function's type (`Func<float2, Color>`) as C#'s Func, or its Action where it returns nothing; NULL for one with a
-// `mut` parameter, which takes a delegate of its own (data_delegate)
-static char *callable_cs(const program *prog, const decl *d)
-{
-    if (d->call_mut) return NULL;
-    const int count = d->call_types.count;
-    const bool action = count == 0 || d->call_types.items[count - 1].kind == TY_VOID;
-    if (action && count <= 1) return malloc_copy("global::System.Action");
-    sb out = {0};
-    sb_put(&out, action ? "global::System.Action<" : "global::System.Func<");
-    for (int i = 0; i < count - (action ? 1 : 0); i++) {
-        int length = 0;
-        char *cs = data_type_of(prog, d->call_types.items[i], &length);
-        if (!cs) return NULL;
-        sb_printf(&out, "%s%s", i ? ", " : "", cs);
-        free(cs);
-    }
-    sb_put(&out, ">");
-    return malloc_copy(out.data);
-}
-
 static char *data_type_of(const program *prog, const type t, int *length)
 {
     *length = 0;
-    if (t.kind == TY_STRUCT && t.decl->callable) return callable_cs(prog, t.decl);
     const char *tide = type_name(t);
     return csharp_data_type(tide, strlen(tide), data_named, (void *)prog, length);
 }
@@ -1764,22 +1723,50 @@ static const char *data_file(const decl *d)
 // NULL for a type C# has none of here
 static const char *delegate_of(const program *prog, const decl *callable, const char *name, const char *indent)
 {
-    const int count = callable->call_types.count;
-    int length = 0;
-    const type result = count ? callable->call_types.items[count - 1] : (type){TY_VOID, NULL};
-    char *returns = result.kind == TY_VOID ? malloc_copy("void") : data_type_of(prog, result, &length);
-    if (!returns) return NULL;
-    sb line = {0};
-    sb_printf(&line, "%spublic delegate %s %s(", indent, returns, name);
-    free(returns);
-    for (int i = 0; i < count - 1; i++) {
-        char *cs = data_type_of(prog, callable->call_types.items[i], &length);
-        if (!cs) return NULL;
-        sb_printf(&line, "%s%s%s p%d", i ? ", " : "", callable->call_mut & (1u << i) ? "ref " : "", cs, i);
-        free(cs);
+    const char *func = type_name((type){TY_STRUCT, (decl *)callable});
+    char *line = csharp_data_delegate(func, strlen(func), name, indent, data_named, (void *)prog);
+    if (!line) return NULL;
+    sb kept = {0};
+    sb_put(&kept, line);
+    free(line);
+    return kept.data;
+}
+
+// A configured stage's struct: its Func parameters as fields (Tide's initializer, `Render3D.Lit { surface = Striped }`)
+static void put_data_stage(const csharp_out *o, const program *prog, const decl *d)
+{
+    const decl *binding = d->binding_type; // Its Func parameters, as the checker keeps a stage's value
+    csharp_data_field *fields = arena_alloc(sizeof *fields * (size_t)(binding->fields.count + 1));
+    int count = 0;
+    sb nested = {0};
+    for (int i = 0; i < binding->fields.count; i++) {
+        const field *p = &binding->fields.items[i];
+        if (p->type.kind != TY_STRUCT || !p->type.decl || !p->type.decl->callable) continue;
+        int length = 0;
+        char *cs = data_type_of(prog, p->type, &length);
+        if (!cs && p->type.decl->call_mut) {
+            sb name = {0};
+            sb_printf(&name, "%c" STR_FMT "Function", (char)(p->name.ptr[0] & ~0x20), p->name.len - 1, p->name.ptr + 1);
+            const char *line = delegate_of(prog, p->type.decl, name.data, "        ");
+            if (line) {
+                sb_put(&nested, line);
+                cs = malloc_copy(name.data);
+            }
+        }
+        if (!cs) continue;
+        fields[count++] = (csharp_data_field){.name = text_of(p->name), .cs = cs};
     }
-    sb_put(&line, ");\n");
-    return line.data;
+    const csharp_data_struct stage = {
+        .name = full_name_of(d),
+        .kind = "shader",
+        .doc = outline_doc(d->unit->src, d->at, false),
+        .file = data_file(d),
+        .fields = fields,
+        .field_count = count,
+        .nested = nested.data,
+    };
+    csharp_data_put_struct(o, &stage);
+    for (int i = 0; i < count; i++) free((char *)fields[i].cs);
 }
 
 static void put_data_struct(const csharp_out *o, const program *prog, const decl *d)
@@ -1986,6 +1973,7 @@ void csharp_data_print(const program *prog, sb *out)
         if (!given(d)) continue;
         if (d->kind == DECL_ENUM) put_data_enum(&o, d);
         else if (data_kind(d)) put_data_struct(&o, prog, d);
+        else if (data_stage(d)) put_data_stage(&o, prog, d);
     }
     // Each namespace's functions, in the order they're first declared
     VEC(str) spaces = {0};

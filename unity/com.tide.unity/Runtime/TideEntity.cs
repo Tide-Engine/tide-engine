@@ -53,15 +53,27 @@ namespace Tide.Unity
         // then on: the first time, the frame's packet is written again with it.
         public bool Has<T>()
         {
-            return Runner != null && Row >= 0 && Runner.Find<T>(Row, out _);
+            return Runner != null && Row >= 0 && Runner.Has<T>(Row);
         }
 
-        // `T`'s component of the entity this frame, or false (and `value` zero) without one.
+        // `T`'s component of the entity this frame, or false (and `value` zero) without one. A value holding text,
+        // lists, maps, sets or grids (a data struct of com.tide.game's) has the ones the last read here had, filled
+        // again: reading every frame makes nothing new, and what a script keeps changes with the match, so copy what
+        // should outlast the frame.
         public bool TryGet<T>(out T value)
         {
             value = default;
-            return Runner != null && Row >= 0 && Runner.Find(Row, out value);
+            if (Runner == null || Row < 0) return false;
+            if (!TideValue<T>.Holds) return Runner.Find(Row, ref value);
+            kept ??= new Dictionary<Type, object>();
+            if (!kept.TryGetValue(typeof(T), out var held)) kept[typeof(T)] = held = new TideKept<T>();
+            var last = (TideKept<T>)held;
+            if (!Runner.Find(Row, ref last.Value)) return false;
+            value = last.Value;
+            return true;
         }
+
+        Dictionary<Type, object> kept; // Of TideKept<T>: the last value of each type read here that holds references
 
         // ...or zero without one.
         public T Get<T>()
@@ -102,6 +114,29 @@ namespace Tide.Unity
             TideHearing.Listen(hearingVerified, heard, false);
         }
 
+        // ...each with what was heard of it beside it (TideRunner.On's)
+        public void On<T>(Action<T, TideEventInfo> heard)
+        {
+            TideTypes.ValueEvent<T>();
+            TideHearing.Listen(hearing, heard, true);
+        }
+
+        public void OnVerified<T>(Action<T, TideEventInfo> heard)
+        {
+            TideTypes.ValueEvent<T>();
+            TideHearing.Listen(hearingVerified, heard, true);
+        }
+
+        public void Off<T>(Action<T, TideEventInfo> heard)
+        {
+            TideHearing.Listen(hearing, heard, false);
+        }
+
+        public void OffVerified<T>(Action<T, TideEventInfo> heard)
+        {
+            TideHearing.Listen(hearingVerified, heard, false);
+        }
+
         void OnDestroy()
         {
             TideHearing.Forget(hearing);
@@ -114,15 +149,15 @@ namespace Tide.Unity
             return TideHearing.Hears(verified ? hearingVerified : hearing, kind);
         }
 
-        internal void Hear(Type kind, TideEvent e)
+        internal void Hear(Type kind, TideEvent e, in TideEventInfo told)
         {
-            TideHearing.Tell(e.Verified ? hearingVerified : hearing, kind, e, this);
+            TideHearing.Tell(e.Verified ? hearingVerified : hearing, kind, e, told, this);
         }
 
-        // An event the game's C# declares, as its struct
-        internal void HearValue(Type kind, object value, bool verified)
+        // An event as its struct (a data struct of com.tide.game's, or the game's own C#'s)
+        internal void HearValue(Type kind, object value, in TideEventInfo told)
         {
-            TideHearing.Tell(verified ? hearingVerified : hearing, kind, value, this);
+            TideHearing.Tell(told.Verified ? hearingVerified : hearing, kind, value, told, this);
         }
 
         // The GameObject's Tide components, which the runner writes its entity's values into each frame: found once as

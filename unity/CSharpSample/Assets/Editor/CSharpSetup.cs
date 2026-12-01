@@ -30,14 +30,14 @@ public static class CSharpSetup
         runner.views.Add(new TideViewRule { match = "Balls.Ball", prefab = ball });
         runner.views.Add(new TideViewRule { match = "Glow", prefab = crate });
         // An entity of the scene's, of the game's C# types, authored with the components tide writes of them
-        // (Tide.Game.Authoring.Balls.Body and Ball), as any of the game's: Add Component > Tide. Before tide has built
+        // (Tide.Authoring.Balls.Body and Ball), as any of the game's: Add Component > Tide. Before tide has built
         // the game once there are none, and the TideEntity's list says them as Tide literals.
         var authored = Object.Instantiate(ball);
         authored.name = "Authored Ball";
         authored.transform.position = new Vector3(2, 0, 0);
         var entity = authored.AddComponent<TideEntity>();
-        var body = System.Type.GetType("Tide.Game.Authoring.Balls.Body, Tide.Game");
-        var tag = System.Type.GetType("Tide.Game.Authoring.Balls.Ball, Tide.Game");
+        var body = System.Type.GetType("Tide.Authoring.Balls.Body, Tide.Game");
+        var tag = System.Type.GetType("Tide.Authoring.Balls.Ball, Tide.Game");
         if (body != null && tag != null)
         {
             var made = new SerializedObject(authored.AddComponent(body));

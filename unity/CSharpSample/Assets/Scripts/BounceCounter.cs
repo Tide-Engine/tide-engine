@@ -5,11 +5,15 @@ namespace Balls
     using Tide.Unity;
 
     // A script hearing the game's C# event and reading its singleton, as their own structs: On<Bounced> and
-    // Get<Bounces>(), with no class of tide's in between.
+    // Get<Bounces>(), with no class of tide's in between; a handler that takes what was heard beside the event has its
+    // tick, whether it's verified and its target (OnVerified's here).
     public sealed class BounceCounter : MonoBehaviour
     {
         public int heard, verified, counted;
         public float speed;
+        public uint tick;          // The last verified one's
+        public bool toldVerified;  // ...as it said
+        public bool toTheWorld;    // ...sent to no entity
         TideRunner runner;
 
         void Start()
@@ -25,7 +29,13 @@ namespace Balls
             speed = bounced.speed;
         }
 
-        void Confirmed(Bounced bounced) => verified++;
+        void Confirmed(Bounced bounced, TideEventInfo info)
+        {
+            verified++;
+            tick = info.Tick;
+            toldVerified = info.Verified;
+            toTheWorld = info.Target == null && info.TargetEntity.birth == 0;
+        }
 
         void Update()
         {

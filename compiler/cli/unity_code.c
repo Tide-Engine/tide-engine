@@ -17,9 +17,9 @@
 #include "tide/sha256.h"
 
 // Unity's side of the game's types (components, live singletons, events heard as objects, commands sent as objects,
-// and the layouts the packet has): Tide.Game.Authoring, apart from the data structs game C# and scripts share
-// (Tide.Game, write_data)
-#define AUTHORING "Tide.Game.Authoring"
+// and the layouts the packet has): Tide.Authoring, apart from the data structs game C# and scripts share
+// (Tide.Game, write_data). Outside Tide.Game, so no Tide namespace's data structs (Tide.Game.<namespace>) can meet it.
+#define AUTHORING "Tide.Authoring"
 
 // ---------------------------------------------------------------------------
 // Text
@@ -220,6 +220,8 @@ static const json *declared_type(const json *outline, const char *name)
     }
     return NULL;
 }
+static const json *declaration(const game *g, const char *name, const char *kind);
+
 static bool read_game(const json *schema, game *g)
 {
     const json *types = json_get(schema, "types"), *enums = json_get(schema, "enums");
@@ -285,6 +287,13 @@ static bool read_game(const json *schema, game *g)
         t->csharp = declared && in_folder(file, UNITY_CSHARP_FOLDER);
         t->data = declared && !t->csharp && !in_folder(file, "Library/Tide/") ? str(declared, "kind") : NULL;
         t->builtin = !declared && strcmp(t->kind, "local") != 0;
+        // A configured stage (a frag or vert with Func parameters, `Render3D.Lit`) is a value of its own, named as the
+        // shader: a data struct of its Func fields, as `tidec --csharp-data` writes it
+        const json *stage = !declared && g->outline ? declaration(g, t->bare, "shader") : NULL;
+        if (stage && !in_folder(str(stage, "file"), UNITY_CSHARP_FOLDER) && !in_folder(str(stage, "file"), "Library/Tide/")) {
+            t->data = "shader";
+            t->builtin = false;
+        }
     }
     for (int i = 0; i < g->type_count; i++) {
         type *t = &g->types[i];
@@ -345,6 +354,7 @@ typedef enum ckind {
     CK_MAP,
     CK_GRID,
     CK_ARRAY,
+    CK_RESOURCE, // A rendering resource or another handle of this machine's (resources): in data structs alone
 } ckind;
 
 typedef struct ctype {
@@ -373,6 +383,16 @@ static const struct prim {
     {"quaternion", "global::UnityEngine.Quaternion", 16, "quaternion"}, {"Color", "global::UnityEngine.Color", 16, "color"},
     {"Rect", "global::UnityEngine.Rect", 16, "literal"}, {"float4x4", "global::UnityEngine.Matrix4x4", 64, "literal"},
 };
+
+// Tide's handles of what this machine has, which no Unity code's class holds (a local field's Texture is handed
+// over by WriteAssets instead) but a data struct does (csharp_data_resource): rendering resources, sounds, fonts, C's
+// resident state and Unity's own objects. A CK_RESOURCE's `tide` names it.
+
+// Whether resource `t` is one of Unity's objects, which a data struct reads back from the runner's table
+static bool unity_object(const struct ctype *t)
+{
+    return strncmp(t->tide, "UnityEngine.", 12) == 0;
+}
 
 static ctype *new_ctype(game *g, const ckind kind, const char *tide, const size_t n)
 {
@@ -422,7 +442,7 @@ static ctype *parse_ctype(game *g, const char *s, size_t n)
         while (open > 0 && s[open] != '[') open--;
         const long length = strtol(s + open + 1, NULL, 10);
         ctype *elem = parse_ctype(g, s, open);
-        if (length > 0 && length <= 1048576 && elem->kind != CK_UNKNOWN) {
+        if (length > 0 && length <= 1048576 && elem->kind != CK_UNKNOWN && elem->kind != CK_RESOURCE) {
             t->kind = CK_ARRAY;
             t->elem = elem;
             t->length = (int)length;
@@ -453,7 +473,9 @@ static ctype *parse_ctype(game *g, const char *s, size_t n)
             t->size = 8;
             t->dims = s[4] - '0';
         } else {
-            return t;
+            bool generic = false;
+            if (count == 1 && csharp_data_resource(s, name, &generic) && generic) t->kind = CK_RESOURCE;
+            if (t->kind != CK_RESOURCE) return t;
         }
         t->elem = args[0];
         return t;
@@ -489,14 +511,17 @@ static ctype *parse_ctype(game *g, const char *s, size_t n)
                 return t;
             }
         }
+        bool generic = false;
+        if (csharp_data_resource(s, n, &generic) && !generic) t->kind = CK_RESOURCE;
     }
     return t;
 }
 
-// A field's type as a tree: unknown where the schema's size isn't the tree's.
+// A field's type as a tree: unknown where the schema's size isn't the tree's. A resource's size is the schema's.
 static ctype *field_ctype(game *g, const field *f)
 {
     ctype *t = parse_ctype(g, f->type, strlen(f->type));
+    if (t->kind == CK_RESOURCE) t->size = f->size;
     if (t->kind == CK_ENUM && f->size != 4) t->kind = CK_UNKNOWN;
     if (t->kind != CK_UNKNOWN && t->size != f->size) t->kind = CK_UNKNOWN;
     return t;
@@ -1568,7 +1593,7 @@ static char *data_cs(const game *g, const ctype *t)
 }
 
 // Converts `expr`, a value of `t` as laid out, to the data struct's (data_cs), as a C# expression: false for one
-// that isn't read from the match in Unity (a grid: Tide.Api's Grid2 holds no cells). `into` as put_conv's.
+// that isn't read from the match in Unity (a rendering resource of Tide's). `into` as put_conv's.
 static bool put_data_conv(out *o, const game *g, const ctype *t, const char *expr, const char *packet, const char *runner,
                           const int depth, const char *into)
 {
@@ -1576,6 +1601,8 @@ static bool put_data_conv(out *o, const game *g, const ctype *t, const char *exp
     snprintf(e, sizeof e, "e%d", depth);
     snprintf(p, sizeof p, "p%d", depth);
     snprintf(r, sizeof r, "r%d", depth);
+    // A T? keeps its value and whether it has one in a layout of Tide's: not read (C#'s Nullable lays out otherwise)
+    if (t->tide[0] && t->tide[strlen(t->tide) - 1] == '?') return false;
     switch (t->kind) {
     case CK_PRIM: {
         const char *laid = prims[t->prim].cs, *api = csharp_data_prim(prims[t->prim].tide, strlen(prims[t->prim].tide));
@@ -1633,6 +1660,30 @@ static bool put_data_conv(out *o, const game *g, const ctype *t, const char *exp
         free(cs);
         return true;
     }
+    case CK_GRID: {
+        // Into Tide.Api's grid, whose cells the package's runtime fills (TideGameRead): of plain values alone, as a
+        // grid's cells are
+        const ckind kind = t->elem->kind;
+        if (kind != CK_PRIM && kind != CK_ENTITY && kind != CK_ENUM && kind != CK_STRUCT) return false;
+        char *layout = layout_cs(g, t->elem), *cs = data_cs(g, t->elem);
+        const bool ok = layout && cs;
+        if (ok) {
+            putf(o, "global::Tide.Unity.TideGameRead.Grid%d<%s, %s>(%s, %s, %s.handle, (%s, %s, %s) => ", t->dims, layout, cs, packet, runner,
+                 expr, e, p, r);
+            if (!put_data_conv(o, g, t->elem, e, p, r, depth + 1, NULL)) puts_(o, "default");
+            putf(o, ", %s)", into ? into : "default");
+        }
+        free(layout);
+        free(cs);
+        return ok;
+    }
+    case CK_RESOURCE:
+        // Unity's own objects are the runner's to say (the number tide_external_ref holds); Tide's resources are names
+        // inside the game library's renderer and mixer, which nothing in C# reads: left as made
+        if (!unity_object(t)) return false;
+        putf(o, "global::Tide.Unity.TideRunner.UnityObject<%s>(%s, *(ulong*)%s)", csharp_data_resource(t->tide, strlen(t->tide), NULL), runner,
+             expr);
+        return true;
     case CK_MAP: {
         char *lk = layout_cs(g, t->elem), *lv = layout_cs(g, t->value);
         char *ck = data_cs(g, t->elem), *cv = data_cs(g, t->value);
@@ -1685,7 +1736,8 @@ static char *data_default(const type *t, const field *f, const ctype *ct)
 
 // The fields a data struct has of `t` (its local part's with [Local]) as csharp_data.h writes them, after `fields`'
 // `*count`, each made with malloc
-static void data_fields(game *g, const type *t, const type *part, const bool local, csharp_data_field **fields, int *count)
+static void data_fields(game *g, const type *t, const type *part, const bool local, csharp_data_field **fields, int *count,
+                        out *nested)
 {
     const json *declared = declaration(g, t->bare, NULL);
     const bool documented = declared && where_ok(g, declared);
@@ -1693,6 +1745,22 @@ static void data_fields(game *g, const type *t, const type *part, const bool loc
         const field *f = &part->fields[i];
         const ctype *ct = field_ctype(g, f);
         char *cs = data_cs(g, ct);
+        int length = 0;
+        // A function (`Func<SurfaceInput, mut Coverage, void>`): C#'s Func, or a delegate of the struct's where it has
+        // a `mut` parameter (`CoverageFunction`). Not read from the match: a function is code the game library has.
+        if (!cs && strncmp(f->type, "Func<", 5) == 0) {
+            cs = csharp_data_type(f->type, strlen(f->type), data_named, g, &length);
+            out name = {0};
+            putf(&name, "%c%sFunction", f->name[0] >= 'a' && f->name[0] <= 'z' ? f->name[0] - 'a' + 'A' : f->name[0], f->name + 1);
+            char *line = cs ? NULL : csharp_data_delegate(f->type, strlen(f->type), name.s, "        ", data_named, g);
+            if (line) {
+                puts_(nested, line);
+                cs = name.s;
+            } else {
+                free(name.s);
+            }
+            free(line);
+        }
         if (!cs) continue;
         *fields = realloc(*fields, sizeof **fields * (size_t)(*count + 1));
         if (!*fields) abort();
@@ -1707,11 +1775,12 @@ static void data_fields(game *g, const type *t, const type *part, const bool loc
     }
 }
 
-// What reads each field the data struct of `t` has of its match part from the layout, into `reader`
-static void put_data_reads(out *reader, game *g, const type *t)
+// What reads each field the data struct of a type has of `part`, its match part or its local part, from that part's
+// layout, into `reader`
+static void put_data_reads(out *reader, game *g, const type *part)
 {
-    for (int i = 0; i < t->field_count; i++) {
-        const field *f = &t->fields[i];
+    for (int i = 0; i < part->field_count; i++) {
+        const field *f = &part->fields[i];
         const ctype *ct = field_ctype(g, f);
         char *cs = data_cs(g, ct);
         if (!cs) continue;
@@ -1721,7 +1790,7 @@ static void put_data_reads(out *reader, game *g, const type *t)
         csharp_data_word(&c, f->name, strlen(f->name));
         // The layout's field, by its C# name there
         out expr = {0}, into = {0};
-        putf(&expr, "v->%s", t->ids[i]);
+        putf(&expr, "v->%s", part->ids[i]);
         putf(&into, "into.%s", name.s);
         out conv = {0};
         puts_(&conv, "");
@@ -1746,9 +1815,10 @@ static char *write_data(game *g)
         if (!t->data) continue;
         csharp_data_field *fields = NULL;
         int count = 0;
-        data_fields(g, t, t, false, &fields, &count);
-        if (t->local >= 0) data_fields(g, t, &g->types[t->local], true, &fields, &count);
-        const json *summary = declaration(g, t->bare, NULL);
+        out nested = {0};
+        data_fields(g, t, t, false, &fields, &count, &nested);
+        if (t->local >= 0) data_fields(g, t, &g->types[t->local], true, &fields, &count, &nested);
+        const json *summary = declaration(g, t->bare, strcmp(t->data, "shader") == 0 ? "shader" : NULL);
         const json *declared = declared_type(g->outline, t->bare);
         const json *whole_local = declared ? json_get(declared, "local") : NULL;
         char *file = summary ? where_declared(g, str(summary, "file")) : NULL;
@@ -1760,8 +1830,10 @@ static char *write_data(game *g)
             .file = file,
             .fields = fields,
             .field_count = count,
+            .nested = nested.s,
         };
         csharp_data_put_struct(&c, &declared_data);
+        free(nested.s);
         free(file);
         for (int k = 0; k < count; k++) {
             free((char *)fields[k].cs);
@@ -1774,6 +1846,15 @@ static char *write_data(game *g)
                        "        {\n            var v = (%s*)bytes;\n            var into = had;\n", data, i, data, layout);
         put_data_reads(&readers, g, t);
         puts_(&readers, "            return into;\n        }\n\n");
+        // ...and its local fields, from the local part's value: this machine's, beside the match's
+        if (t->local >= 0) {
+            char *local_layout = full_name(&g->types[t->local]);
+            putf(&readers, "        internal static %s ReadLocal%d(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, %s had)\n"
+                           "        {\n            var v = (%s*)bytes;\n            var into = had;\n", data, i, data, local_layout);
+            put_data_reads(&readers, g, &g->types[t->local]);
+            puts_(&readers, "            return into;\n        }\n\n");
+            free(local_layout);
+        }
         free(data);
         free(layout);
     }
@@ -1826,7 +1907,9 @@ static char *write_types(game *g, const json *schema)
         char *data = data_full(t);
         putf(&o, "            global::Tide.Unity.TideTypes.Data<%s>(\"", data);
         put_escaped(&o, t->bare);
-        putf(&o, "\", global::" AUTHORING ".TideGameData.Read%d);\n", i);
+        putf(&o, "\", global::" AUTHORING ".TideGameData.Read%d", i);
+        if (t->local >= 0) putf(&o, ", global::" AUTHORING ".TideGameData.ReadLocal%d", i);
+        puts_(&o, ");\n");
         free(data);
     }
     puts_(&o, "        }\n    }\n}\n");

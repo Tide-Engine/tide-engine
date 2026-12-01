@@ -33,6 +33,20 @@ public sealed class UntitledTests
     }
 
 #if UNITY_EDITOR
+    // Whether the file at `path` says `what`: not yet while tide is writing it, which Windows refuses a read of (a
+    // sharing violation, the flaky failure this once had), so a poll asks again the next frame
+    static bool Says(string path, string what)
+    {
+        try
+        {
+            return System.IO.File.ReadAllText(path).Contains(what);
+        }
+        catch (System.IO.IOException)
+        {
+            return false;
+        }
+    }
+
     // The editor's untitled scene, never saved, is the match's: tide builds it from the copy the editor writes at Play
     // (written here from Bonus's file, as the editor would of a scene holding what Bonus does), and the runner shows
     // its entities through the open scene with no path.
@@ -50,7 +64,7 @@ public sealed class UntitledTests
         try
         {
             changed.Invoke(null, null);
-            yield return Until(() => System.IO.File.Exists(text) && System.IO.File.ReadAllText("Library/Tide/unity.json").Contains("\"path\": \"\""), 60f);
+            yield return Until(() => System.IO.File.Exists(text) && Says("Library/Tide/unity.json", "\"path\": \"\""), 60f);
             Assert.IsTrue(System.IO.File.Exists(text), "tide built the untitled scene");
             yield return Until(() => false, 1f); // Its library written
             // A scene with no path, holding Bonus's GameObjects, as the editor's untitled scene does
@@ -74,7 +88,7 @@ public sealed class UntitledTests
                 return totem != null && totem.Showing;
             }, 10f);
             Assert.IsTrue(totem != null && totem.Showing, "the untitled scene's Totem shows its entity");
-            Assert.AreEqual(3f, totem.GetComponent<Tide.Game.Authoring.Spinner>()?.speed, "with the scene's Spinner");
+            Assert.AreEqual(3f, totem.GetComponent<Tide.Authoring.Spinner>()?.speed, "with the scene's Spinner");
             Assert.AreEqual(0, Open(Bonus), "Bonus itself isn't loaded for it");
         }
         finally

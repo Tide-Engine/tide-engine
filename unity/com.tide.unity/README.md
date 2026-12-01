@@ -82,8 +82,8 @@ struct, `Tide.Game.Health` (`Tide.Game.Box3D.Body`), its fields in the types of
 Tide's C# API (`Tide.Api`: `float3`, `Color`, `string`, `List<T>`,
 `Tide.Entity`), implementing `Tide.IComponent` (or `ISingleton`, `IEvent`...):
 what game code written in C# uses and what scripts read. Unity's side of each is
-in `Tide.Game.Authoring`: the component you add to a GameObject
-(`Tide.Game.Authoring.Health`), a singleton's and an event's class with their
+in `Tide.Authoring`: the component you add to a GameObject
+(`Tide.Authoring.Health`), a singleton's and an event's class with their
 live values, a command's class to send. Keep that folder in source control, so a
 fresh clone compiles before tide has built anything.
 While the game's code doesn't build, its components still come from what it
@@ -243,7 +243,12 @@ Tide prefab's name, or a component it has, and the Unity prefab to show it
 with. An entity with Tide's `Transform` is placed by it. `TideEntity` on
 that GameObject reads the entity's components as Tide's views see them this
 frame: `entity.Get<Tide.Game.Health>()`, the type's data struct (or the game's own C#
-struct, or a component's `Tide.Game.Authoring.Health.Value`). The same `TideEntity` holds its authored
+struct, or a component's `Tide.Authoring.Health.Value`). A data struct has the
+type's local fields too, its grids' cells, and Unity's own meshes, materials and
+clips its local fields hold; `runner.Get<T>()` reads a local singleton's the
+same way. An event's handler that takes a second parameter,
+`runner.On<Tide.Game.Hit>((hit, heard) => ...)`, has its tick, whether it's
+verified and the GameObject it was sent to. The same `TideEntity` holds its authored
 components and live binding; `Showing` says whether it is currently bound. Scripts
 can find it and subscribe to its events before the match starts. `TideRunner.Current.Send(command)`
 sends a command, as local code's call of it does.
@@ -270,7 +275,8 @@ What the runner does each frame is made to cost little and to make nothing
 new for the garbage collector once a match is as it'll stay, however many
 entities it shows. A GameObject whose entity stays put has its Transform left
 alone. A component's or a singleton's list, set, map or grid is the one it
-had the frame before, filled again, and text that hasn't changed is the same
+had the frame before, filled again (a data struct's too, by each `TideEntity`
+and the runner), and text that hasn't changed is the same
 string: what a script reads there is this frame's, and a list it keeps
 changes with the match, so copy what should outlast the frame. An event a
 handler hears is an object of its own, the handler's to keep, and is made only
@@ -285,7 +291,7 @@ The game's frame hands Unity what Unity reads of the match, and nothing else:
   prefab's or a scene's, or one a script added. Every shown entity that has
   it then has its component, with its values. One the game gives entities as
   it runs, which no GameObject has, isn't read until a script asks:
-  `runner.Read<Tide.Game.Authoring.Stunned>()` once, or an entity's `Has`, `TryGet` or
+  `runner.Read<Tide.Authoring.Stunned>()` once, or an entity's `Has`, `TryGet` or
   `Get` of its value.
 - **A singleton** is read once `runner.Get<T>()` asks for it, and **an event**
   while something hears it.
@@ -354,10 +360,10 @@ texture is this machine's, so nothing of it is in the match. Unity hands it
 over as it shows the entity's GameObject, a frame after the entity appears, so
 the field has no texture in the views' first frame of it: skip the draw until
 it has a size, as above. A script can set the field in Play
-(`GetComponent<Tide.Game.Authoring.Card>().face = other;`), which Tide's views draw from
+(`GetComponent<Tide.Authoring.Card>().face = other;`), which Tide's views draw from
 the next frame; a field left empty keeps the default its Tide declaration
 gives it. A singleton's local `Texture` field is set the same way from a
-script, `runner.Get<Tide.Game.Authoring.Hud>().logo = texture;`, as a singleton has no
+script, `runner.Get<Tide.Authoring.Hud>().logo = texture;`, as a singleton has no
 inspector. A player build keeps the textures as it keeps anything a prefab or
 a scene references. An image the game declares itself, `asset Texture logo =
 "logo.png";` in a `.tide` file, is Tide's own import of that file and draws in

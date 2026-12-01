@@ -26,8 +26,19 @@ typedef char *(*csharp_named)(void *user, const char *tide, size_t n);
 // array of arrays, what `named` refuses). An array's length goes into `length` (0 for none). malloc'd.
 char *csharp_data_type(const char *tide, size_t n, csharp_named named, void *user, int *length);
 
+// A delegate of a function's type that has a `mut` parameter, which C#'s Func can't say, named `name`:
+// `public delegate void CoverageFunction(SurfaceInput p0, ref Coverage p1);` and its line ending, after `indent`;
+// NULL for a type C# has none of here. A function's type without `mut` is C#'s Func or Action (csharp_data_type).
+// malloc'd.
+char *csharp_data_delegate(const char *func, size_t n, const char *name, const char *indent, csharp_named named, void *user);
+
 // Tide.Api's C# of a scalar or vector Tide names `tide` ("float3": global::Unity.Mathematics.float3), or NULL
 const char *csharp_data_prim(const char *tide, size_t n);
+
+// The C# of a handle of what this machine has, by its Tide name ("Texture": global::Tide.Texture; "Mesh", which takes
+// one type argument, `generic`: global::Tide.Mesh): rendering resources, sounds, fonts, C's resident state and Unity's
+// own objects (UnityEngine.Mesh, Material, AudioClip). NULL for another name.
+const char *csharp_data_resource(const char *tide, size_t n, bool *generic);
 
 // A Tide name as C# writes it: a keyword with @, which C# reads as the name itself (so the lowering's is Tide's)
 void csharp_data_word(const csharp_out *o, const char *s, size_t n);

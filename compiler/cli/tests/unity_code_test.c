@@ -78,7 +78,7 @@ TIDE_TEST(unity_code_writes_the_samples_package)
 
 // Each type has one data struct, which game C# and scripts share (TideGameData.cs: Tide.Game.Ball, its fields in Tide's
 // C# API's types, Tide's marker interface, [Default]s, read by a reader TideTypes.Data registers), and Unity's side in
-// Tide.Game.Authoring (the component Add Component offers, live singletons, events, commands). A type the game's C#
+// Tide.Authoring (the component Add Component offers, live singletons, events, commands). A type the game's C#
 // declares (its Tide from Library/Tide/csharp/, as the outline names its file) is the project's own struct: no data
 // struct, but Unity's side as any. Tide's own (no declaration in the outline) are Tide.Api's. Here the Sample's Spinner
 // and Trail are taken as C#'s, and Ball, which holds a Trail, as Tide's.
@@ -100,26 +100,34 @@ TIDE_TEST(unity_code_writes_one_data_struct_a_type)
         "  {\"kind\": \"component\", \"name\": \"Ball\", \"file\": \"Tide/Bounce.tide\", \"line\": 9, \"column\": 1},\n"
         "  {\"kind\": \"singleton\", \"name\": \"Extras\", \"file\": \"Tide/Bounce.tide\", \"line\": 30, \"column\": 1},\n"
         "  {\"kind\": \"event\", \"name\": \"Bounced\", \"file\": \"Tide/Bounce.tide\", \"line\": 40, \"column\": 1},\n"
-        "  {\"kind\": \"command\", \"name\": \"Say\", \"file\": \"Tide/Bounce.tide\", \"line\": 50, \"column\": 1}\n"
+        "  {\"kind\": \"command\", \"name\": \"Say\", \"file\": \"Tide/Bounce.tide\", \"line\": 50, \"column\": 1},\n"
+        "  {\"kind\": \"singleton\", \"name\": \"Plates\", \"local\": true, \"file\": \"Tide/Bounce.tide\", \"line\": 60, \"column\": 1},\n"
+        "  {\"kind\": \"struct\", \"name\": \"PlateCorner\", \"file\": \"Tide/Bounce.tide\", \"line\": 65, \"column\": 1},\n"
+        "  {\"kind\": \"singleton\", \"name\": \"Depths\", \"local\": true, \"file\": \"Tide/Bounce.tide\", \"line\": 70, \"column\": 1}\n"
         "]}\n";
     TIDE_REQUIRE(unity_code_write(dir, schema, outline, NULL, 0));
     free(schema);
     // Unity's side of every component, the C#'s too
     snprintf(path, sizeof path, "%s/Components/Spinner.cs", dir);
     char *spinner = sys_read_file(path, &size);
-    TIDE_CHECK(spinner && strstr(spinner, "namespace Tide.Game.Authoring\n") && strstr(spinner, "public sealed partial class Spinner : global::Tide.Unity.TideComponent"));
+    TIDE_CHECK(spinner && strstr(spinner, "namespace Tide.Authoring\n") && strstr(spinner, "public sealed partial class Spinner : global::Tide.Unity.TideComponent"));
     free(spinner);
     snprintf(path, sizeof path, "%s/Components/Ball.cs", dir);
     char *ball = sys_read_file(path, &size);
     TIDE_CHECK(ball && strstr(ball, "public sealed partial class Ball : global::Tide.Unity.TideComponent")
-               && strstr(ball, "global::Tide.Game.Authoring.Trail trail"));
+               && strstr(ball, "global::Tide.Authoring.Trail trail"));
     free(ball);
     snprintf(path, sizeof path, "%s/TideGame.cs", dir);
     char *types = sys_read_file(path, &size);
     TIDE_REQUIRE(types != NULL);
-    TIDE_CHECK(strstr(types, "\"Ball\", typeof(global::Tide.Game.Authoring.Ball)") != NULL);
-    TIDE_CHECK(strstr(types, "\"Spinner\", typeof(global::Tide.Game.Authoring.Spinner)") != NULL);
+    TIDE_CHECK(strstr(types, "\"Ball\", typeof(global::Tide.Authoring.Ball)") != NULL);
+    TIDE_CHECK(strstr(types, "\"Spinner\", typeof(global::Tide.Authoring.Spinner)") != NULL);
     TIDE_CHECK(strstr(types, "global::Tide.Unity.TideTypes.Data<global::Tide.Game.Ball>(\"Ball\", ") != NULL);
+    // ...with what reads its local fields, from its local part (Ball local)
+    const char *ball_data = strstr(types, "Data<global::Tide.Game.Ball>(");
+    const char *ball_local = ball_data ? strstr(ball_data, ", global::Tide.Authoring.TideGameData.ReadLocal") : NULL;
+    TIDE_CHECK(ball_local && ball_local < strchr(ball_data, '\n'));
+    TIDE_CHECK(strstr(types, "Data<global::Tide.Game.Plates>(\"Plates\", ") != NULL);
     TIDE_CHECK(!strstr(types, "Data<global::Tide.Game.Spinner>") && !strstr(types, "Data<global::Tide.Game.Trail>"));
     free(types);
     // The data structs: Tide's, never the C#'s
@@ -144,9 +152,84 @@ TIDE_TEST(unity_code_writes_one_data_struct_a_type)
     TIDE_CHECK(strstr(data, "            into.said = v->said.Read(packet, into.said);\n") != NULL);
     TIDE_CHECK(strstr(data, "            into.bonus = new global::Tide.Entity(v->bonus.birth, v->bonus.lineage);\n") != NULL);
     TIDE_CHECK(strstr(data, "            into.velocity = global::Tide.Unity.TideConvert.Bits<global::UnityEngine.Vector3, global::Unity.Mathematics.float3>(v->velocity);\n") != NULL);
+    // A grid: into Tide.Api's Grid2, which the package's runtime fills
+    TIDE_CHECK(strstr(data, "        public global::Tide.Grid2<byte> board;\n") != NULL);
+    TIDE_CHECK(strstr(data, "            into.board = global::Tide.Unity.TideGameRead.Grid2<byte, byte>(packet, runner, v->board.handle, (e0, p0, r0) => e0, into.board);\n") != NULL);
+    // Local fields, from the local part's value: Unity's own objects read back from the runner's table, a Texture
+    // declared (game C# names it) and left as made
+    TIDE_CHECK(strstr(data, "        [global::Tide.Local] public global::Tide.Texture mark;\n") != NULL);
+    TIDE_CHECK(strstr(data, "        [global::Tide.Local] public global::UnityEngine.Mesh badge;\n") != NULL);
+    const char *local = strstr(data, " ReadLocal");
+    TIDE_CHECK(local && strstr(local, "            var v = (global::Tide.Authoring.BallLocal*)bytes;\n"));
+    TIDE_CHECK(local && strstr(local, "            into.heard = v->heard;\n"));
+    TIDE_CHECK(local && strstr(local, "            into.badge = global::Tide.Unity.TideRunner.UnityObject<global::UnityEngine.Mesh>(runner, *(ulong*)v->badge);\n"));
+    TIDE_CHECK(!strstr(data, "into.mark"));
+    // A wholly local singleton: its data struct, [Local], its rendering resources in Tide.Api's types
+    TIDE_CHECK(strstr(data, "    [global::Tide.Local]\n    public partial struct Plates : global::Tide.ISingleton\n") != NULL);
+    TIDE_CHECK(strstr(data, "        public global::System.Collections.Generic.List<global::Tide.Game.PlateCorner> corners;\n") != NULL);
+    TIDE_CHECK(strstr(data, "    [global::Tide.Local]\n    public partial struct Depths : global::Tide.ISingleton\n") != NULL);
+    TIDE_CHECK(strstr(data, "        public global::Tide.RenderTarget image;\n") != NULL);
+    TIDE_CHECK(strstr(data, "        public global::Tide.DepthTexture depth;\n") != NULL);
     free(data);
     sys_remove_tree(dir);
 }
+// A configured stage (a frag or vert with Func parameters, Render3D.Lit) is a data struct of its Func fields, named as
+// the shader, and a field holding one is of it; a Func is C#'s, or a delegate of its struct's where it has a `mut`
+// parameter; neither is read from the match. The same C# `tidec --csharp-data` writes (csharp_data.c).
+TIDE_TEST(unity_code_writes_a_configured_stage)
+{
+    const char *base = sys_env("TEMP") ? sys_env("TEMP") : sys_env("TMPDIR") ? sys_env("TMPDIR") : "/tmp";
+    char dir[1024], path[1024];
+    snprintf(dir, sizeof dir, "%s/tide_unity_stage_test", base);
+    sys_remove_tree(dir);
+    TIDE_REQUIRE(sys_mkdirs(dir));
+    snprintf(path, sizeof path, "%s/schema.json", TIDE_UNITY_SAMPLE_PACKAGE);
+    size_t size = 0;
+    char *sample = sys_read_file(path, &size);
+    TIDE_REQUIRE(sample != NULL);
+    // The Sample's types, and a package's material with a stage and its functions after them
+    static const char more[] =
+        ",{\"name\":\"Render3D.Surface\",\"kind\":\"struct\",\"size\":4,\"local\":-1,\"fields\":[{\"name\":\"roughness\",\"type\":\"float\","
+        "\"kind\":\"float\",\"dim\":1,\"ref\":-1,\"offset\":0,\"size\":4,\"element\":0}]}"
+        ",{\"name\":\"Func<Render3D.Surface, mut Render3D.Surface, void>\",\"kind\":\"struct\",\"size\":8,\"local\":-1,\"fields\":[]}"
+        ",{\"name\":\"Render3D.Lit\",\"kind\":\"struct\",\"size\":8,\"local\":-1,\"fields\":[{\"name\":\"surface\",\"type\":"
+        "\"Func<Render3D.Surface, mut Render3D.Surface, void>\",\"kind\":\"plain\",\"dim\":0,\"ref\":-1,\"offset\":0,\"size\":8,\"element\":0}]}"
+        ",{\"name\":\"Render3D.Material\",\"kind\":\"struct\",\"size\":24,\"local\":-1,\"fields\":[{\"name\":\"shader\",\"type\":\"Render3D.Lit\","
+        "\"kind\":\"plain\",\"dim\":0,\"ref\":-1,\"offset\":0,\"size\":8,\"element\":0},{\"name\":\"glow\",\"type\":\"Func<Render3D.Surface, float>\","
+        "\"kind\":\"plain\",\"dim\":0,\"ref\":-1,\"offset\":8,\"size\":8,\"element\":0},{\"name\":\"tint\",\"type\":\"Func<Render3D.Surface, mut float, void>\","
+        "\"kind\":\"plain\",\"dim\":0,\"ref\":-1,\"offset\":16,\"size\":8,\"element\":0}]}";
+    char *end = strstr(sample, "}],\"enums\":");
+    TIDE_REQUIRE(end != NULL);
+    const size_t head = (size_t)(end - sample) + 1;
+    char *schema = malloc(size + sizeof more);
+    TIDE_REQUIRE(schema != NULL);
+    memcpy(schema, sample, head);
+    memcpy(schema + head, more, sizeof more - 1);
+    memcpy(schema + head + sizeof more - 1, sample + head, size - head + 1);
+    free(sample);
+    static const char outline[] =
+        "{\"declarations\": [\n"
+        "  {\"kind\": \"struct\", \"name\": \"Render3D.Surface\", \"file\": \"Tide/Render.tide\", \"line\": 1, \"column\": 1},\n"
+        "  {\"kind\": \"shader\", \"name\": \"Render3D.Lit\", \"file\": \"Tide/Render.tide\", \"line\": 5, \"column\": 1},\n"
+        "  {\"kind\": \"struct\", \"name\": \"Render3D.Material\", \"file\": \"Tide/Render.tide\", \"line\": 9, \"column\": 1}\n"
+        "]}\n";
+    TIDE_REQUIRE(unity_code_write(dir, schema, outline, NULL, 0));
+    free(schema);
+    snprintf(path, sizeof path, "%s/TideGameData.cs", dir);
+    char *data = sys_read_file(path, &size);
+    TIDE_REQUIRE(data != NULL);
+    TIDE_CHECK(strstr(data, "    public partial struct Lit\n    {\n        public delegate void SurfaceFunction(global::Tide.Game.Render3D.Surface p0, "
+                            "ref global::Tide.Game.Render3D.Surface p1);\n        public SurfaceFunction surface;\n    }\n") != NULL);
+    TIDE_CHECK(strstr(data, "        public global::Tide.Game.Render3D.Lit shader;\n") != NULL);
+    TIDE_CHECK(strstr(data, "        public global::System.Func<global::Tide.Game.Render3D.Surface, float> glow;\n") != NULL);
+    TIDE_CHECK(strstr(data, "        public delegate void TintFunction(global::Tide.Game.Render3D.Surface p0, ref float p1);\n") != NULL);
+    TIDE_CHECK(strstr(data, "        public TintFunction tint;\n") != NULL);
+    TIDE_CHECK(strstr(data, "Tide's shader Render3D.Lit, declared in Assets/Tide/Render.tide.") != NULL);
+    TIDE_CHECK(!strstr(data, "into.surface") && !strstr(data, "into.glow") && !strstr(data, "into.tint"));
+    free(data);
+    sys_remove_tree(dir);
+}
+
 // A build of the declarations alone (unity_code_add) leaves out what only code gives entities: the Sample's schema with
 // Owner no component of it. Owner's script stays, and TideGame.cs writes no struct Owner beside that class, which C#
 // refused (CS0261)
