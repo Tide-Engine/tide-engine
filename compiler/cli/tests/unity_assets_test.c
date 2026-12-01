@@ -199,6 +199,49 @@ TIDE_TEST(unity_unsaved_scene_read_from_the_editor_copy)
     sys_remove_tree(TIDE_UNITY_SCRATCH);
 }
 
+// The game's C#, as com.tide.unity's analyzer lowered each assembly to Library/Tide/csharp/<assembly>.tide: each file is
+// a source of the game's, after the assets', named by that path, in name order; a file there changes the stamp, and
+// there's one (a project whose game is its C# alone has no .tide of its own)
+TIDE_TEST(unity_csharp_lowered_is_the_games)
+{
+    sys_remove_tree(TIDE_UNITY_SCRATCH);
+    copy_tree(TIDE_UNITY_FIXTURE "/..", TIDE_UNITY_SCRATCH);
+    const char *assets = TIDE_UNITY_SCRATCH "/Assets";
+    const unsigned long long none = unity_csharp_stamp(assets);
+    TIDE_CHECK(!unity_csharp_any(assets));
+    unity_sources s;
+    TIDE_REQUIRE(unity_assets_read(assets, NULL, 0, &s));
+    const int assets_only = s.count;
+    unity_sources_free(&s);
+
+    TIDE_REQUIRE(sys_mkdirs(TIDE_UNITY_SCRATCH "/" UNITY_CSHARP_FOLDER));
+    TIDE_REQUIRE(sys_write_text(TIDE_UNITY_SCRATCH "/" UNITY_CSHARP_FOLDER "Game.tide", "component Score\n{\n    int points;\n}\n"));
+    TIDE_REQUIRE(sys_write_text(TIDE_UNITY_SCRATCH "/" UNITY_CSHARP_FOLDER "Bots.tide", "component Bot { }\n"));
+    TIDE_CHECK(unity_csharp_any(assets));
+    const unsigned long long two = unity_csharp_stamp(assets);
+    TIDE_CHECK(two != none);
+    TIDE_REQUIRE(unity_assets_read(assets, NULL, 0, &s));
+    TIDE_CHECK(s.count == assets_only + 2);
+    if (s.count == assets_only + 2) {
+        TIDE_CHECK(strcmp(s.items[assets_only].path, UNITY_CSHARP_FOLDER "Bots.tide") == 0);
+        TIDE_CHECK(strcmp(s.items[assets_only + 1].path, UNITY_CSHARP_FOLDER "Game.tide") == 0);
+        TIDE_CHECK(strcmp(s.items[assets_only + 1].text, "component Score\n{\n    int points;\n}\n") == 0);
+        TIDE_CHECK(s.items[assets_only + 1].package == NULL);
+    }
+    const char *game = text_of(&s, UNITY_CSHARP_FOLDER "Game.tide");
+    TIDE_CHECK(game && strstr(game, "component Score"));
+    unity_sources_free(&s);
+
+    // A file of another assembly's gone
+    TIDE_REQUIRE(sys_remove(TIDE_UNITY_SCRATCH "/" UNITY_CSHARP_FOLDER "Bots.tide"));
+    TIDE_CHECK(unity_csharp_stamp(assets) != two);
+    TIDE_REQUIRE(unity_assets_read(assets, NULL, 0, &s));
+    TIDE_CHECK(s.count == assets_only + 1);
+    TIDE_CHECK(text_of(&s, UNITY_CSHARP_FOLDER "Bots.tide") == NULL);
+    unity_sources_free(&s);
+    sys_remove_tree(TIDE_UNITY_SCRATCH);
+}
+
 // The game's own components (com.tide.game's, as its components.json says how they're serialized), from
 // tests/unity_components, written as Unity writes them: a prefab's fields of each shape (a struct holding an entity,
 // a set, a char, an array, a list of structs among them), a field the component no longer has and a component the

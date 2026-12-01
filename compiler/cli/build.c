@@ -459,7 +459,9 @@ static compile_input *game_inputs(const char *folder, const game_packages *packa
         }
         free_files(&files);
     }
-    if (game_start == paths->count) {
+    // A Unity project's game may be its C# alone, which unity_assets_read adds as Unity's compile lowered it
+    const bool csharp_alone = game_start == paths->count && packages_unity_assets(folder) && unity_csharp_any(folder);
+    if (game_start == paths->count && !csharp_alone) {
         fprintf(stderr, "tide: there are no .tide files in %s\n", folder);
         fprintf(stderr, "  = note: a game is every .tide file in its folder; add one, like game.tide\n");
         free_files(paths);
@@ -467,7 +469,7 @@ static compile_input *game_inputs(const char *folder, const game_packages *packa
         return NULL;
     }
     telemetry_sizes(paths->count - game_start, packages->count); // Sent in ranges
-    compile_input *inputs = malloc(sizeof(compile_input) * (size_t)paths->count);
+    compile_input *inputs = malloc(sizeof(compile_input) * (size_t)(paths->count + 1));
     if (!inputs) abort();
     for (int i = 0; i < paths->count; i++) inputs[i] = (compile_input){paths->items[i], names[i], NULL};
     free(names);
@@ -3142,6 +3144,8 @@ static bool generate_sources(build *b, const char *gen, const bool layout)
         char *prefabs = b->opts->unity && b->opts->output ? path_join(b->opts->output, "prefabs") : NULL;
         if (prefabs) sys_remove_tree(prefabs);
         for (int i = 0; prefabs && i < unity.count; i++) {
+            // The game's lowered C# is where its messages say already
+            if (strncmp(unity.items[i].path, UNITY_CSHARP_FOLDER, strlen(UNITY_CSHARP_FOLDER)) == 0) continue;
             if (strcmp(unity.items[i].path, UNITY_SOURCE_PATH) == 0 || unity.items[i].package) {
                 // The declarations its own source makes (and a package's for a Unity project), where its messages say
                 // they are, which tidels reads too
@@ -4142,6 +4146,8 @@ static uint64_t game_stamp(const build *b)
         stamp_folder(&h, b->folder);
         if (b->opts->unity_assets) h = (h ^ unity_assets_stamp(b->opts->unity_assets)) * 0x100000001B3ull;
     }
+    // The game's C# as Unity's compile lowered it, which no asset import tells of: one small folder
+    if (b->opts->unity_assets) h = (h ^ unity_csharp_stamp(b->opts->unity_assets)) * 0x100000001B3ull;
     for (int p = 0; p < b->packages.count; p++) {
         const package_line *line = b->packages.items[p].line;
         if (line->local || line->builtin) stamp_folder(&h, b->packages.items[p].folder);

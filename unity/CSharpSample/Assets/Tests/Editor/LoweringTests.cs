@@ -1,0 +1,205 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using Tide;
+using UnityEditor;
+using UnityEditor.Compilation;
+using UnityEngine;
+
+// The C# front end in Unity: the analyzer com.tide.unity ships lowers the game's assembly as Unity compiles it, says
+// what can't be lowered as compile errors with their TCS ids, and tide builds the Tide it wrote, writing no C# of the
+// types the game's C# declares. The play mode tests run the game.
+public sealed class LoweringTests
+{
+    static string Project => Path.GetDirectoryName(Application.dataPath);
+    static string Lowered => Path.Combine(Project, "Library", "Tide", "csharp");
+
+    // Unity's compile of CSharpSample.Game wrote its Tide, which is first-game.tide's C# spelling's, exactly
+    [Test]
+    public void UnitysCompileWritesTheGamesTide()
+    {
+        var tide = Path.Combine(Lowered, "CSharpSample.Game.tide");
+        Assert.IsTrue(File.Exists(tide), "the analyzer wrote the game's assembly's Tide as Unity compiled it");
+        var expected = Path.Combine(Project, "..", "..", "compiler", "csharp", "tests", "first-game", "first-game.tide.expected");
+        Assert.AreEqual(File.ReadAllText(expected).Replace("\r\n", "\n"), File.ReadAllText(tide),
+            "what tide-cs writes of the same C# (Time written whole changes nothing)");
+    }
+
+    // Only an assembly with Tide code in it has Tide. These tests reference Tide.Api, so the analyzer runs for them (as it
+    // does for Assembly-CSharp, which references Tide.Api through the game's assembly), and having none they have a
+    // .none, which says their compile ran. Tide.Api, which Unity runs it for too, is no game's code.
+    [Test]
+    public void AssembliesWithoutTideCodeHaveNone()
+    {
+        var files = Directory.GetFiles(Lowered).Select(Path.GetFileName).ToArray();
+        CollectionAssert.AreEqual(new[] { "CSharpSample.Game.tide" }, files.Where(f => f.EndsWith(".tide")).ToArray());
+        CollectionAssert.Contains(files, "CSharpSample.EditorTests.none");
+        Assert.IsFalse(files.Any(f => f.StartsWith("Tide.Api.")), "Tide's API is no game's");
+        CollectionAssert.IsEmpty(Tide.Editor.TideCSharp.Unlowered(), "every assembly referencing Tide.Api was compiled with the analyzer");
+    }
+
+    // A game's Tide gone while its DLL is as it was (Library/Tide deleted, or a compile Unity's build cache answered,
+    // which runs no compiler) is one the package compiles again for (TideCSharp)
+    [Test]
+    public void AnAssemblyWhoseTideIsGoneIsSaid()
+    {
+        // A copy of the folder without the game's file: the editor's own tide may be watching the real one
+        const string folder = "Temp/TideLoweredProbe";
+        Directory.CreateDirectory(folder);
+        try
+        {
+            File.Copy(Path.Combine(Lowered, "CSharpSample.EditorTests.none"), Path.Combine(folder, "CSharpSample.EditorTests.none"), true);
+            CollectionAssert.AreEqual(new[] { "CSharpSample.Game" }, Tide.Editor.TideCSharp.Unlowered(folder));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    // tide built the lowered C# with the project's .tide files (none here): the game's schema has its types, and
+    // com.tide.game has no C# of them, as each already is a C# struct of the project's; tide's own types (Owner) still
+    // have theirs
+    [Test]
+    public void TideBuildsTheLoweredCSharpAndWritesNoSecondType()
+    {
+        var schemaPath = Path.Combine(Project, "Library", "Tide", "schema.json");
+        Assume.That(File.Exists(schemaPath), "tide unity has built the game (unity/CSharpSample's notes say how)");
+        var schema = TideSchema.Parse(File.ReadAllText(schemaPath));
+        var body = schema.Type(schema.TypeIndex("Body"));
+        Assert.IsNotNull(body, "Body, declared in C#, is the game's component");
+        Assert.AreEqual("component", body.kind);
+        CollectionAssert.AreEqual(new[] { "position", "velocity", "radius" }, body.fields.Select(f => f.name).ToArray());
+        var radius = body.Field("radius");
+        var defaults = body.DefaultBytes();
+        Assert.IsNotNull(defaults);
+        Assert.AreEqual(20f, System.BitConverter.ToSingle(defaults, (int)radius.offset), "[Default(20f)] is Tide's default");
+        Assert.GreaterOrEqual(schema.TypeIndex("Ball"), 0);
+        Assert.GreaterOrEqual(schema.TypeIndex("Controls"), 0);
+
+        var package = Path.Combine(Project, "Packages", "com.tide.game");
+        var components = Directory.GetFiles(Path.Combine(package, "Components"), "*.cs", SearchOption.AllDirectories)
+            .Select(Path.GetFileNameWithoutExtension).ToArray();
+        CollectionAssert.DoesNotContain(components, "Body", "no Tide.Game.Body beside the game's Body");
+        CollectionAssert.DoesNotContain(components, "Ball");
+        CollectionAssert.Contains(components, "Owner", "Tide's own Owner keeps its component");
+        var types = File.ReadAllText(Path.Combine(package, "TideGame.cs"));
+        StringAssert.DoesNotContain("struct Controls", types, "nor a layout of the game's C# input");
+        StringAssert.DoesNotContain("\"Body\"", File.ReadAllText(Path.Combine(package, "components.json")),
+            "and no script of Body for the converter: Body is authored in a TideEntity's list");
+    }
+
+    // What Unity's compiler says of C# the lowering refuses: an error at its line with its TCS id, as a C# error is,
+    // which stops the compile. Run by the Roslyn compiler Unity has, with the analyzer as Unity passes it.
+    [Test]
+    public void ALoweringErrorIsACompileErrorWithItsId()
+    {
+        const string folder = "Temp/TideLoweringProbe";
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var probe = Path.Combine(folder, "Probe.cs");
+            File.WriteAllText(probe, "using Tide;\n\npublic struct Hit : IEvent { }\n\npublic static class Probe\n{\n" +
+                                     "    [On]\n    static void Heard(int times) { }\n}\n");
+            var said = Compile(probe, folder + "/Probe.dll", null);
+            var errors = said.Where(m => m.type == CompilerMessageType.Error).ToArray();
+            Assert.AreEqual(1, errors.Length, string.Join("\n", said.Select(m => m.message)));
+            StringAssert.Contains("error TCS0013:", errors[0].message, "the lowering's id");
+            StringAssert.Contains("`Heard` is an [On] handler with no event", errors[0].message);
+            Assert.AreEqual(8, errors[0].line, "at the method, as Unity's Console opens it");
+            Assert.IsFalse(File.Exists(folder + "/Probe.dll"), "and nothing is built");
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    // Only Unity's compile, which passes its <assembly>.UnityAdditionalFile.txt naming the project, writes the Tide:
+    // an IDE's analysis of the same C# writes nothing
+    [Test]
+    public void OnlyUnitysCompileWritesTide()
+    {
+        const string folder = "Temp/TideLoweringProbe";
+        var project = Path.GetFullPath(Path.Combine(folder, "Project"));
+        Directory.CreateDirectory(project);
+        try
+        {
+            var probe = Path.Combine(folder, "Probe.cs");
+            File.WriteAllText(probe, "using Tide;\n\npublic struct Score : IComponent { public int points; }\n\npublic static class Probe\n{\n" +
+                                     "    [System]\n    static void Count(ref Score score) => score.points += 1;\n}\n");
+            var written = Path.Combine(project, "Library", "Tide", "csharp", "Probe.tide");
+            var said = Compile(probe, folder + "/Probe.dll", null);
+            Assert.IsFalse(said.Any(m => m.type == CompilerMessageType.Error), string.Join("\n", said.Select(m => m.message)));
+            Assert.IsFalse(File.Exists(written), "an IDE's compile, with no file of Unity's, writes nothing");
+
+            var unity = Path.Combine(folder, "Probe.UnityAdditionalFile.txt");
+            File.WriteAllText(unity, project);
+            said = Compile(probe, folder + "/Probe.dll", unity);
+            Assert.IsFalse(said.Any(m => m.type == CompilerMessageType.Error), string.Join("\n", said.Select(m => m.message)));
+            Assert.AreEqual("component Score\n{\n    int points;\n}\n\nsystem Count(mut Score score)\n{\n    score.points += 1;\n}\n",
+                File.ReadAllText(written), "Unity's compile writes the assembly's Tide where tide unity reads it");
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    // `source` compiled apart from the project, by the Roslyn compiler Unity has, against Tide.Api and UnityEngine,
+    // with the analyzer com.tide.unity ships, as Unity's compile of an assembly referencing Tide.Api has it
+    static CompilerMessage[] Compile(string source, string assembly, string unityFile)
+    {
+        var contents = EditorApplication.applicationContentsPath;
+        var sdk = Path.Combine(contents, "DotNetSdk");
+        var dotnet = Path.Combine(sdk, Application.platform == RuntimePlatform.WindowsEditor ? "dotnet.exe" : "dotnet");
+        var csc = Directory.GetFiles(Path.Combine(sdk, "sdk"), "csc.dll", SearchOption.AllDirectories)
+            .First(p => p.Replace('\\', '/').Contains("/Roslyn/bincore/"));
+        var package = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(TideRunner).Assembly).resolvedPath;
+        var analyzer = Path.Combine(package, "Runtime", "Api", "Analyzer", "Tide.CSharp.Analyzer.dll");
+        Assert.IsTrue(File.Exists(analyzer), "the package ships its analyzer");
+        var references = new[]
+        {
+            Path.Combine(contents, "NetStandard", "ref", "2.1.0", "netstandard.dll"),
+            typeof(MonoBehaviour).Assembly.GetLoadedAssemblyPath(),
+            typeof(Tide.IComponent).Assembly.GetLoadedAssemblyPath(),
+        };
+        var response = assembly + ".rsp";
+        var lines = new List<string> { $"/nologo /noconfig /nostdlib /target:library /langversion:9.0 /out:\"{assembly}\" /analyzer:\"{analyzer}\"" };
+        lines.AddRange(references.Select(r => $"/reference:\"{r}\""));
+        if (unityFile != null) lines.Add($"/additionalfile:\"{unityFile}\"");
+        lines.Add($"\"{source}\"");
+        File.WriteAllLines(response, lines);
+        if (File.Exists(assembly)) File.Delete(assembly);
+        var start = new System.Diagnostics.ProcessStartInfo(dotnet, $"exec \"{csc}\" \"@{response}\"")
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true,
+        };
+        string output;
+        using (var process = System.Diagnostics.Process.Start(start))
+        {
+            output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
+            process.WaitForExit();
+        }
+        var located = new System.Text.RegularExpressions.Regex(@"^(?<file>.+?)\((?<line>\d+),(?<column>\d+)\): (?<kind>error|warning) ");
+        var messages = new List<CompilerMessage>();
+        foreach (var text in output.Split('\n'))
+        {
+            var match = located.Match(text.Trim());
+            if (!match.Success) continue;
+            messages.Add(new CompilerMessage
+            {
+                message = text.Trim(),
+                file = match.Groups["file"].Value,
+                line = int.Parse(match.Groups["line"].Value),
+                column = int.Parse(match.Groups["column"].Value),
+                type = match.Groups["kind"].Value == "error" ? CompilerMessageType.Error : CompilerMessageType.Warning,
+            });
+        }
+        return messages.ToArray();
+    }
+}

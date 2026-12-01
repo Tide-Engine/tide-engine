@@ -380,7 +380,8 @@ static void add_folder(const lsp_server *s, path_list *list, const char *folder,
 // from its Assets folder at `assets`: not those in folders Unity leaves out,
 // and then what tide unity wrote of the project's prefabs and scenes and its
 // own declarations (UnityEngine.Prefabs, UnityEngine.Source...) in the
-// project's Library/Tide, as tide compiles them after the game's.
+// project's Library/Tide, and the game's C# lowered to Tide there, as tide
+// compiles them after the game's.
 static void add_unity_game(const lsp_server *s, path_list *list, const char *assets)
 {
     const size_t n = strlen(assets);
@@ -407,6 +408,11 @@ static void add_unity_game(const lsp_server *s, path_list *list, const char *ass
         add_path(list, declared.data);
     }
     jb_free(&declared);
+    // ...and the game's C#, as Unity's compile lowered it (com.tide.unity's analyzer), which tide compiles last
+    jbuf lowered = {0};
+    jb_printf(&lowered, "%.*sLibrary/Tide/csharp/", (int)(n - 7), assets);
+    add_folder(s, list, lowered.data, NULL, false);
+    jb_free(&lowered);
 }
 
 // The files of the game in `folder`, as tide compiles them: each of its

@@ -1058,7 +1058,10 @@ files in folders Unity leaves out are dropped, and tide unity's
 own, so `using UnityEngine.Prefabs;` and the project's prefabs resolve
 (`add_unity_game` in `server.c`). Test:
 `lsp_unity_game_is_its_assets_with_what_tide_unity_wrote`; details in
-notes/unity.md, The game is Assets.
+notes/unity.md, The game is Assets. Since 2026-12-01 the game's C# as Unity's
+compile lowered it, `Library/Tide/csharp/*.tide`, comes last too, as tide
+builds it (the test's `.tide` system takes a singleton declared there);
+notes/csharp-front-end.md, In Unity.
 
 ## Double Position hover (2026-10-20)
 

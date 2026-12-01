@@ -76,6 +76,53 @@ TIDE_TEST(unity_code_writes_the_samples_package)
     sys_remove_tree(dir);
 }
 
+// A type the game's C# declares (its Tide from Library/Tide/csharp/, as the outline names its file) is a C# struct of
+// the project's already: no component script, class, layout or registration of it, and not in components.json. A type
+// of the .tide files holding one has its bytes there rather than naming a type com.tide.game hasn't. Here the Sample's
+// Spinner and Trail are taken as C#'s, and Ball, which holds a Trail, as Tide's.
+TIDE_TEST(unity_code_writes_no_csharp_of_the_games_csharp)
+{
+    const char *base = sys_env("TEMP") ? sys_env("TEMP") : sys_env("TMPDIR") ? sys_env("TMPDIR") : "/tmp";
+    char dir[1024], path[1024];
+    snprintf(dir, sizeof dir, "%s/tide_unity_csharp_test", base);
+    sys_remove_tree(dir);
+    TIDE_REQUIRE(sys_mkdirs(dir));
+    snprintf(path, sizeof path, "%s/schema.json", TIDE_UNITY_SAMPLE_PACKAGE);
+    size_t size = 0;
+    char *schema = sys_read_file(path, &size);
+    TIDE_REQUIRE(schema != NULL);
+    static const char outline[] =
+        "{\"declarations\": [\n"
+        "  {\"kind\": \"component\", \"name\": \"Spinner\", \"file\": \"Library/Tide/csharp/Game.tide\", \"line\": 1, \"column\": 1},\n"
+        "  {\"kind\": \"struct\", \"name\": \"Trail\", \"file\": \"Library/Tide/csharp/Game.tide\", \"line\": 7, \"column\": 1},\n"
+        "  {\"kind\": \"component\", \"name\": \"Ball\", \"file\": \"Tide/Bounce.tide\", \"line\": 9, \"column\": 1}\n"
+        "]}\n";
+    // A script tide wrote of Spinner before its C# declared it goes
+    snprintf(path, sizeof path, "%s/Components", dir);
+    TIDE_REQUIRE(sys_mkdirs(path));
+    snprintf(path, sizeof path, "%s/Components/Spinner.cs", dir);
+    TIDE_REQUIRE(sys_write_text(path, "// Written when Spinner was declared in a .tide file\n"));
+    TIDE_REQUIRE(unity_code_write(dir, schema, outline, NULL, 0));
+    free(schema);
+    TIDE_CHECK(!sys_exists(path));
+    snprintf(path, sizeof path, "%s/Components/Ball.cs", dir);
+    char *ball = sys_read_file(path, &size);
+    TIDE_CHECK(ball != NULL);
+    TIDE_CHECK(ball && !strstr(ball, "Tide.Game.Trail") && strstr(ball, "trail"));
+    free(ball);
+    snprintf(path, sizeof path, "%s/TideGame.cs", dir);
+    char *types = sys_read_file(path, &size);
+    TIDE_REQUIRE(types != NULL);
+    TIDE_CHECK(!strstr(types, "struct Trail") && !strstr(types, "\"Spinner\"") && !strstr(types, "Tide.Game.Spinner"));
+    TIDE_CHECK(strstr(types, "\"Ball\", typeof(global::Tide.Game.Ball)") != NULL);
+    free(types);
+    snprintf(path, sizeof path, "%s/components.json", dir);
+    char *components = sys_read_file(path, &size);
+    TIDE_CHECK(components && !strstr(components, "\"Spinner\"") && strstr(components, "\"Ball\""));
+    free(components);
+    sys_remove_tree(dir);
+}
+
 // A package's unity.json (tests/unity_rules) in the C# of its components: a field of its own hidden, a component of its
 // own kept from Add Component, a shape for the Scene view, and a field by the scale shown in Play divided by it. A
 // unity.json with rules tide doesn't read is an error.

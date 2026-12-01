@@ -176,6 +176,8 @@ if(TIDE_NODE)
         "${CMAKE_CURRENT_SOURCE_DIR}/relay/lobbies.test.mjs")
     # The Android wrapper's file transfers, with adb mocked and no device.
     add_test(NAME tide_android_runner COMMAND "${TIDE_NODE}" --test "${CMAKE_CURRENT_SOURCE_DIR}/cmake/run_android.test.mjs")
+    # The C# front end's analyzer that com.tide.unity ships is the one its sources build (no .NET needed to check)
+    add_test(NAME tide_csharp_analyzer_fresh COMMAND "${TIDE_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/compiler/csharp/Analyzer/build.mjs" --check)
 endif()
 
 if(TIDE_PLATFORM)

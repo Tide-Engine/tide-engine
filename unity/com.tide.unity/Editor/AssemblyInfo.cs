@@ -7,3 +7,5 @@ using System.Runtime.CompilerServices;
 // The Android build's part, an assembly compiled only where Unity's Android module is
 [assembly: InternalsVisibleTo("Tide.Editor.Android")]
 [assembly: InternalsVisibleTo("Tide.Editor.iOS")]
+// The C# sample's editor tests ask which assemblies' C# isn't lowered (TideCSharp)
+[assembly: InternalsVisibleTo("CSharpSample.EditorTests")]

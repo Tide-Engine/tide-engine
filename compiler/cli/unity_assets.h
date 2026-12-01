@@ -67,3 +67,15 @@ void unity_sources_free(unity_sources *sources);
 // Changes whenever one of the prefabs, scenes or metas under `assets` does, or one comes or goes, or one of the
 // editor's unsaved copies does.
 unsigned long long unity_assets_stamp(const char *assets);
+
+// The game's C#, lowered to Tide: com.tide.unity's analyzer writes each C# assembly's Tide here, from the project's
+// folder, as Unity compiles it (`<assembly>.tide`; notes/csharp-front-end.md, In Unity). unity_assets_read adds each
+// file as a source of the game's, after everything else, named by this path; they're the game's code, as its .tide
+// files are, and a C# type declared in one is the project's own C#, so tide writes no C# of it (unity_code.h).
+#define UNITY_CSHARP_FOLDER "Library/Tide/csharp/"
+
+// Changes whenever one of those files does, or one comes or goes.
+unsigned long long unity_csharp_stamp(const char *assets);
+
+// Whether there's one: a project whose game is its C# alone has no .tide file of its own.
+bool unity_csharp_any(const char *assets);

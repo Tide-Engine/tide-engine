@@ -1,3 +1,31 @@
+## Game code in C#: the analyzer, its Tide in the build, one type each (2026-12-01)
+
+The C# front end (`notes/csharp-front-end.md`, In Unity, which has the whole of it) reaches the package. What changed
+here, all Claude's picks (Provisional) on the owner's choice of an analyzer:
+
+- **The package ships an analyzer**: `Runtime/Api/Analyzer/Tide.CSharp.Analyzer.dll` (labelled `RoslynAnalyzer`, no
+  platform), in Tide.Api's asmdef folder, so Unity runs it for every assembly referencing Tide.Api, directly or
+  through another. It reports the lowering's errors (`TCSnnnn`) as compile errors and, in the editor's compile alone,
+  writes `Library/Tide/csharp/<assembly>.tide` (or `.none` for an assembly without Tide code). Built by
+  `compiler/csharp/Analyzer/build.mjs`; CTest `tide_csharp_analyzer_fresh` checks it's current.
+- **`tide unity` (and `build`/`run`/`schedule --assets`) builds that Tide** with the project's `.tide` files, after
+  the prefabs' and scenes' (`UNITY_CSHARP_FOLDER`, `unity_assets_read`); its stamp is in the watch's, `--notified`
+  included; Assets with no `.tide` file is a game where there's lowered C#. tidels adds the files too.
+- **com.tide.game has no C# of a type the game's C# declares** (`unity_code.c`, `csharp`): no component script, no
+  `components.json` entry, nothing in `TideGame.cs`; a `.tide` type's field holding one is an unknown type there.
+  Such a component is authored in a TideEntity's own list (the listed form tide always read; Add Tide Component offers
+  it) and read with `TideEntity.Get<T>`/`TryGet<T>`/`Has<T>` and `TideRunner.TryGetSingleton<T>` of the game's own
+  struct: `TypeOf<T>` falls back from `[TideType]` to the struct's name (then namespace and name), and
+  `TideLayout` (Runtime/TideLayout.cs) copies it whole where C# lays it out as the game's C does, else field by
+  field by name. `GetComponent`, the live Inspector, `Get<S>()`, `On<E>()` and `Send(TideCommand)` don't apply to
+  such types.
+- **Tide.Api stays `autoReferenced: false`**: its `Time`, `Debug` and the like would make every existing script with
+  `using Tide;` and `using UnityEngine;` ambiguous. A game's C# is an asmdef referencing it. Tide.Runtime doesn't
+  reference it (its own namespace is `Tide`).
+- **`Editor/TideCSharp.cs`**: an assembly referencing Tide.Api whose compile left nothing in `Library/Tide/csharp`
+  (Unity's build cache answered it, with no compiler run) has the scripts compiled again, once a session.
+- **`unity/CSharpSample`**: the C# first game, its EditMode (6) and PlayMode (3) tests and a Windows IL2CPP player
+  smoke (`CSharpSetup.BuildPlayer -tideIl2cpp`, `-tide-smoke`), all passing on 6000.6.0f1.
 ## iOS players (2026-11-19)
 
 The owner asked for a Unity iOS player of a Tide game, proven as far as it can be without a Mac: "i dont have a mac

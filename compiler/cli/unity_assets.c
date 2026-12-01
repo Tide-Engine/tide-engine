@@ -2441,6 +2441,69 @@ unsigned long long unity_assets_stamp(const char *assets)
     return h;
 }
 
+// The folder the analyzer writes the game's lowered C# to, from the project's
+static char *csharp_folder(const char *assets)
+{
+    char *absolute = path_absolute(assets);
+    char *project = path_dir(absolute);
+    char *folder = path_join(project, UNITY_CSHARP_FOLDER);
+    free(project);
+    free(absolute);
+    return folder;
+}
+
+unsigned long long unity_csharp_stamp(const char *assets)
+{
+    unsigned long long h = 0xCBF29CE484222325ull;
+    char *folder = csharp_folder(assets);
+    folder_find(folder, ".tide", stamp_file, &h);
+    free(folder);
+    return h;
+}
+
+static void count_file(void *user, const char *path)
+{
+    (void)path;
+    (*(int *)user)++;
+}
+
+bool unity_csharp_any(const char *assets)
+{
+    int count = 0;
+    char *folder = csharp_folder(assets);
+    folder_find(folder, ".tide", count_file, &count);
+    free(folder);
+    return count > 0;
+}
+
+typedef struct csharp_files {
+    unity_sources *out;
+    int *capacity;
+    bool failed;
+} csharp_files;
+
+// One assembly's lowered C#, named as messages say it is: UNITY_CSHARP_FOLDER and its file's name
+static void add_csharp(void *user, const char *path)
+{
+    csharp_files *c = user;
+    size_t size = 0;
+    char *bytes = sys_read_file(path, &size);
+    if (!bytes) {
+        fprintf(stderr, "%s: error: can't read the Tide the game's C# was lowered to\n", path);
+        c->failed = true;
+        return;
+    }
+    char *source = grab(size + 1);
+    memcpy(source, bytes, size);
+    free(bytes);
+    const char *name = path + strlen(path);
+    while (name > path && name[-1] != '/' && name[-1] != '\\') name--;
+    text named = {0};
+    putf(&named, "%s%s", UNITY_CSHARP_FOLDER, name);
+    grow((void **)&c->out->items, c->capacity, c->out->count, sizeof *c->out->items);
+    c->out->items[c->out->count++] = (unity_source){named.s, source, NULL};
+}
+
 bool unity_assets_read(const char *assets, const unity_package *packages, const int package_count, unity_sources *out)
 {
     *out = (unity_sources){0};
@@ -2543,6 +2606,15 @@ bool unity_assets_read(const char *assets, const unity_package *packages, const 
             free(fb);
         }
     }
+    // The game's C#, as com.tide.unity's analyzer lowered each assembly of it, after everything else
+    char *project = grab(p.project_length + 1);
+    memcpy(project, p.assets, p.project_length);
+    char *lowered = path_join(project, UNITY_CSHARP_FOLDER);
+    csharp_files c = {out, &capacity, false};
+    folder_find(lowered, ".tide", add_csharp, &c);
+    if (c.failed) p.failed = true;
+    free(lowered);
+    free(project);
     for (int i = 0; i < p.count; i++) {
         free(p.items[i].path);
         free(p.items[i].local);
