@@ -16,8 +16,8 @@ static class Program
     static int Main(string[] args)
     {
         var sources = new List<string>();
-        string output = null, expect = null;
-        bool expectErrors = false;
+        string output = null, expect = null, tidec = null;
+        bool expectErrors = false, update = false;
         for (int i = 0; i < args.Length; i++)
         {
             if (args[i] == "-o" && i + 1 < args.Length)
@@ -26,6 +26,10 @@ static class Program
                 expect = args[++i];
             else if (args[i] == "--expect-errors")
                 expectErrors = true;
+            else if (args[i] == "--update")
+                update = true;
+            else if (args[i] == "--tidec" && i + 1 < args.Length)
+                tidec = args[++i];
             else if (Directory.Exists(args[i]))
                 sources.AddRange(Directory.GetFiles(args[i], "*.cs", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal));
             else if (File.Exists(args[i]))
@@ -38,7 +42,7 @@ static class Program
         }
         if (sources.Count == 0)
         {
-            Console.Error.WriteLine("usage: tide-cs <file.cs or folder>... [-o <out.tide>] [--expect <expected.tide>]");
+            Console.Error.WriteLine("usage: tide-cs <file.cs or folder>... [-o <out.tide>] [--expect <expected.tide> [--update]] [--tidec <tidec>] [--expect-errors]");
             return 2;
         }
 
@@ -68,7 +72,12 @@ static class Program
         else if (expect == null)
             Console.Out.Write(result.Tide);
 
-        if (expect != null)
+        if (tidec != null && !Compile(tidec, result))
+            return 1;
+
+        if (expect != null && update)
+            File.WriteAllText(expect, result.Tide);
+        else if (expect != null)
         {
             var expected = File.ReadAllText(expect).Replace("\r\n", "\n");
             if (expected != result.Tide)
@@ -91,6 +100,52 @@ static class Program
             }
         }
         return 0;
+    }
+
+    // --tidec: the Tide written must compile, with no warning either (tide_add_game refuses unexpected ones).
+    static bool Compile(string tidec, LoweringResult result)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "tide-cs-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var source = Path.Combine(dir, "game.tide");
+            File.WriteAllText(source, result.Tide);
+            var start = new System.Diagnostics.ProcessStartInfo(tidec)
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            };
+            foreach (var a in new[] { source, "-o", dir, "--name", "game", "--no-line" })
+                start.ArgumentList.Add(a);
+            using var process = System.Diagnostics.Process.Start(start);
+            var said = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
+            process.WaitForExit();
+            if (process.ExitCode == 0 && said.Trim().Length == 0)
+                return true;
+            Console.Error.WriteLine("tide-cs: tidec didn't take the Tide written (" + source + "):");
+            foreach (var line in said.TrimEnd().Split('\n'))
+            {
+                Console.Error.WriteLine(line.TrimEnd('\r'));
+                // `<file>.tide:161:40: error: ...` is said again at the C# that wrote line 161.
+                var at = line.IndexOf(".tide:", StringComparison.Ordinal);
+                if (at < 0)
+                    continue;
+                var parts = line.Substring(at + 6).Split(':');
+                if (parts.Length > 1 && int.TryParse(parts[0], out var tideLine) && result.SourceOf(tideLine) is Location from)
+                {
+                    var span = from.GetLineSpan();
+                    Console.Error.WriteLine($"  from {span.Path}({span.StartLinePosition.Line + 1},{span.StartLinePosition.Character + 1})");
+                }
+            }
+            return false;
+        }
+        finally
+        {
+            if (Environment.GetEnvironmentVariable("TIDE_CS_KEEP") == null)
+                Directory.Delete(dir, true);
+        }
     }
 
     // --expect-errors: every line ending in `// expect: <ID>` must get exactly that diagnostic, and no other line any.

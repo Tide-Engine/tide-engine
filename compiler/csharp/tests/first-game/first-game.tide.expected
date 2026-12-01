@@ -65,5 +65,5 @@ float2 UnityVector2Normalized(float2 value)
 {
     var length = Math.Length(value);
     if (length > 0.00001) return value / length;
-    return float2(0, 0);
+    return float2(0);
 }

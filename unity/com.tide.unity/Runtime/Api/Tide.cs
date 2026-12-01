@@ -18,13 +18,13 @@ namespace Tide
     [AttributeUsage(AttributeTargets.Method)] public sealed class ViewAttribute : Attribute { }
 
     // Entity filters of a system, handler or view.
-    [AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
+    [AttributeUsage(AttributeTargets.Method | AttributeTargets.Struct, AllowMultiple = true)]
     public sealed class WithAttribute : Attribute
     {
         public WithAttribute(Type component) { }
     }
 
-    [AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
+    [AttributeUsage(AttributeTargets.Method | AttributeTargets.Struct, AllowMultiple = true)]
     public sealed class WithoutAttribute : Attribute
     {
         public WithoutAttribute(Type component) { }
@@ -41,12 +41,22 @@ namespace Tide
     }
 
     [AttributeUsage(AttributeTargets.Field)] public sealed class PositionAttribute : Attribute { }
-    [AttributeUsage(AttributeTargets.Struct | AttributeTargets.Field)] public sealed class LocalAttribute : Attribute { }
+    [AttributeUsage(AttributeTargets.Struct | AttributeTargets.Field | AttributeTargets.Method | AttributeTargets.Parameter)] public sealed class LocalAttribute : Attribute { }
 
-    public struct Entity
+    public struct Entity : IEquatable<Entity>
     {
+        readonly ulong id;
+
+        Entity(ulong id) => this.id = id;
+
         public void Destroy() { }
         public void Send<T>(T value) where T : struct, IEvent { }
+
+        public static bool operator ==(Entity a, Entity b) => a.id == b.id;
+        public static bool operator !=(Entity a, Entity b) => a.id != b.id;
+        public bool Equals(Entity other) => id == other.id;
+        public override bool Equals(object other) => other is Entity e && e.id == id;
+        public override int GetHashCode() => id.GetHashCode();
     }
 
     public struct PlayerID : IEquatable<PlayerID>

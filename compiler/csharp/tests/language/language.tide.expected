@@ -1,0 +1,239 @@
+settings
+{
+    title = "Arena";
+    tickRate = 30;
+}
+
+namespace Arena
+{
+    component Health
+    {
+        float value = 100;
+        int hits;
+
+        bool IsDead()
+        {
+            return value <= 0;
+        }
+
+        mut void Hurt(float amount)
+        {
+            value -= amount;
+            if (IsDead()) value = 0;
+        }
+
+        float Half
+        {
+            get
+            {
+                return value / 2;
+            }
+        }
+    }
+
+    component Body
+    {
+        [Position] float2 position;
+        float2 velocity;
+        local float flash;
+    }
+
+    component Fighter
+    {
+        Entity target;
+        List<int> picks;
+    }
+
+    singleton Board
+    {
+        Phase phase;
+        int points;
+        int mistakes;
+        string typed;
+        Map<int, int> scores;
+        Set<int> seen;
+        Money purse;
+        int? last;
+    }
+
+    event Hit
+    {
+        Entity attacker;
+        int damage;
+    }
+
+    event Died { }
+
+    scene Main { }
+
+    event(Spawned) Setup(with Main)
+    {
+        for (var i = 0; i < 3; i++) Spawn(Body { position = float2(i, 0) }, Health, Fighter);
+    }
+
+    system Advance(mut Board board)
+    {
+        switch (board.phase)
+        {
+            case Phase.Warmup:
+                board.phase = Phase.Playing;
+                break;
+            case Phase.Playing:
+            case Phase.Over:
+                break;
+        }
+        var label = board.phase switch { Phase.Warmup => "warmup", _ => "on" };
+        board.typed = $"{label} {board.points:D3} {int(board.phase)}";
+    }
+
+    [After(Advance)]
+    system Score(mut Board board)
+    {
+        board.points = ParseScore(board.typed) ?? 0;
+        if (Doubled(board.typed) is ParseError.NotANumber) board.mistakes += 1;
+        if (ParseScore(board.typed) is int score) board.last = score;
+        board.scores[board.points] = board.mistakes;
+        if (board.scores.Has(3)) board.seen.Add(3);
+        board.purse = board.purse + Money { cents = 5 };
+        board.last = Find(board.seen.count, 2) ?? 0;
+    }
+
+    system Regenerate(mut Health health, Time time)
+    {
+        health.value = Math.Min(health.value + Regen * time.dt, MaxHealth);
+    }
+
+    system Aim(mut Fighter fighter, Body body, query (Body body, previous Health health) others)
+    {
+        mut var best = 1000000000.0;
+        foreach (var o in others)
+        {
+            if (o.entity == this) continue;
+            var d = Math.Distance(o.body.position, body.position);
+            if (d < best && !o.health.IsDead())
+            {
+                best = d;
+                fighter.target = o.entity;
+            }
+        }
+        fighter.picks.Add(int(best));
+        fighter.picks.Sort(a, b)
+        {
+            return b < a;
+        }
+    }
+
+    system Strike(Fighter fighter, mut World world)
+    {
+        if (!world.Has<Health>(fighter.target)) return;
+        world.Edit<Health>(fighter.target, health)
+        {
+            health.hits += 1;
+        }
+        fighter.target.Send(Hit { attacker = this, damage = 10 });
+    }
+
+    event(Hit hit) TakeHit(mut Health health)
+    {
+        health.Hurt(hit.damage);
+        if (health.IsDead())
+        {
+            this.Send(Died { });
+            this.Destroy();
+        }
+    }
+
+    local event(Hit) ShowHit(mut Body body)
+    {
+        body.flash = 0.25;
+    }
+
+    local event(verified Died) ShowDeath(Body body)
+    {
+        Debug.Log($"died at {body.position}");
+    }
+
+    system Count(mut Board board, query (Body body, with Fighter) bodies)
+    {
+        mut var total = 0;
+        parallel (var b in bodies)
+        {
+            if (b.body.velocity.x > 0) b.entity.Send(Died { });
+        }
+        foreach (var b in bodies) total += 1;
+        board.points = Biggest(total, board.points);
+    }
+
+    view DrawBodies(mut Body body)
+    {
+        body.flash = Math.Max(0, body.flash - Frame.dt);
+        Draw.Circle(body.position, 0.5, body.flash > 0 ? Color(1, 1, 1, 1) : Color(1, 0.92156863, 0.015686275, 1));
+    }
+
+    enum Phase
+    {
+        Warmup,
+        Playing = 5,
+        Over,
+    }
+
+    struct Money
+    {
+        int cents;
+
+        Money operator +(Money a, Money b)
+        {
+            return Money { cents = a.cents + b.cents };
+        }
+
+        bool operator ==(Money a, Money b)
+        {
+            return a.cents == b.cents;
+        }
+
+        bool operator !=(Money a, Money b)
+        {
+            return !(a == b);
+        }
+    }
+
+    int ParseScore(string text) fails ParseError
+    {
+        if (text.length == 0) fail ParseError.Empty;
+        mut var score = 0;
+        for (var i = 0; i < text.length; i++)
+        {
+            var digit = "0123456789".IndexOf(text.Substring(i, 1));
+            if (digit < 0) fail ParseError.NotANumber;
+            score = score * 10 + digit;
+        }
+        return score;
+    }
+
+    int Doubled(string text) fails ParseError
+    {
+        var score = try ParseScore(text);
+        return score * 2;
+    }
+
+    enum ParseError
+    {
+        Empty,
+        NotANumber,
+    }
+
+    int? Find(int count, int wanted)
+    {
+        if (count == wanted) return count;
+        return null;
+    }
+
+    const float Regen = MaxHealth / 20.0;
+
+    const int MaxHealth = 100;
+
+    T Biggest<T>(T a, T b) where T : comparable
+    {
+        return (a < b ? -1 : a > b ? 1 : 0) > 0 ? a : b;
+    }
+}

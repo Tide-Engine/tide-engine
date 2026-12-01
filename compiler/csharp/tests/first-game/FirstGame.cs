@@ -3,6 +3,7 @@
 using Tide;
 using UnityEngine;
 using static Tide.Match;
+using Time = Tide.Time;
 
 public struct Body : IComponent
 {

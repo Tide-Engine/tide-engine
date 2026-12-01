@@ -2,7 +2,7 @@
   <!-- What game C# compiles against: the same files Unity compiles as the package's Tide.Api assembly. Outside Unity
        they compile against the stand-ins in ../UnityStubs. -->
   <PropertyGroup>
-    <TargetFramework>netstandard2.0</TargetFramework>
+    <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>9.0</LangVersion>
     <AssemblyName>Tide.Api</AssemblyName>
     <RootNamespace>Tide</RootNamespace>

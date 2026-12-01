@@ -53,7 +53,7 @@ public static class Mistakes
     [System]
     static void UsesDotNet(in Health health)
     {
-        System.Console.WriteLine(health.value); // expect: TCS0106
+        System.Console.WriteLine(health.value); // expect: TCS0200
     }
 
     [With(typeof(Health))]
