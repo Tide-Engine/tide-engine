@@ -87,6 +87,6 @@ Tide's rules keep a match the same on every machine and let it run its systems a
 - **No classes for data, no statics that change.** Match state lives in components and singletons, which snapshots and rollback see.
 - **Lists, maps and sets are values.** `var items = bag.items; items.Add(1);` changes `bag.items`, as in C#. But `a.items = b.items;`, which makes two places share one list in C#, is an error: copy it, `new List<int>(b.items)`.
 - **No exceptions, `null` or `?.`.** A function that can fail returns a `Result`; a value that may be missing is a `T?`.
-- **Only Tide's, Unity's math and your own code.** .NET's APIs, `UnityEngine.Random` and `Time.deltaTime` in a system aren't the match's: use Tide's `Random` and the tick's `in Time time`.
+- **Only Tide's, Unity's math and your own code.** .NET's APIs and `Time.deltaTime` in a system aren't the match's: use the tick's `in Time time`. `Random.Range(...)` and `Random.value` work, as Tide's rolls, the same on every machine.
 - **A lambda can't use a `ref` or `in` parameter** (C#'s own rule). Read a parameter taken plainly instead, and write a GUI container as `using (...) { }`.
 - **Some names are both Tide's and Unity's**: `Time`, `Debug`, `Random`, `Screen` and `Cursor`. In a file with both `using Tide;` and `using UnityEngine;`, say which, once: `using Time = Tide.Time;` (the quick fix writes it).

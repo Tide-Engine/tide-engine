@@ -119,6 +119,18 @@ namespace Tide.CSharp
                     case "Epsilon": return "1.401298E-45";
                 }
             }
+            if (type == "Random")
+            {
+                // In Tide code, Unity's rolls are Tide's: a generator of the run's own, the same on every machine.
+                switch (name)
+                {
+                    case "value": return "Random.NextFloat()";
+                    case "onUnitSphere": return "Random.NextFloat3Direction()";
+                    case "rotation":
+                    case "rotationUniform": return "Random.NextQuaternionRotation()";
+                }
+                return Refused(m, $"`Random.{name}` has no Tide roll: Tide's are NextInt, NextFloat, NextBool, NextFloat2/3, NextFloat2Direction, NextFloat3Direction and NextQuaternionRotation");
+            }
             if (type == "Time" && (name == "deltaTime" || name == "unscaledDeltaTime"))
             {
                 if (localCode)
@@ -213,7 +225,11 @@ namespace Tide.CSharp
                     }
                     break;
                 case "Random":
-                    return Refused(call, "`UnityEngine.Random` keeps its state outside the match, so two machines would roll differently. Use Tide's `Random` (`Random.NextInt(...)`, `Random.NextFloat(...)`), which the match keeps");
+                    // Unity's int Range leaves its max out, as Tide's NextInt does; its float Range may give the max,
+                    // which Tide's NextFloat doesn't: a difference of one value in four billion.
+                    if (name == "Range" && args.Count == 2)
+                        return (method.Parameters[0].Type.SpecialType == SpecialType.System_Int32 ? "Random.NextInt(" : "Random.NextFloat(") + all + ")";
+                    return Refused(call, $"`Random.{name}` has no Tide roll: in Tide code, Unity's `Random.Range`, `value`, `onUnitSphere` and `rotation` are Tide's rolls");
             }
             return Refused(call, $"`{type}.{name}` isn't mapped to Tide: write it with `math` (Unity.Mathematics), Tide's API, or a helper of your own");
         }

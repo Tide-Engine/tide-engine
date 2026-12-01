@@ -1,0 +1,22 @@
+component Die
+{
+    int face;
+    float spin;
+    float3 axis;
+    Random sequence;
+}
+
+scene Main { }
+
+event(Spawned) Setup(with Main)
+{
+    Spawn(Die { sequence = Random(7) });
+}
+
+system Roll(mut Die die)
+{
+    die.face = Random.NextInt(1, 7);
+    die.spin = Random.NextFloat(0.0, 360.0) + Random.NextFloat();
+    die.axis = Random.NextFloat3Direction();
+    die.face += die.sequence.NextInt(2);
+}
