@@ -110,7 +110,7 @@ The whole mapping, Tide on the left. Rows marked (owner) are decided; the rest a
 | `Money operator +(Money a, Money b)` | `public static Money operator +(Money a, Money b)` |
 | `T Max<T>(T a, T b) where T : comparable` | `static T Max<T>(T a, T b) where T : IComparable<T>` (`comparable`); Tide's `has` constraints are Open |
 | `Func<int, int>`, a lambda | `Func<int, int>`, a lambda |
-| a call that takes a block, `Section("Audio") { ... }`, `GUILayout.Area(anchor) { ... }` | the last argument a lambda: `Section("Audio", () => { ... })` |
+| a call that takes a block, `Section("Audio") { ... }`, `GUILayout.Area(anchor) { ... }` | the last argument a lambda: `Section("Audio", () => { ... })`; or, for a built-in, a scope: `using (GUILayout.Area(anchor)) { ... }`. A lambda can't use a `ref` or `in` parameter (C#'s CS1628), a scope's body can |
 | `items.Sort(a, b) { return a.x < b.x; }` | `items.Sort((a, b) => a.x.CompareTo(b.x))` (before when negative) |
 | `int(x)`, `Phase(n)` | `(int)x`, `(Phase)n` |
 | `int Parse(string s) fails ParseError`, `fail e;` (owner) | `static Result<int, ParseError> Parse(string s)`, `return Fail(e);`; with no value, `Result<ParseError>` |
