@@ -20,6 +20,7 @@ static void usage(void)
             "       tidec <file.tide>... --hlsl <dir>\n"
             "       tidec <file.tide>... --kernels <file.h>\n"
             "       tidec --csharp-api <out.cs>\n"
+            "       tidec <file.tide>... --csharp-data\n"
             "\n"
             "Transpiles a Tide program, made of one or more files, to\n"
             "<output-dir>/<name>.h and <name>.c.\n"
@@ -71,7 +72,10 @@ static void usage(void)
             "  --kernels <file.h>  write the program's kernels as C for the renderer's own use: each\n"
             "                 one's WGSL, SPIR-V and tide_shader, and where each field of its values goes\n"
             "  --csharp-api <out.cs>  write every built-in as C# declarations, which game code written in\n"
-            "                 C# compiles against; takes no source files\n");
+            "                 C# compiles against; takes no source files\n"
+            "  --csharp-data  print what the files declare as C# for game C# outside Unity (tide-cs\n"
+            "                 --tide): a struct of each type, its enums and its functions, instead of\n"
+            "                 generating code; the files need no entry point\n");
 }
 
 // A game's files as they're named, each with the package it's in.
@@ -397,6 +401,9 @@ int main(const int argc, char **argv)
         } else if (strcmp(argv[i], "--shaders") == 0) {
             schedule = true;
             opts.shaders = true;
+        } else if (strcmp(argv[i], "--csharp-data") == 0) {
+            schedule = true;
+            opts.csharp_data = true;
         } else if (strcmp(argv[i], "--outline") == 0) {
             schedule = true;
             opts.outline = true;

@@ -67,6 +67,9 @@ typedef struct codegen_options {
     // The game's types alone: its systems, views, handlers, functions, frags and verts are left out before checking,
     // so code that doesn't build yet doesn't keep its types from building (tide unity --declarations)
     bool declarations_only;
+    // What the files declare as C# for game C# outside Unity (tidec --csharp-data: csharp_data_print), instead of
+    // generating code: they're declarations another program uses, with no entry point of their own
+    bool csharp_data;
     // A dev build (tidec --dev): `dev` declarations are in it. Without it they're left out; code without `dev` can't
     // use them either way
     bool dev;

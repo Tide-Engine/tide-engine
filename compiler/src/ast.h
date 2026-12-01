@@ -1998,6 +1998,7 @@ typedef struct program {
     VEC(decl *) task_handles; // One opaque task type per result and placement
     decl *task_slots[2]; // Compiler-private match/local operation registries
     VEC(decl *) skinned_types; // Owned model values and their inferred/contracted catalog views.
+    bool library; // Declarations another program uses (tidec --csharp-data): no entry point is asked of it
     decl *animation, *bone, *skeleton, *pose, *bone_transform, *animations, *bones, *playback;
     decl *blend_shape, *blend_shapes; // Made the first time a program names them, so others keep their C
     decl *humanoid_rig, *humanoid_bone, *humanoid_status, *retarget_map, *retarget_error;
@@ -2224,6 +2225,9 @@ void print_parallel_loops(const program *prog, sb *out);
 
 // What the game declares, file by file, as JSON (outline.c), for `tidec --outline` and tide unity's outline.json.
 void print_outline(const program *prog, sb *out);
+// A declaration's doc, as the outline has it: the `//` lines above `at` (or, `trailing`, a comment after it on its line).
+// NULL for none.
+const char *outline_doc(const source *src, loc at, bool trailing);
 
 // Parses one file into `prog`. Without `recover`, stops at the first syntax
 // error and returns false. With it, reports every syntax error it finds and

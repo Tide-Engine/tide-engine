@@ -94,7 +94,7 @@ static void put_comment(sb *doc, const char *text, int n)
     sb_putn(doc, text, (size_t)n);
 }
 
-static void put_doc(sb *out, lines_of *l, const source *src, const loc at, const bool trailing)
+static void doc_of(sb *doc, lines_of *l, const source *src, const loc at, const bool trailing)
 {
     if (!src || !src->text || at.line < 1) return;
     find_lines(l, src);
@@ -112,12 +112,11 @@ static void put_doc(sb *out, lines_of *l, const source *src, const loc at, const
             break;
         }
     }
-    sb doc = {0};
     for (int n = first; n < at.line; n++) {
         const str s = line_text(l, n);
-        if (is_comment(s)) put_comment(&doc, s.ptr, s.len);
+        if (is_comment(s)) put_comment(doc, s.ptr, s.len);
     }
-    if (!doc.len && trailing) {
+    if (!doc->len && trailing) {
         // After it on its line, outside text: `float speed; // m/s`
         const char *line = src->text + l->starts[at.line - 1];
         const str s = line_text(l, at.line);
@@ -126,15 +125,29 @@ static void put_doc(sb *out, lines_of *l, const source *src, const loc at, const
         for (i = i > 0 ? i : 0; i + 1 < s.len; i++) {
             if (s.ptr[i] == '"' && (i == 0 || s.ptr[i - 1] != '\\')) quoted = !quoted;
             if (!quoted && s.ptr[i] == '/' && s.ptr[i + 1] == '/') {
-                put_comment(&doc, s.ptr + i, s.len - i);
+                put_comment(doc, s.ptr + i, s.len - i);
                 break;
             }
         }
     }
+}
+
+static void put_doc(sb *out, lines_of *l, const source *src, const loc at, const bool trailing)
+{
+    sb doc = {0};
+    doc_of(&doc, l, src, at, trailing);
     if (doc.len) {
         sb_put(out, ", \"doc\": ");
         put_json_text(out, doc.data, doc.len);
     }
+}
+
+const char *outline_doc(const source *src, const loc at, const bool trailing)
+{
+    static lines_of lines;
+    sb doc = {0};
+    doc_of(&doc, &lines, src, at, trailing);
+    return doc.len ? doc.data : NULL;
 }
 
 // A declaration's name as code outside its namespace writes it, with an overload's parameters

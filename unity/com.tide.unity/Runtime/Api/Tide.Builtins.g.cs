@@ -3777,6 +3777,11 @@ namespace Tide
         /// The model the asset names.
         /// </summary>
         public T Value => throw null;
+
+        /// <summary>
+        /// A model asset is its identity where one is taken: <c>new MeshRenderer { mesh = cube }</c>.
+        /// </summary>
+        public static implicit operator Asset<T>(T model) => throw null;
     }
 
     /// <summary>
@@ -3990,6 +3995,8 @@ namespace Tide
         /// A contracted model is a plain one where one is taken.
         /// </summary>
         public static implicit operator SkinnedMesh<V>(SkinnedMesh<V, T> model) => throw null;
+
+        public static implicit operator Asset<SkinnedMesh<V>>(SkinnedMesh<V, T> model) => throw null;
     }
 
     /// <summary>

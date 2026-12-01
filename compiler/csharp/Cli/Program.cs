@@ -1,8 +1,9 @@
 // tide-cs: lowers a game's C# to Tide.
-//   tide-cs <file.cs or folder>... [-o <out.tide>] [--expect <expected.tide>]
+//   tide-cs <file.cs or folder>... [-o <out.tide>] [--expect <expected.tide>] [--tide <file.tide or folder> --tidec <tidec>]
 // The C# compiles as Unity compiles it (C# 9) against Tide's API (and stand-ins for UnityEngine and Unity.Mathematics).
 // C#'s own errors come first; then the lowering's. With --expect, the Tide written is compared with a file and the
-// difference shown.
+// difference shown. With --tide, what Tide files declare (a package's folder, a .tide file) is C# the game's C# sees,
+// as Unity's com.tide.game has it (`tidec --csharp-data`), and tidec compiles them with the lowered file.
 
 using System;
 using System.Collections.Generic;
@@ -58,6 +59,22 @@ static class Program
                     if (File.Exists(rootFile))
                         testArgs.AddRange(new[] { "--root", Path.Combine(dir, File.ReadAllText(rootFile).Trim()) });
                 }
+                // tide.txt: the Tide files its C# uses (a package's folder a line), as paths from its folder
+                var tideFile = Path.Combine(dir, "tide.txt");
+                if (File.Exists(tideFile))
+                {
+                    if (compiler == null)
+                    {
+                        Console.WriteLine("FAILED " + Path.GetFileName(dir) + " (its tide.txt needs --tidec)");
+                        failed++;
+                        run++;
+                        continue;
+                    }
+                    foreach (var line in File.ReadAllLines(tideFile).Select(l => l.Trim()).Where(l => l.Length > 0))
+                        testArgs.AddRange(new[] { "--tide", Path.Combine(dir, line) });
+                    if (expected == null)
+                        testArgs.AddRange(new[] { "--tidec", compiler });
+                }
                 else
                 {
                     testArgs.Add("--expect-errors");
@@ -76,6 +93,7 @@ static class Program
         }
 
         var sources = new List<string>();
+        var tideSources = new List<string>();
         string output = null, expect = null, tidec = null, assetRoot = null;
         bool expectErrors = false, update = false;
         for (int i = 0; i < args.Length; i++)
@@ -92,6 +110,8 @@ static class Program
                 tidec = args[++i];
             else if (args[i] == "--root" && i + 1 < args.Length)
                 assetRoot = args[++i];
+            else if (args[i] == "--tide" && i + 1 < args.Length)
+                tideSources.Add(args[++i]);
             else if (Directory.Exists(args[i]))
                 sources.AddRange(Directory.GetFiles(args[i], "*.cs", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal));
             else if (File.Exists(args[i]))
@@ -110,7 +130,41 @@ static class Program
 
         var parse = new CSharpParseOptions(Version(sources));
         var trees = sources.Select(path => CSharpSyntaxTree.ParseText(File.ReadAllText(path), parse, path)).ToList();
-        Compilation compilation = CSharpCompilation.Create("Game", trees, References(),
+        // What the Tide files declare, as C#: com.tide.game's data structs and enums, and their functions, compiled
+        // into an assembly of their own, as Unity has com.tide.game (the lowering takes types with no source as Tide's)
+        List<string> tideArgs = null;
+        var references = References().ToList();
+        if (tideSources.Count > 0)
+        {
+            if (tidec == null)
+            {
+                Console.Error.WriteLine("tide-cs: --tide needs --tidec, which writes what the Tide files declare as C#");
+                return 2;
+            }
+            tideArgs = TideArguments(tideSources);
+            if (tideArgs == null)
+                return 2;
+            var declared = Run(tidec, new[] { "--csharp-data" }.Concat(tideArgs), out var said);
+            if (declared == null)
+            {
+                Console.Error.WriteLine("tide-cs: tidec couldn't read the Tide files:");
+                Console.Error.WriteLine(said.TrimEnd());
+                return 1;
+            }
+            var game = CSharpCompilation.Create("Tide.Game", new[] { CSharpSyntaxTree.ParseText(declared, parse, "TideGameData.g.cs") },
+                references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Disable));
+            using var image = new MemoryStream();
+            var emitted = game.Emit(image);
+            if (!emitted.Success)
+            {
+                Console.Error.WriteLine("tide-cs: the C# of what the Tide files declare doesn't compile:");
+                foreach (var error in emitted.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error))
+                    Console.Error.WriteLine(error.ToString());
+                return 1;
+            }
+            references.Add(MetadataReference.CreateFromImage(image.ToArray()));
+        }
+        Compilation compilation = CSharpCompilation.Create("Game", trees, references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Disable));
 
         // Commands' calls and shaders' handles, as Unity's compile writes them with the same generator.
@@ -138,7 +192,7 @@ static class Program
         else if (expect == null)
             Console.Out.Write(result.Tide);
 
-        if (tidec != null && !Compile(tidec, result, assetRoot))
+        if (tidec != null && !Compile(tidec, result, assetRoot, tideArgs))
             return 1;
 
         if (expect != null && update)
@@ -184,9 +238,83 @@ static class Program
         return LanguageVersion.CSharp9;
     }
 
+    // tidec's arguments for --tide's files: a game's .tide files, then each package's (a folder whose tide.packages
+    // says `package <Name>`, or a file in one) after `--package <Name>`, as a game names them. A folder's own .tide
+    // files, not its subfolders'. Null after saying what's wrong.
+    static List<string> TideArguments(IEnumerable<string> paths)
+    {
+        var plain = new List<string>();
+        var packages = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var path in paths)
+        {
+            string folder;
+            IEnumerable<string> files;
+            if (Directory.Exists(path))
+            {
+                folder = path;
+                files = Directory.GetFiles(path, "*.tide").OrderBy(f => f, StringComparer.Ordinal);
+            }
+            else if (File.Exists(path))
+            {
+                folder = Path.GetDirectoryName(Path.GetFullPath(path));
+                files = new[] { path };
+            }
+            else
+            {
+                Console.Error.WriteLine($"tide-cs: no Tide file or folder `{path}`");
+                return null;
+            }
+            string package = null;
+            var list = Path.Combine(folder, "tide.packages");
+            if (File.Exists(list))
+                foreach (var line in File.ReadAllLines(list))
+                {
+                    var words = line.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                    if (words.Length == 2 && words[0] == "package")
+                        package = words[1];
+                }
+            if (package == null)
+                plain.AddRange(files);
+            else
+            {
+                if (!packages.TryGetValue(package, out var of))
+                    packages[package] = of = new List<string>();
+                of.AddRange(files);
+            }
+        }
+        var result = new List<string>(plain);
+        foreach (var package in packages)
+        {
+            result.Add("--package");
+            result.Add(package.Key);
+            result.AddRange(package.Value);
+        }
+        return result;
+    }
+
+    // Runs a program and gives what it printed, or null where it failed (with what it said in `said`).
+    static string Run(string program, IEnumerable<string> arguments, out string said)
+    {
+        var start = new System.Diagnostics.ProcessStartInfo(Path.GetFullPath(program))
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        foreach (var a in arguments)
+            start.ArgumentList.Add(a);
+        using var process = System.Diagnostics.Process.Start(start);
+        var error = process.StandardError.ReadToEndAsync();
+        var output = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        said = error.Result;
+        return process.ExitCode == 0 ? output : null;
+    }
+
     // --tidec: the Tide written must compile, with no warning either (tide_add_game refuses unexpected ones).
-    // With `--root <folder>`, the Tide is compiled from that folder, where its assets' paths start.
-    static bool Compile(string tidec, LoweringResult result, string assetRoot)
+    // With `--root <folder>`, the Tide is compiled from that folder, where its assets' paths start; `tide`, --tide's
+    // files, are compiled with it.
+    static bool Compile(string tidec, LoweringResult result, string assetRoot, List<string> tide)
     {
         var dir = Path.Combine(Path.GetTempPath(), "tide-cs-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -203,8 +331,8 @@ static class Program
                 RedirectStandardError = true,
                 UseShellExecute = false,
             };
-            foreach (var a in new[] { source, "-o", dir, "--name", "game", "--no-line" })
-                start.ArgumentList.Add(a);
+            foreach (var a in new[] { source }.Concat(tide ?? new List<string>()).Concat(new[] { "-o", dir, "--name", "game", "--no-line" }))
+                start.ArgumentList.Add(Directory.Exists(a) || File.Exists(a) ? Path.GetFullPath(a) : a);
             using var process = System.Diagnostics.Process.Start(start);
             var said = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
             process.WaitForExit();

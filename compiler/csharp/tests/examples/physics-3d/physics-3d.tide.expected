@@ -1,0 +1,55 @@
+settings
+{
+    title = "Physics in 3D";
+    maxPlayers = 1;
+}
+
+component Crate { }
+
+component Ball { }
+
+scene Main { }
+
+event(Spawned) Build(with Main)
+{
+    Spawn(Box3D.Body { type = Box3D.BodyType.Static, position = float3(0, -0.5, 0) }, Box3D.Box { size = float3(12, 1, 12) });
+    for (var i = 0; i < 20; i++) Spawn(Box3D.Body { position = float3(-2.2 + 1.1 * (i % 5), 0.5 + i / 5, 0) }, Box3D.Box, Crate);
+}
+
+command(float3 from, float3 towards) Throw(PlayerID sender)
+{
+    Spawn(Box3D.Body { position = from, velocity = towards * 30 }, Box3D.Sphere { radius = 0.35, density = 2000 }, Ball);
+}
+
+system Fall(Box3D.Body body)
+{
+    if (body.position.y < -10) this.Destroy();
+}
+
+view Look(Devices devices)
+{
+    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.SetCamera(float3(0, 5, -10), quaternion.Euler(float3(0.34, 0, 0)), 50);
+    Draw.Plane(float3(0), float2(12, 12), Color(0.13, 0.13, 0.15));
+    if (!devices.pointer.press.down) return;
+    var screen = Screen.Flip(devices.pointer.position);
+    Throw(Draw.ScreenRayOrigin(screen), Draw.ScreenRayDirection(screen));
+}
+
+view Crates(Box3D.Body body, Box3D.Box box, with Crate)
+{
+    Draw.Cube(body.position, box.size * float3(0.98, 1, 0.98), body.rotation, Color(0.98, 0.75, 0.14));
+    Draw.Cube(body.position, box.size * float3(0.98, 0.98, 1), body.rotation, Color(0.8, 0.58, 0.1));
+    Draw.Cube(body.position, box.size * float3(1, 0.98, 0.98), body.rotation, Color(0.6, 0.42, 0.07));
+}
+
+view Balls(Box3D.Body body, Box3D.Sphere sphere)
+{
+    Draw.Sphere(body.position, sphere.radius, Color(0.18, 0.83, 0.75));
+}
+
+view Hud()
+{
+    Draw.SetScreen();
+    Draw.Text("Tap to throw a ball", float2(16, 14), 16, Color(1, 1, 1, 1));
+}
