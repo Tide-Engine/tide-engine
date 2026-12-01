@@ -22,12 +22,17 @@ namespace Tide
     public sealed class WithAttribute : Attribute
     {
         public WithAttribute(Type component) { }
+
+        // A local component's filter: `[With(typeof(Sun), Local = true)]` is `with local Sun`
+        public bool Local;
     }
 
     [AttributeUsage(AttributeTargets.Method | AttributeTargets.Struct, AllowMultiple = true)]
     public sealed class WithoutAttribute : Attribute
     {
         public WithoutAttribute(Type component) { }
+
+        public bool Local;
     }
 
     // A field's default: the value it has wherever a value is made without setting it.

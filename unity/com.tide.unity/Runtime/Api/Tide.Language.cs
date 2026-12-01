@@ -216,6 +216,12 @@ namespace Tide
     public struct FragShader<TVertex> { }
     public struct ComputeShader { }
 
+    // Tide's Color(float3 rgb, float a), which UnityEngine's Color has no constructor for: `Colors.Of(rgb, 1)`
+    public static class Colors
+    {
+        public static UnityEngine.Color Of(Unity.Mathematics.float3 rgb, float a) => new UnityEngine.Color(rgb.x, rgb.y, rgb.z, a);
+    }
+
     // ---- Blocks as scopes ----
 
     // A call that takes a block, written as a C# scope: `using (GUILayout.Area(Anchor.UpperLeft)) { ... }` is Tide's

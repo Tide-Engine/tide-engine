@@ -251,7 +251,8 @@ namespace Tide.CSharp
                         continue;
                     }
                     Reach(t);
-                    yield return word.ToLowerInvariant() + " " + Reference(t);
+                    bool local = a.NamedArguments.Any(n => n.Key == "Local" && n.Value.Value is bool b && b);
+                    yield return word.ToLowerInvariant() + (local ? " local " : " ") + Reference(t);
                 }
             }
             if (Has(symbol, "WithOwnership"))

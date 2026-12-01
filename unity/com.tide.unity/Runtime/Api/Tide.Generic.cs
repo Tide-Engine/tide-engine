@@ -6,8 +6,14 @@ using System;
 namespace Tide
 {
     [AttributeUsage(AttributeTargets.Method | AttributeTargets.Struct, AllowMultiple = true)]
-    public sealed class WithAttribute<T> : Attribute where T : struct { }
+    public sealed class WithAttribute<T> : Attribute where T : struct
+    {
+        public bool Local;
+    }
 
     [AttributeUsage(AttributeTargets.Method | AttributeTargets.Struct, AllowMultiple = true)]
-    public sealed class WithoutAttribute<T> : Attribute where T : struct { }
+    public sealed class WithoutAttribute<T> : Attribute where T : struct
+    {
+        public bool Local;
+    }
 }

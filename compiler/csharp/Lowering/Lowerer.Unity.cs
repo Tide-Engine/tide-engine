@@ -145,6 +145,9 @@ namespace Tide.CSharp
                     // math.float2(1, 2) makes a float2, as `new float2(1, 2)` does
                     if (name.StartsWith("float", StringComparison.Ordinal) || name.StartsWith("int", StringComparison.Ordinal) || name.StartsWith("bool", StringComparison.Ordinal) || name == "quaternion")
                         return name + "(" + all + ")";
+                    if (name == "radians" && args.Count == 1 && model.GetConstantValue(call.ArgumentList.Arguments[0].Expression) is { HasValue: true } degrees
+                        && (degrees.Value is int || degrees.Value is float || degrees.Value is double))
+                        return Number(Convert.ToDouble(degrees.Value, System.Globalization.CultureInfo.InvariantCulture), true) + "deg";
                     if (!TideMathHas(MathName(name)))
                         return Refused(call, $"`math.{name}` has no Tide function; Tide's Math has the functions of the generated API's `Math`");
                     return "Math." + MathName(name) + "(" + all + ")";

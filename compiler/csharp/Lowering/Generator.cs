@@ -20,7 +20,7 @@ namespace Tide.CSharp
                     static (node, _) => node is MethodDeclarationSyntax m && m.AttributeLists.Count > 0,
                     static (ctx, _) => ctx.SemanticModel.GetDeclaredSymbol((MethodDeclarationSyntax)ctx.Node) as IMethodSymbol)
                 .Where(static m => m != null && m.IsStatic && Kind(m) != null);
-            context.RegisterSourceOutput(methods.Collect(), static (output, all) => Write(output, all));
+            context.RegisterSourceOutput(methods.Collect().Combine(context.CompilationProvider), static (output, both) => Write(output, both.Left, both.Right));
         }
 
         static string Kind(IMethodSymbol m)
@@ -41,8 +41,11 @@ namespace Tide.CSharp
             return null;
         }
 
-        static void Write(SourceProductionContext output, IEnumerable<IMethodSymbol> methods)
+        static void Write(SourceProductionContext output, IEnumerable<IMethodSymbol> methods, Compilation compilation)
         {
+            // Tide's own shaders (BakedSkin): a namespace's TideShaders hides Tide's, so it names them too
+            var tides = compilation.GetTypeByMetadataName("Tide.TideShaders")?.GetMembers().OfType<IPropertySymbol>().Where(p => p.IsStatic).ToList()
+                        ?? new List<IPropertySymbol>();
             foreach (var group in methods.GroupBy(m => m.ContainingNamespace.IsGlobalNamespace ? "" : m.ContainingNamespace.ToDisplayString()))
             {
                 var text = new StringBuilder();
@@ -91,6 +94,10 @@ namespace Tide.CSharp
                 if (shaders.Count > 0)
                 {
                     text.Append("public static partial class TideShaders\n{\n");
+                    if (group.Key.Length > 0)
+                        foreach (var own in tides.Where(t => !shaders.Any(s => s.Name == t.Name)))
+                            text.Append("    public static ").Append(own.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)).Append(' ').Append(own.Name)
+                                .Append(" => global::Tide.TideShaders.").Append(own.Name).Append(";\n");
                     foreach (var shader in shaders)
                     {
                         string kind = Kind(shader);

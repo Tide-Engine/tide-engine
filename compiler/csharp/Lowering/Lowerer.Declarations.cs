@@ -346,7 +346,7 @@ namespace Tide.CSharp
             if (!field.IsStatic || !field.IsReadOnly)
                 Report(syntax.Identifier, "TCS0025", $"An asset is `static readonly`: `[Asset(\"...\")] public static readonly {field.Type.Name} {field.Name};`");
             var path = Attribute(field, "Asset").ConstructorArguments[0].Value as string;
-            Line(0, "asset " + TypeName(field.Type, syntax) + " " + field.Name + " = " + Quote(path) + ";");
+            Line(0, PassedAttributes(field) + "asset " + TypeName(field.Type, syntax) + " " + field.Name + " = " + Quote(path) + ";");
         }
 
         // ---- Attributes Tide has too: written as they are ----
