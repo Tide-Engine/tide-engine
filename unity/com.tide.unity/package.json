@@ -6,6 +6,7 @@
   "description": "Runs a Tide game's simulation and networking inside Unity: Tide simulates, predicts and rolls back, and Unity draws, plays audio and authors scenes and prefabs. From git, it builds with the tide of its own commit, installed beside any other from tide-engine.dev.",
   "keywords": ["tide", "netcode", "multiplayer", "deterministic", "rollback"],
   "dependencies": {
+    "com.unity.mathematics": "1.3.2",
     "com.unity.modules.unitywebrequest": "1.0.0"
   },
   "author": {

@@ -101,16 +101,6 @@ namespace Tide
         public AssetAttribute(string path) { }
     }
 
-    // The game's settings: `[assembly: Settings(title = "Asteroids", tickRate = 30)]`. Fields are Tide's setting names.
-    [AttributeUsage(AttributeTargets.Assembly)]
-    public sealed partial class SettingsAttribute : Attribute
-    {
-        public string title;
-        public int tickRate;
-        public int maxPlayers;
-        public bool hostMigration;
-    }
-
     // ---- Queries ----
 
     // A query's row: its fields are the bindings, `entity` the row's handle; filters go on the struct.
@@ -123,11 +113,6 @@ namespace Tide
 
         public IEnumerator<TRow> GetEnumerator() => throw new InvalidOperationException("Queries run as Tide");
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
-    }
-
-    public struct LocalEntity
-    {
-        public void Destroy() { }
     }
 
     public static class EntityOperations
@@ -145,24 +130,6 @@ namespace Tide
         public static LocalEntity Spawn<T1, T2>(T1 a, T2 b) where T1 : struct, IComponent where T2 : struct, IComponent => default;
         public static LocalEntity Spawn<T1, T2, T3>(T1 a, T2 b, T3 c)
             where T1 : struct, IComponent where T2 : struct, IComponent where T3 : struct, IComponent => default;
-    }
-
-    // ---- The World ----
-
-    public struct World
-    {
-        public T Get<T>(Entity entity) where T : struct, IComponent => default;
-        public bool Has<T>(Entity entity) where T : struct, IComponent => false;
-        public bool TryGet<T>(Entity entity, out T value) where T : struct, IComponent { value = default; return false; }
-        public void Set<T>(Entity entity, T value) where T : struct, IComponent { }
-        public T GetPrevious<T>(Entity entity) where T : struct, IComponent => default;
-        public bool HasPrevious<T>(Entity entity) where T : struct, IComponent => false;
-        public bool TryGetPrevious<T>(Entity entity, out T value) where T : struct, IComponent { value = default; return false; }
-
-        public delegate void Editing<T>(ref T component);
-
-        // `world.Edit<Health>(target, health) { ... }` is `world.Edit(target, (ref Health health) => { ... })`.
-        public void Edit<T>(Entity entity, Editing<T> edit) where T : struct, IComponent { }
     }
 
     // ---- Parallel loops ----

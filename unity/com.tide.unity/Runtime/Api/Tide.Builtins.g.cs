@@ -2956,35 +2956,6 @@ namespace Tide
     public delegate void EditBlock<T>(ref T value) where T : struct, IComponent;
 
     /// <summary>
-    /// What <c>await</c> waits for in Tide's async code. Nothing in C# runs one: the lowering reads the <c>await</c>.
-    /// </summary>
-    public struct TideTask
-    {
-        public Awaiter GetAwaiter() => throw null;
-        public struct Awaiter : global::System.Runtime.CompilerServices.INotifyCompletion
-        {
-            public bool IsCompleted => throw null;
-            public void GetResult() => throw null;
-            public void OnCompleted(global::System.Action continuation) => throw null;
-        }
-    }
-
-    /// <summary>
-    /// What <c>await</c> waits for in Tide's async code, and gives. Nothing in C# runs one: the lowering reads the
-    /// <c>await</c>.
-    /// </summary>
-    public struct TideTask<T>
-    {
-        public Awaiter GetAwaiter() => throw null;
-        public struct Awaiter : global::System.Runtime.CompilerServices.INotifyCompletion
-        {
-            public bool IsCompleted => throw null;
-            public T GetResult() => throw null;
-            public void OnCompleted(global::System.Action continuation) => throw null;
-        }
-    }
-
-    /// <summary>
     /// Tide's math, the same on every machine: component by component on numbers, vectors and colors, and vector,
     /// quaternion and matrix functions.
     /// </summary>

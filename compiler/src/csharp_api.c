@@ -441,9 +441,6 @@ static const struct {
     {"World", "What a system, view or handler that takes `World world` reads any entity's components through, by handle; "
               "with `ref World world` it changes them too."},
     {"EditBlock<T>", "The block `world.Edit` runs: the component itself, as a `ref` parameter."},
-    {"TideTask", "What `await` waits for in Tide's async code. Nothing in C# runs one: the lowering reads the `await`."},
-    {"TideTask<T>", "What `await` waits for in Tide's async code, and gives. Nothing in C# runs one: the lowering reads "
-                    "the `await`."},
     {"Math", "Tide's math, the same on every machine: component by component on numbers, vectors and colors, and "
              "vector, quaternion and matrix functions."},
     {"Draw", "The frame's drawing, in views: shapes, text, meshes and sprites, and the settings the draws after them have."},
@@ -498,17 +495,6 @@ static const struct {
     const char *doc;
     const char *code;
 } hand_members[] = {
-    {"TideTask", NULL, "public Awaiter GetAwaiter() => throw null;"},
-    {"TideTask", NULL,
-     "public struct Awaiter : global::System.Runtime.CompilerServices.INotifyCompletion\n{\n"
-     "    public bool IsCompleted => throw null;\n    public void GetResult() => throw null;\n"
-     "    public void OnCompleted(global::System.Action continuation) => throw null;\n}"},
-    {"TideTask<T>", NULL, "public Awaiter GetAwaiter() => throw null;"},
-    {"TideTask<T>", NULL,
-     "public struct Awaiter : global::System.Runtime.CompilerServices.INotifyCompletion\n{\n"
-     "    public bool IsCompleted => throw null;\n    public T GetResult() => throw null;\n"
-     "    public void OnCompleted(global::System.Action continuation) => throw null;\n}"},
-
     {"Wait", "Waits for the match's ticks: the task goes on `ticks` ticks later, in the task pass at the end of the tick. "
              "Match code only.",
      "public static TideTask Ticks(int ticks) => throw null;"},
@@ -1265,8 +1251,8 @@ bool csharp_api_write(const char *path)
     }
     declare("World", "public struct World", doc_of("World", NULL));
     declare("EditBlock<T>", "public delegate void EditBlock<T>(ref T value) where T : struct, IComponent;", doc_of("EditBlock<T>", NULL));
-    declare("TideTask", "public struct TideTask", doc_of("TideTask", NULL));
-    declare("TideTask<T>", "public struct TideTask<T>", doc_of("TideTask<T>", NULL));
+    // TideTask and TideTask<T> are the C# spelling's own, with their async builder (Runtime/Api/Tide.Language.cs):
+    // Wait's and the other awaitable calls return them.
 
     // The functions and constants, Math's own first, then Tide's code's in namespaces (Gradient), then the calls the
     // checker takes by name

@@ -5,6 +5,7 @@ using Tide;
 using UnityEngine;
 using static Tide.Match;
 using static Lobby.TideCommands;
+using Debug = Tide.Debug;
 
 namespace Lobby
 {
