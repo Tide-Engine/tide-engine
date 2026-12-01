@@ -132,6 +132,8 @@ namespace Balls
 
 What a `.tide` file or a package declares is a struct of `Tide.Game` in C#, with Tide's fields: `ref Tide.Game.Glow glow` in a system, `Spawn(new Tide.Game.Box3D.Body { position = new float3(0, 10, 0) }, new Tide.Game.Box3D.Sphere())`, and `entity.Get<Tide.Game.Box3D.Body>()` in a script. `using Box3D = Tide.Game.Box3D;` makes it `Box3D.Body`, as Tide writes it.
 
+A package's functions are statics of a class named like its namespace: with `using Tide.Game.Particles;`, which is Tide's `using Particles;`, `Particles.Burst(ref emitter, 70, Spark)` calls the package's `Particles.Burst`, and `Emitter`, `Particle` and the package's other types are named alone. Where a function takes a function that changes its arguments (Tide's `Func<mut Particle, mut Random, void>`), C# has a delegate for it, and a method or a lambda with `ref` parameters fits it: `(ref Particle particle, ref Random random) => SparkAt(ref particle, ref random, position)`.
+
 ## What's different
 
 Tide's rules keep a match the same on every machine and let it run its systems at once, so some C# isn't Tide. Each of these is an error that says what to write instead, with a quick fix in Rider and Visual Studio where one can be written for you:
