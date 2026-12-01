@@ -1,0 +1,42 @@
+local scene Main { }
+
+namespace Stages
+{
+    local singleton Look
+    {
+        List<Corner> corners;
+        List<int> faces;
+        Shade shade;
+    }
+
+    frag Shade(Corner corner, out Color color, Func<float2, Color> tint)
+    {
+        color = tint(corner.uv);
+    }
+
+    view Paint(mut Look look)
+    {
+        if (look.faces.count == 0)
+        {
+            look.corners.Add(Corner { position = float2(0, 0), uv = float2(0, 0) });
+            look.corners.Add(Corner { position = float2(1, 0), uv = float2(1, 0) });
+            look.corners.Add(Corner { position = float2(0, 1), uv = float2(0, 1) });
+            look.faces.Add(0);
+            look.faces.Add(1);
+            look.faces.Add(2);
+            look.shade = Shade { tint = Warm };
+        }
+        Draw.Mesh(look.corners, look.faces, look.shade);
+    }
+
+    struct Corner
+    {
+        float2 position;
+        float2 uv;
+    }
+
+    Color Warm(float2 uv)
+    {
+        return Color(uv.x, 0.5, 0.2, 1);
+    }
+}

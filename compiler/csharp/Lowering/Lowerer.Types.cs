@@ -50,6 +50,13 @@ namespace Tide.CSharp
                 return "Set<" + TypeName(named.TypeArguments[0], at) + ">";
             if (named.ContainingNamespace?.ToDisplayString() == "System" && (named.Name == "Action" || named.Name == "Func"))
                 return named.Name + (named.TypeArguments.Length == 0 ? "" : "<" + string.Join(", ", named.TypeArguments.Select(t => TypeName(t, at))) + ">");
+            // A delegate of the game's (one with a `ref` parameter, which C#'s Func can't say): Tide's Func, `mut` there
+            if (named.TypeKind == TypeKind.Delegate && named.DelegateInvokeMethod is IMethodSymbol invoke)
+                return "Func<" + string.Join(", ", invoke.Parameters.Select(p => (p.RefKind == RefKind.Ref ? "mut " : "") + TypeName(p.Type, at))
+                    .Concat(new[] { invoke.ReturnsVoid ? "void" : TypeName(invoke.ReturnType, at) })) + ">";
+            // A game shader's configured stage, which the generator writes: Tide's own type of the shader's name
+            if (named.GetAttributes().Any(a => a.AttributeClass?.Name == "ConfiguredStageAttribute"))
+                return Reference(named);
             if (IsTide(named, "Query") || IsResultType(named) || IsTide(named, "TideTask"))
                 return TypeRefused(type, at, $"A {named.Name} is written where Tide takes one: a query as a parameter, a result or a task as what a function returns");
             if (IsTideApi(named))

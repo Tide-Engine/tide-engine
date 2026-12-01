@@ -94,8 +94,7 @@ namespace Tide.CSharp
                 if (shaders.Count > 0)
                 {
                     text.Append("public static partial class TideShaders\n{\n");
-                    if (group.Key.Length > 0)
-                        foreach (var own in tides.Where(t => !shaders.Any(s => s.Name == t.Name)))
+                    foreach (var own in tides.Where(t => !shaders.Any(s => s.Name == t.Name)))
                             text.Append("    public static ").Append(own.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)).Append(' ').Append(own.Name)
                                 .Append(" => global::Tide.TideShaders.").Append(own.Name).Append(";\n");
                     foreach (var shader in shaders)
@@ -108,6 +107,23 @@ namespace Tide.CSharp
                         text.Append("    public static ").Append(handle).Append(' ').Append(shader.Name).Append(" => default;\n");
                     }
                     text.Append("}\n");
+                    foreach (var shader in shaders)
+                    {
+                        var slots = shader.Parameters.Where(p => p.Type.TypeKind == TypeKind.Delegate).ToList();
+                        if (slots.Count == 0)
+                            continue;
+                        text.Append("/// <summary>The ").Append(Kind(shader)).Append(" `").Append(shader.Name).Append("` with its functions chosen: `new ")
+                            .Append(shader.Name).Append(" { ").Append(slots[0].Name).Append(" = ... }`.</summary>\n");
+                        text.Append("[global::Tide.ConfiguredStage]\npublic partial struct ").Append(shader.Name).Append("\n{\n");
+                        foreach (var slot in slots)
+                            text.Append("    public ").Append(slot.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)).Append(' ').Append(Escape(slot.Name)).Append(";\n");
+                        // It's what a draw takes, as the shader's handle is
+                        var vertex = shader.Parameters.FirstOrDefault()?.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) ?? "object";
+                        if (Kind(shader) != "compute")
+                            text.Append("    public static implicit operator global::Tide.").Append(Kind(shader) == "vert" ? "VertShader<" : "FragShader<").Append(vertex)
+                                .Append(">(").Append(shader.Name).Append(" stage) => default;\n");
+                        text.Append("}\n");
+                    }
                 }
 
                 if (group.Key.Length > 0)

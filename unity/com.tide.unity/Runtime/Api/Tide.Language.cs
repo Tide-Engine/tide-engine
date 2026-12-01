@@ -222,6 +222,10 @@ namespace Tide
         public static UnityEngine.Color Of(Unity.Mathematics.float3 rgb, float a) => new UnityEngine.Color(rgb.x, rgb.y, rgb.z, a);
     }
 
+    // A configured stage the source generator writes for a game's own shader with Func parameters: Tide's type of
+    // the shader's name (`Lit { surface = Striped }`), which the lowering names and never declares.
+    [AttributeUsage(AttributeTargets.Struct)] public sealed class ConfiguredStageAttribute : Attribute { }
+
     // ---- Blocks as scopes ----
 
     // A call that takes a block, written as a C# scope: `using (GUILayout.Area(Anchor.UpperLeft)) { ... }` is Tide's

@@ -159,7 +159,7 @@ public static class Crowd
             field.buds.Add(new Bud { transform = place, frame = frame });
         }
         // All of them in two draws: the stalks, and the buds on their tips
-        Draw.Instanced(Models.stalk, field.stalks, Tide.TideShaders.BakedSkin, TideShaders.Lit, field.poses);
+        Draw.Instanced(Models.stalk, field.stalks, TideShaders.BakedSkin, TideShaders.Lit, field.poses);
         Draw.Instanced(field.bud, field.budFaces, field.buds, TideShaders.OnTip, TideShaders.BudColor, field.poses);
     }
 }
