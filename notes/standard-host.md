@@ -1,5 +1,9 @@
 ## The view packet by what the other program reads (2026-11-19)
 
+Since 2026-12-01 (embed ABI 32): `tide_embed_view_want(e, bits, types, local)`, whose `local` bits say which of this
+machine's local entities the packet carries after the match's (those with a component whose bit is set, NULL none:
+notes/unity.md, top section). What follows is as it was.
+
 `tide_embed_view_want(e, bits, types)` says which of the schema's types the other program reads: a bit each for its
 first `types` types (64 to a word), set for a component, a singleton or an event. From the next frame on the packet
 carries the entities and those alone; a component's local fields and a singleton's come with it, and an event that

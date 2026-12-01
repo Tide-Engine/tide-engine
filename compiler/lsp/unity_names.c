@@ -206,11 +206,15 @@ void unity_cs_assign(unity_cs_names *n)
             free(cs);
             cs = with;
         }
-        // Two of one C# name in one namespace: the second gets a _
-        for (bool clash = true; clash;) {
+        // Two of one C# name in one namespace: the second gets a _. A component's local placement (the component on local
+        // entities, which its own type stands for) has its component's name and is nothing of the package's: it takes
+        // no name from another
+        const bool placement = strcmp(t->kind, "placement") == 0;
+        for (bool clash = !placement; clash;) {
             clash = false;
             for (int k = 0; k < i && !clash; k++) {
                 const unity_cs_type *other = &n->types[k];
+                if (strcmp(other->kind, "placement") == 0) continue;
                 clash = strcmp(other->cs, cs) == 0 && ((!other->ns && !t->ns) || (other->ns && t->ns && strcmp(other->ns, t->ns) == 0));
             }
             if (clash) {

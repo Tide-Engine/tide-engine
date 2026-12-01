@@ -13,16 +13,25 @@
 //                      match), u32 tick, u32 verified tick, f32 alpha,
 //                      u32 entities, u32 sections, u32 0
 //   entities, 32 bytes each: u64 birth, u64 lineage, u32 flags (1: this
-//                      machine's player owns it, 2: a player owns it),
+//                      machine's player owns it, 2: a player owns it, 4: a
+//                      local entity, this machine's, whose birth and lineage
+//                      are its local world's, a namespace of their own),
 //                      u32 prefab (UINT32_MAX: none), u32 parent (its place
-//                      among the entities, UINT32_MAX: a root), u32 born
-//                      (optional presentation metadata; logical identity is
-//                      solely the complete birth/lineage key)
+//                      among the entities, UINT32_MAX: a root; a local
+//                      entity's is a local entity's), u32 born (optional
+//                      presentation metadata; logical identity is solely the
+//                      complete birth/lineage key). The match's entities come
+//                      first, then the local entities the other program shows
+//                      (tide_packet.shown_local), in a match or not.
 //   sections, each from an 8-byte boundary, a 24-byte header first:
 //                      u32 kind, u32 type (the layout's type), u32 count,
 //                      u32 stride, u32 bytes (after the header), u32 0
 //     COMPONENT, COMPONENT_LOCAL: count u32 rows (places among the
-//                      entities), up to 8 bytes, then count values
+//                      entities), up to 8 bytes, then count values. A
+//                      component's section has the local entities' rows of it
+//                      after the match's, in its own type and layout (the
+//                      layout's local placement of a component, which the
+//                      local world keeps, names no section)
 //     SINGLETON, SINGLETON_LOCAL: one value (a local singleton's is a
 //                      SINGLETON of its own type, in the embed's packet,
 //                      outside a match too)
@@ -60,12 +69,13 @@
 #include "tide/list.h"
 
 #define TIDE_PACKET_MAGIC 0x56444954u // "TIDV"
-#define TIDE_PACKET_VERSION 5u
+#define TIDE_PACKET_VERSION 6u
 #define TIDE_PACKET_HEADER 48u
 #define TIDE_PACKET_ENTITY 32u
 #define TIDE_PACKET_SECTION 24u
 #define TIDE_PACKET_EVENT 40u // An EVENTS record's header
 #define TIDE_PACKET_NONE 0xFFFFFFFFu
+#define TIDE_PACKET_LOCAL_ENTITY 4u // An entity's flag: one of this machine's local world
 
 typedef enum tide_packet_kind {
     TIDE_PACKET_COMPONENT = 1,
@@ -89,12 +99,19 @@ typedef struct tide_packet {
     uint32_t entry_count, entry_capacity;
     struct tide_packet_entity_entry *entity_places;
     uint32_t entity_place_capacity, entity_place_count;
+    struct tide_packet_entity_entry *local_places; // ...and the local entities', whose handles are another world's
+    uint32_t local_place_capacity, local_place_count;
     // What of the match the other program reads, which is all the packet carries: a bit for each of the schema's
     // types below `wanted_types`, set for a component (its local fields with it), a singleton (likewise) or an event
-    // that's read. NULL, and any type past them: read. The entities are always there. The host's to set before each
-    // packet, and to keep where it is: a game's taps read it between two packets.
+    // that's read. NULL, and any type past them: read. The match's entities are always there. The host's to set before
+    // each packet, and to keep where it is: a game's taps read it between two packets.
     const uint64_t *wanted;
     uint32_t wanted_types;
+    // Which of this machine's local entities the packet carries: those that have a component whose bit is set here
+    // (the schema's types below `shown_local_types`), each with the components `wanted` says. NULL: none. The host's,
+    // as `wanted` is.
+    const uint64_t *shown_local;
+    uint32_t shown_local_types;
     // The last packet written again, with what's wanted now: it carries the events the last one did, where a new
     // frame's carries those heard since
     bool again;
@@ -104,6 +121,12 @@ typedef struct tide_packet {
 static inline bool tide_packet_wants(const tide_packet *p, const uint32_t type)
 {
     return !p->wanted || type >= p->wanted_types || (p->wanted[type >> 6] >> (type & 63u) & 1u) != 0;
+}
+
+// Whether the packet carries the local entities that have the schema's component `type`
+static inline bool tide_packet_shows_local(const tide_packet *p, const uint32_t type)
+{
+    return p->shown_local && type < p->shown_local_types && (p->shown_local[type >> 6] >> (type & 63u) & 1u) != 0;
 }
 
 // Starts the frame's packet: an empty one with room for the header.
@@ -121,6 +144,9 @@ uint32_t tide_packet_list(tide_packet *p, tide_list list, uint32_t element);
 // same key again replaces its place (the selected authoritative view wins).
 void tide_packet_entity_place(tide_packet *p, tide_entity entity, uint32_t place);
 uint32_t tide_packet_find_entity(const tide_packet *p, tide_entity entity);
+// ...and the local entities', a map of their own
+void tide_packet_local_place(tide_packet *p, tide_entity entity, uint32_t place);
+uint32_t tide_packet_find_local(const tide_packet *p, tide_entity entity);
 // Ends the packet: STRINGS, then the header's counts.
 void tide_packet_end(tide_packet *p, uint64_t hash, bool in_match, uint32_t tick, uint32_t verified_tick, float alpha,
                      uint32_t entities);
@@ -190,27 +216,35 @@ typedef struct tide_embed_game {
     uint32_t event_count;
     const tide_embed_named *events;
     // Gives a local field what another program has for it: the `size` bytes of `value` into the field at `offset` of
-    // the local fields `type` (the layout's: a component's, of the entity `birth`/`lineage`, or a singleton's). Only
-    // a field that's a Texture of its own takes one, its value a tide_texture_ref, which is all the game's local
+    // the local fields `type` (the layout's: a component's, of the entity `birth`/`lineage`, or a singleton's; or, by
+    // a component's own type, the component of the local entity `birth`/`lineage`, all of whose fields are local).
+    // Only a field that's a Texture of its own takes one, its value a tide_texture_ref, which is all the game's local
     // state takes from outside: false for any other type, offset or size, and for no entity where one is needed.
     bool (*set_local)(void *local, int32_t type, uint32_t offset, uint64_t birth, uint64_t lineage, const void *value,
                       uint32_t size);
     // Writes local state from another program: the whole of the local fields `type` (the layout's: a component's, of
-    // the entity `birth`/`lineage`, or a match singleton's), or of a local singleton of the game's, as the view packet
-    // lays them out, their text and containers after them as a command's are (u32 count, its {offset, length}
+    // the entity `birth`/`lineage`, or a match singleton's), of a local singleton of the game's, or, by a component's
+    // own type, of the component of the local entity `birth`/`lineage`, as the view packet lays them out, their text
+    // and containers after them as a command's are (u32 count, its {offset, length}
     // entries, the bytes), each held as its entry's place + 1, 0 for empty, and TIDE_EMBED_KEEP (0xFFFFFFFF) for one
     // left as it is. Lists are their elements side by side, maps and sets and grids as the packet's STRINGS has them
     // (a grid's chunks of any size). Rendering resources, sounds, fonts and Tide's own structs keep what they have
     // (tide_embed_local_texture gives a Texture), and inside a container they're zero; a bool that isn't 0 or 1 and a
     // char that's no character are their zero. All or nothing: false, with nothing written, for a type that's no such
     // local state, too few bytes, no entity where one's needed, a handle past what follows, text that isn't UTF-8, or
-    // a container that isn't what it says.
+    // a container that isn't what it says, and for a local entity that isn't there or hasn't the component.
     bool (*write_local)(void *local, int32_t type, uint64_t birth, uint64_t lineage, const void *value, uint32_t size);
+    // Components on local entities: each one's local placement (a type of the layout's beside the component's own, of
+    // the same value, which the local world keeps) and the component it places, which is what the packet's sections,
+    // write_local and set_local name it by
+    uint32_t placement_count;
+    const int32_t *placements;
+    const int32_t *placement_of;
 } tide_embed_game;
 
 // The schema another program binds a game by, as JSON: the layout's types with their fields' offsets, what each
-// is (a component, a singleton, a component's or singleton's local fields, a command or an event after the
-// layout's, or a struct), whether a component is a scene's, a component's or command's default value (its bytes as
+// is (a component, a singleton, a component's or singleton's local fields, a component's local placement with the
+// component it places ("of"), a command or an event after the layout's, or a struct), whether a component is a scene's, a component's or command's default value (its bytes as
 // hex), its enums, commands, events, prefabs and scenes. Into `out`, as much as `capacity` holds with a NUL; returns its whole length, so a call with no
 // room says how much to make.
 #define TIDE_SCHEMA_ABI 1u

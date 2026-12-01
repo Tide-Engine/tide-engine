@@ -412,7 +412,7 @@ TIDE_TEST(embed_view_carries_what_is_read)
     // The counter alone: no singleton, and none of Shelf's lists, maps and grid in STRINGS
     uint64_t bits[4] = {0};
     want(bits, counter);
-    tide_embed_view_want(e, bits, types);
+    tide_embed_view_want(e, bits, types, NULL);
     frames(e, 1, NULL);
     p = tide_embed_view(e, &size);
     TIDE_REQUIRE(p != NULL && u32_at(p, 16) == size);
@@ -433,7 +433,7 @@ TIDE_TEST(embed_view_carries_what_is_read)
 
     // Asked for after the frame: the same frame's packet again, with the singleton and the counter as it was
     want(bits, tally);
-    tide_embed_view_want(e, bits, types);
+    tide_embed_view_want(e, bits, types, NULL);
     TIDE_CHECK(tide_embed_view_again(e));
     p = tide_embed_view(e, &size);
     TIDE_REQUIRE(p != NULL && size > small && u32_at(p, 36) == 2u);
@@ -456,7 +456,7 @@ TIDE_TEST(embed_view_carries_what_is_read)
     }
     TIDE_CHECK(unheard == 0u);
     want(bits, (int32_t)ticked);
-    tide_embed_view_want(e, bits, types);
+    tide_embed_view_want(e, bits, types, NULL);
     uint32_t heard = 0, kept = 0, later = 0;
     for (int frame = 0; frame < 30; frame++) {
         frames(e, 1, NULL);
@@ -482,7 +482,7 @@ TIDE_TEST(embed_view_carries_what_is_read)
     TIDE_CHECK(!tide_embed_view_again(e));
 
     // Everything again: with no bits, and for types past those said
-    tide_embed_view_want(e, NULL, 0);
+    tide_embed_view_want(e, NULL, 0, NULL);
     char *argv2[] = {program};
     tide_embed_destroy(e);
     e = start(1, argv2);
@@ -492,7 +492,7 @@ TIDE_TEST(embed_view_carries_what_is_read)
     TIDE_REQUIRE(p != NULL);
     TIDE_CHECK(section(p, size, TIDE_PACKET_SINGLETON, shelf, &count, NULL) != NULL); // The next game starts with all
     uint64_t none[1] = {0};
-    tide_embed_view_want(e, none, 1u); // Only the first type is said, and not read: every other is
+    tide_embed_view_want(e, none, 1u, NULL); // Only the first type is said, and not read: every other is
     frames(e, 1, NULL);
     p = tide_embed_view(e, &size);
     TIDE_REQUIRE(p != NULL);
@@ -518,13 +518,13 @@ TIDE_TEST(embed_view_carries_local_singletons)
     TIDE_CHECK(section(p, size, TIDE_PACKET_SINGLETON, glance, &count, NULL) != NULL); // Everything, as nothing was said
     uint64_t bits[4] = {0};
     want(bits, counter);
-    tide_embed_view_want(e, bits, types);
+    tide_embed_view_want(e, bits, types, NULL);
     frames(e, 1, NULL);
     p = tide_embed_view(e, &size);
     TIDE_REQUIRE(p != NULL);
     TIDE_CHECK(section(p, size, TIDE_PACKET_SINGLETON, glance, &count, NULL) == NULL); // Not read: left out
     want(bits, glance);
-    tide_embed_view_want(e, bits, types);
+    tide_embed_view_want(e, bits, types, NULL);
     TIDE_CHECK(tide_embed_view_again(e));
     p = tide_embed_view(e, &size);
     TIDE_REQUIRE(p != NULL);
@@ -2061,6 +2061,289 @@ TIDE_TEST(embed_local_singletons_outside_a_match)
     TIDE_REQUIRE(value != NULL);
     memcpy(&read, value, sizeof read);
     TIDE_CHECK(read.copied == 10);
+    tide_embed_destroy(e);
+}
+
+// The layout's second type named `name`: a component's local placement, after the component itself, or -1
+static int32_t placement_named(const char *name)
+{
+    bool first = false;
+    for (uint32_t i = 0; i < tide_game_layout.type_count; i++) {
+        if (strcmp(tide_game_layout.types[i].name, name) != 0) continue;
+        if (first) return (int32_t)i;
+        first = true;
+    }
+    return -1;
+}
+
+// What the packet says of its entity `place`: its handle, flags and parent
+static void entity_of(const uint8_t *p, const uint32_t place, uint64_t key[2], uint32_t *flags, uint32_t *parent)
+{
+    const uint32_t at = TIDE_PACKET_HEADER + place * TIDE_PACKET_ENTITY;
+    memcpy(key, p + at, 2u * sizeof *key);
+    *flags = u32_at(p, at + 16);
+    *parent = u32_at(p, at + 24);
+}
+
+static void press(tide_embed *e, const unsigned key)
+{
+    tide_embed_input input;
+    memset(&input, 0, sizeof input);
+    hold_key(&input, key, true);
+    frames(e, 1, &input);
+    hold_key(&input, key, false);
+    frames(e, 1, &input);
+}
+
+// This machine's local entities (S lights a spark and its child, Lighting), which the packet carries once the other
+// program shows them (tide_embed_view_want's `local`, by a component they have): after the match's entities, flagged
+// local, a local parent's place theirs, in the sections of their components beside the match's rows (Mark), with
+// their text and lists; written whole by the component's own type (tide_embed_local_value), which the next frame's
+// views see (Sparking), a texture of the other program's given them too; refusals leave everything; D puts them out,
+// and they're shown outside a match too. The match's own state is as it was.
+TIDE_TEST(embed_local_entities_are_shown_and_written)
+{
+    char *argv[] = {program};
+    tide_embed *e = start(1, argv);
+    TIDE_REQUIRE(e != NULL);
+    frames(e, 10, NULL);
+    const int32_t spark = type_named("Spark"), mark = type_named("Mark"), counter = type_named("Counter");
+    const int32_t placed = placement_named("Spark");
+    const uint32_t types = tide_game_layout.type_count + 3u;
+    TIDE_REQUIRE(spark >= 0 && mark >= 0 && counter >= 0 && placed > spark && types <= 256u);
+    const uint64_t hash = tide_game_api.hash;
+
+    // The schema says which is the component and which its local placement, which the packet never names
+    uint32_t size = 0, count = 0;
+    const char *schema = tide_embed_schema(e, &size);
+    TIDE_REQUIRE(schema != NULL);
+    char said[160];
+    snprintf(said, sizeof said, "{\"name\":\"Spark\",\"kind\":\"component\",\"size\":%u", (unsigned)sizeof(Spark));
+    TIDE_CHECK(strstr(schema, said) != NULL);
+    snprintf(said, sizeof said, "{\"name\":\"Spark\",\"kind\":\"placement\",\"size\":%u,\"local\":-1,\"of\":%d", (unsigned)sizeof(Spark),
+             (int)spark);
+    TIDE_CHECK(strstr(schema, said) != NULL);
+
+    press(e, 18); // s
+    const uint8_t *p = tide_embed_view(e, &size);
+    TIDE_REQUIRE(p != NULL);
+    TIDE_CHECK(u32_at(p, 36) == 2u); // None shown: Main's scene and the counter alone
+
+    // Shown by Spark: the spark (its child has none), after the match's entities, its key the local world's
+    uint64_t bits[4] = {0}, local[4] = {0};
+    want(bits, spark);
+    want(bits, mark);
+    want(bits, counter);
+    want(local, spark);
+    tide_embed_view_want(e, bits, types, local);
+    TIDE_CHECK(tide_embed_view_again(e)); // The same frame's packet, with it
+    p = tide_embed_view(e, &size);
+    TIDE_REQUIRE(p != NULL && u32_at(p, 36) == 3u);
+    uint64_t key[2], child[2], match_key[2];
+    uint32_t flags = 0, parent = 0;
+    entity_of(p, 2u, key, &flags, &parent);
+    TIDE_CHECK(flags == TIDE_PACKET_LOCAL_ENTITY && key[0] == 0u && key[1] != 0u && parent == TIDE_PACKET_NONE);
+    const uint8_t *rows = NULL;
+    const uint8_t *values = section(p, size, TIDE_PACKET_COMPONENT, spark, &count, &rows);
+    TIDE_REQUIRE(values != NULL && count == 1u && u32_at(rows, 0) == 2u);
+    Spark read;
+    memcpy(&read, values, sizeof read);
+    uint32_t length = 0;
+    const uint8_t *marks = strings_entry(p, size, read.marks.at, &length);
+    int32_t two[2] = {0, 0};
+    TIDE_REQUIRE(marks != NULL && length == sizeof two);
+    memcpy(two, marks, sizeof two);
+    TIDE_CHECK(read.heat == 2.0f && packet_text(p, size, read.name.at, "spark") && two[0] == 1 && two[1] == 2);
+    TIDE_CHECK(read.copied == 7); // Sparking: "spark" and two marks
+    values = section(p, size, TIDE_PACKET_COMPONENT, mark, &count, &rows); // The match's row, then the spark's
+    TIDE_REQUIRE(values != NULL && count == 2u);
+    Mark marked[2];
+    memcpy(marked, values, sizeof marked);
+    TIDE_CHECK(u32_at(rows, 0) < 2u && marked[0].at == 1 && u32_at(rows, 4) == 2u && marked[1].at == 9);
+    entity_of(p, u32_at(rows, 0), match_key, &flags, &parent);
+    TIDE_CHECK(flags == 3u); // The counter, this machine's player's
+
+    // Shown by Mark too: the child, its parent the spark's place
+    want(local, mark);
+    tide_embed_view_want(e, bits, types, local);
+    frames(e, 1, NULL);
+    p = tide_embed_view(e, &size);
+    TIDE_REQUIRE(p != NULL && u32_at(p, 36) == 4u);
+    entity_of(p, 3u, child, &flags, &parent);
+    TIDE_CHECK(flags == TIDE_PACKET_LOCAL_ENTITY && parent == 2u && child[1] != key[1]);
+    TIDE_CHECK(section(p, size, TIDE_PACKET_COMPONENT, mark, &count, NULL) != NULL && count == 3u);
+
+    // Written whole by its own type: text and a list from what follows it, the Texture left as it is whatever it's
+    // given; the packet written again has it, and the next frame's views see it
+    given_value g = {0};
+    Spark s;
+    memset(&s, 0, sizeof s);
+    s.heat = 5.0f;
+    s.name.at = given_text(&g, "lit");
+    const int32_t seven = 7;
+    s.marks.at = given_entry(&g, &seven, sizeof seven);
+    memset(&s.glow, 0xCD, sizeof s.glow);
+    static uint8_t bytes[4096];
+    uint32_t n = given_bytes(&g, &s, sizeof s, bytes);
+    TIDE_CHECK(tide_embed_local_value(e, (uint32_t)spark, key[0], key[1], bytes, n));
+    TIDE_CHECK(tide_embed_view_again(e));
+    p = tide_embed_view(e, &size);
+    values = section(p, size, TIDE_PACKET_COMPONENT, spark, &count, &rows);
+    TIDE_REQUIRE(values != NULL && count == 1u);
+    memcpy(&read, values, sizeof read);
+    TIDE_CHECK(read.heat == 5.0f && packet_text(p, size, read.name.at, "lit") && read.copied == 0); // As written, whole
+    frames(e, 1, NULL);
+    p = tide_embed_view(e, &size);
+    values = section(p, size, TIDE_PACKET_COMPONENT, spark, &count, &rows);
+    TIDE_REQUIRE(values != NULL && count == 1u);
+    memcpy(&read, values, sizeof read);
+    TIDE_CHECK(read.copied == 4 && read.seen.x == 0); // "lit" and one mark; no texture, as the garbage given was kept
+
+    // The child's Mark, whole: a component the match's entities have too is written on a local entity alone
+    Mark m = {.at = 42};
+    TIDE_CHECK(!tide_embed_local_value(e, (uint32_t)mark, match_key[0], match_key[1], &m, sizeof m)); // The match's
+    TIDE_CHECK(tide_embed_local_value(e, (uint32_t)mark, child[0], child[1], &m, sizeof m));
+
+    // Refused, each leaving it: no entity, one that isn't there, the match's, too few bytes, text that isn't UTF-8,
+    // a handle past what follows, the placement's own type
+    TIDE_CHECK(!tide_embed_local_value(e, (uint32_t)spark, 0, 0, bytes, n));
+    TIDE_CHECK(!tide_embed_local_value(e, (uint32_t)spark, 0, 999999u, bytes, n));
+    TIDE_CHECK(!tide_embed_local_value(e, (uint32_t)spark, match_key[0], match_key[1], bytes, n));
+    TIDE_CHECK(!tide_embed_local_value(e, (uint32_t)spark, key[0], key[1], bytes, (uint32_t)sizeof s - 1u));
+    TIDE_CHECK(!tide_embed_local_value(e, (uint32_t)placed, key[0], key[1], bytes, n));
+    given_value bad = {0};
+    Spark refused = s;
+    refused.heat = 9.0f;
+    refused.name.at = given_text(&bad, "\xFF\xFE");
+    refused.marks.at = 0;
+    n = given_bytes(&bad, &refused, sizeof refused, bytes);
+    TIDE_CHECK(!tide_embed_local_value(e, (uint32_t)spark, key[0], key[1], bytes, n));
+    refused.name.at = 5u;
+    n = given_bytes(&bad, &refused, sizeof refused, bytes);
+    TIDE_CHECK(!tide_embed_local_value(e, (uint32_t)spark, key[0], key[1], bytes, n));
+
+    // Its own texture, by its own type and entity, which Sparking reads the size of; no other field or entity takes one
+    const uint32_t glow = (uint32_t)offsetof(Spark, glow);
+    TIDE_CHECK(!tide_embed_local_texture(e, (uint32_t)spark, (uint32_t)offsetof(Spark, heat), key[0], key[1], 3, 4, 2, 0, 0));
+    TIDE_CHECK(!tide_embed_local_texture(e, (uint32_t)spark, glow, 0, 0, 3, 4, 2, 0, 0));
+    TIDE_CHECK(!tide_embed_local_texture(e, (uint32_t)spark, glow, match_key[0], match_key[1], 3, 4, 2, 0, 0));
+    TIDE_CHECK(tide_embed_local_texture(e, (uint32_t)spark, glow, key[0], key[1], 3, 4, 2, 0, 0));
+    frames(e, 1, NULL);
+    p = tide_embed_view(e, &size);
+    values = section(p, size, TIDE_PACKET_COMPONENT, spark, &count, &rows);
+    TIDE_REQUIRE(values != NULL && count == 1u);
+    memcpy(&read, values, sizeof read);
+    TIDE_CHECK(read.heat == 5.0f && packet_text(p, size, read.name.at, "lit") && read.seen.x == 4 && read.seen.y == 2);
+    values = section(p, size, TIDE_PACKET_COMPONENT, mark, &count, &rows);
+    TIDE_REQUIRE(values != NULL && count == 3u);
+    memcpy(marked, values, sizeof marked);
+    TIDE_CHECK(marked[0].at == 1); // The match's, as it was
+    bool child_written = false;
+    for (uint32_t i = 0; i < count; i++) {
+        Mark one;
+        memcpy(&one, values + i * sizeof one, sizeof one);
+        child_written |= u32_at(rows, i * 4u) == 3u && one.at == 42;
+    }
+    TIDE_CHECK(child_written);
+    TIDE_CHECK(tide_game_api.hash == hash);
+
+    // D puts it out, its child with it: neither is in the next packet, and a write to it is refused
+    press(e, 3); // d
+    p = tide_embed_view(e, &size);
+    TIDE_REQUIRE(p != NULL);
+    TIDE_CHECK(u32_at(p, 36) == 2u);
+    TIDE_CHECK(section(p, size, TIDE_PACKET_COMPONENT, spark, &count, NULL) != NULL && count == 0u);
+    TIDE_CHECK(!tide_embed_local_value(e, (uint32_t)mark, child[0], child[1], &m, sizeof m));
+
+    // Outside a match: L leaves it, and S lights another, shown as before
+    press(e, 11); // l
+    press(e, 18);
+    p = tide_embed_view(e, &size);
+    TIDE_REQUIRE(p != NULL);
+    TIDE_CHECK((u32_at(p, 20) & 1u) == 0u && u32_at(p, 36) == 2u);
+    entity_of(p, 0u, key, &flags, &parent);
+    TIDE_CHECK(flags == TIDE_PACKET_LOCAL_ENTITY);
+    values = section(p, size, TIDE_PACKET_COMPONENT, spark, &count, &rows);
+    TIDE_REQUIRE(values != NULL && count == 1u && u32_at(rows, 0) == 0u);
+    memcpy(&read, values, sizeof read);
+    TIDE_CHECK(read.heat == 2.0f && packet_text(p, size, read.name.at, "spark"));
+    s.heat = 6.0f;
+    g = (given_value){0};
+    s.name.at = given_text(&g, "out");
+    s.marks.at = 0;
+    n = given_bytes(&g, &s, sizeof s, bytes);
+    TIDE_CHECK(tide_embed_local_value(e, (uint32_t)spark, key[0], key[1], bytes, n));
+    frames(e, 1, NULL);
+    p = tide_embed_view(e, &size);
+    values = section(p, size, TIDE_PACKET_COMPONENT, spark, &count, &rows);
+    TIDE_REQUIRE(values != NULL && count == 1u);
+    memcpy(&read, values, sizeof read);
+    TIDE_CHECK(read.heat == 6.0f && packet_text(p, size, read.name.at, "out") && read.copied == 3);
+    tide_embed_destroy(e);
+    TIDE_CHECK(!tide_embed_local_value(e, (uint32_t)spark, key[0], key[1], bytes, n)); // No embed
+}
+
+// A tick time travel shows again runs its views on a local state of its own, whose local entities are its own: the
+// packet carries those (none, as nothing lit one there), a write to the match's frames' spark is refused rather than
+// landing on another entity of the same handle, and going on shows the spark as it was.
+TIDE_TEST(embed_shown_ticks_have_their_own_local_entities)
+{
+    char *argv[] = {program};
+    tide_embed *e = start(1, argv);
+    TIDE_REQUIRE(e != NULL);
+    tide_embed_travel_keep(e, 10.0f);
+    frames(e, 20, NULL);
+    const int32_t spark = type_named("Spark");
+    const uint32_t types = tide_game_layout.type_count + 3u;
+    TIDE_REQUIRE(spark >= 0 && types <= 256u);
+    uint64_t bits[4] = {0}, local[4] = {0};
+    want(bits, spark);
+    want(local, spark);
+    tide_embed_view_want(e, bits, types, local);
+    press(e, 18); // s
+    frames(e, 20, NULL);
+    uint32_t size = 0, count = 0, flags = 0, parent = 0;
+    const uint8_t *p = tide_embed_view(e, &size);
+    TIDE_REQUIRE(p != NULL && u32_at(p, 36) == 3u);
+    uint64_t key[2];
+    entity_of(p, 2u, key, &flags, &parent);
+    TIDE_REQUIRE(flags == TIDE_PACKET_LOCAL_ENTITY);
+    Mark m = {.at = 8};
+    tide_embed_travel travel;
+    tide_embed_travel_of(e, &travel);
+    TIDE_REQUIRE(travel.state == TIDE_TRAVEL_LIVE && travel.last > travel.first + 4u);
+    TIDE_REQUIRE(tide_embed_pause(e, true));
+    TIDE_REQUIRE(tide_embed_show(e, travel.last - 3u));
+    frames(e, 1, NULL);
+    p = tide_embed_view(e, &size);
+    TIDE_REQUIRE(p != NULL);
+    TIDE_CHECK(u32_at(p, 36) == 2u); // The shown tick's local state lit none
+    TIDE_CHECK(section(p, size, TIDE_PACKET_COMPONENT, spark, &count, NULL) != NULL && count == 0u);
+    TIDE_CHECK(!tide_embed_local_value(e, (uint32_t)type_named("Mark"), key[0], key[1], &m, sizeof m));
+    TIDE_REQUIRE(tide_embed_pause(e, false));
+    frames(e, 2, NULL);
+    p = tide_embed_view(e, &size);
+    TIDE_REQUIRE(p != NULL && u32_at(p, 36) == 3u);
+    uint64_t again[2];
+    entity_of(p, 2u, again, &flags, &parent);
+    TIDE_CHECK(flags == TIDE_PACKET_LOCAL_ENTITY && again[0] == key[0] && again[1] == key[1]);
+    TIDE_CHECK(tide_embed_local_value(e, (uint32_t)type_named("Mark"), key[0], key[1], &m, sizeof m)); // The match's frames' again
+    // A recording carried over by name to a build laid out as this one is (its layout's hash flipped): a layout whose
+    // components local entities have too names each twice (Mark, and its local placement), and the match's world
+    // takes the match's
+    uint32_t recorded = 0;
+    const uint8_t *saved = tide_embed_recording(e, &recorded);
+    TIDE_REQUIRE(saved != NULL && recorded > 16u);
+    uint8_t *copy = malloc(recorded);
+    TIDE_REQUIRE(copy != NULL);
+    memcpy(copy, saved, recorded);
+    copy[8 + 4] ^= 1u;
+    TIDE_CHECK(tide_embed_replay(e, copy, recorded));
+    tide_embed_travel_of(e, &travel);
+    TIDE_CHECK(travel.refused[0] == '\0');
+    if (travel.refused[0]) printf("    %s\n", travel.refused);
+    tide_embed_replay_end(e);
+    free(copy);
     tide_embed_destroy(e);
 }
 

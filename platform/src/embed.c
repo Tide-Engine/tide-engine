@@ -54,6 +54,12 @@ static tide_packet packet;
 static uint64_t wanted_bits[WANTED_WORDS];
 static uint32_t wanted_types; // 0: everything
 static uint64_t wanted_hash;
+// ...and which of this machine's local entities it shows (tide_embed_view_want's `local`), by the same types
+static uint64_t shown_local_bits[WANTED_WORDS];
+static bool shown_local_said;
+// Whether the last packet was written of time travel's local state (travel.local) rather than the game's own: the
+// local entities it carries are that state's, whose writes go there alone
+static bool packet_of_travel;
 // How the last frame's packet was written, for tide_embed_view_again: none once its worlds may have gone
 typedef enum view_kind { VIEW_NONE, VIEW_MATCH, VIEW_MATCH_UNBLENDED, VIEW_SHOWN, VIEW_REPLAYED } view_kind;
 static view_kind last_view;
@@ -392,7 +398,9 @@ void tide_embed_destroy(tide_embed *e)
     free(travel.saved);
     memset(&travel, 0, sizeof travel);
     wanted_types = 0u; // The next game's types are its own
+    shown_local_said = false;
     last_view = VIEW_NONE;
+    packet_of_travel = false;
     tide_platform_audio_forget(); // The clips its voices play go with the game
     // ...and what's left of its last block, and of what its microphone heard, with it: the next game starts quiet.
     // The other program's audio thread said it's done (tide_embed_audio's NULL), as it must have
@@ -438,6 +446,8 @@ static void packet_wanted(const bool again)
     const bool said = wanted_types && tide_run_game && tide_run_game->game->hash == wanted_hash;
     packet.wanted = said ? wanted_bits : NULL;
     packet.wanted_types = said ? wanted_types : 0u;
+    packet.shown_local = said && shown_local_said ? shown_local_bits : NULL;
+    packet.shown_local_types = said && shown_local_said ? wanted_types : 0u;
     packet.again = again;
 }
 
@@ -446,6 +456,7 @@ static void write_view(const bool unblended, const bool again)
 {
     const tide_embed_game *embed = tide_run_game ? tide_run_game->embed : NULL;
     last_view = unblended ? VIEW_MATCH_UNBLENDED : VIEW_MATCH;
+    packet_of_travel = false;
     packet_wanted(again);
     if (!embed || !embed->view) {
         tide_packet_begin(&packet);
@@ -743,6 +754,7 @@ static void show_frame(const void *world, const uint32_t tick, const uint32_t pl
     const tide_embed_game *embed = game->embed;
     last_view = travel.replay ? VIEW_REPLAYED : VIEW_SHOWN;
     last_view_tick = tick;
+    packet_of_travel = true;
     packet_wanted(false);
     if (embed && embed->view) {
         hand_beside(tick); // In the packet too, as write_view's
@@ -1056,17 +1068,21 @@ const uint8_t *tide_embed_view(const tide_embed *e, uint32_t *size)
     return packet.bytes;
 }
 
-void tide_embed_view_want(tide_embed *e, const uint64_t *bits, uint32_t types)
+void tide_embed_view_want(tide_embed *e, const uint64_t *bits, uint32_t types, const uint64_t *local)
 {
     if (e != &the_embed || !running) return;
     if (!bits || !types || !tide_run_game) {
         wanted_types = 0u;
+        shown_local_said = false;
         return;
     }
     if (types > WANTED_WORDS * 64u) types = WANTED_WORDS * 64u; // The rest are read, as any type past them is
     memcpy(wanted_bits, bits, (size_t)((types + 63u) / 64u) * sizeof *bits);
     wanted_types = types;
     wanted_hash = tide_run_game->game->hash;
+    // Local entities: none past the types said, as none before the first call
+    shown_local_said = local != NULL;
+    if (local) memcpy(shown_local_bits, local, (size_t)((types + 63u) / 64u) * sizeof *local);
 }
 
 bool tide_embed_view_again(tide_embed *e)
@@ -1084,6 +1100,7 @@ bool tide_embed_view_again(tide_embed *e)
         tide_timeline *kept = last_view == VIEW_REPLAYED ? travel.replay : travel.live;
         const void *world = kept && travel.local ? tide_timeline_world(kept, last_view_tick) : NULL;
         if (!world) return false;
+        packet_of_travel = true;
         packet_wanted(true);
         hand_beside(last_view_tick);
         embed->view(world, NULL, 1.0f, travel.local, last_view_tick, &packet);
@@ -1300,6 +1317,22 @@ bool tide_embed_command(tide_embed *e, const uint32_t type, const uint64_t targe
         && embed->command(tide_run_local, (int32_t)type, target_birth, target_lineage, value, size);
 }
 
+// Whether `type` is a component of local entities (tide_embed_game.placement_of, by its own type): its writes go to
+// the local state whose entities the last packet carried, time travel's while it showed another tick, else the game's
+// own, and to that one alone, as each local state's entities are its own (another's of the same handle is another)
+static bool local_entity_type(const tide_embed_game *embed, const uint32_t type)
+{
+    for (uint32_t i = 0; embed->placement_of && i < embed->placement_count; i++) {
+        if ((uint32_t)embed->placement_of[i] == type) return true;
+    }
+    return false;
+}
+
+static void *packet_local(void)
+{
+    return packet_of_travel ? travel.local : tide_run_local;
+}
+
 bool tide_embed_local_texture(tide_embed *e, const uint32_t type, const uint32_t offset, const uint64_t birth,
                               const uint64_t lineage, const uint32_t image, const uint32_t width, const uint32_t height,
                               const uint32_t filter, const uint32_t wrap)
@@ -1311,6 +1344,10 @@ bool tide_embed_local_texture(tide_embed *e, const uint32_t type, const uint32_t
     if (image) {
         texture = tide_texture_external(image, width, height, tide_sampling_bits((int32_t)filter, (int32_t)wrap));
         if (!tide_texture_is_external(texture)) return false;
+    }
+    if (local_entity_type(embed, type)) { // Not remembered: another local state's entities are others
+        void *local = packet_local();
+        return local && embed->set_local(local, (int32_t)type, offset, birth, lineage, &texture, (uint32_t)sizeof texture);
     }
     if (!embed->set_local(tide_run_local, (int32_t)type, offset, birth, lineage, &texture, (uint32_t)sizeof texture)) return false;
     remember_given(type, offset, birth, lineage, &texture, (uint32_t)sizeof texture);
@@ -1351,6 +1388,10 @@ bool tide_embed_local_object(tide_embed *e, const uint32_t type, const uint32_t 
     const tide_embed_game *embed = tide_run_game->embed;
     if (!embed || !embed->set_local) return false;
     const tide_external_ref value = {object};
+    if (local_entity_type(embed, type)) {
+        void *local = packet_local();
+        return local && embed->set_local(local, (int32_t)type, offset, birth, lineage, &value, (uint32_t)sizeof value);
+    }
     if (!embed->set_local(tide_run_local, (int32_t)type, offset, birth, lineage, &value, (uint32_t)sizeof value)) return false;
     remember_given(type, offset, birth, lineage, &value, (uint32_t)sizeof value);
     return true;
@@ -1362,6 +1403,10 @@ bool tide_embed_local_value(tide_embed *e, const uint32_t type, const uint64_t b
     if (e != &the_embed || !running || !tide_run_game || !tide_run_local || !value || type > INT32_MAX) return false;
     const tide_embed_game *embed = tide_run_game->embed;
     if (!embed || !embed->write_local) return false;
+    if (local_entity_type(embed, type)) {
+        void *local = packet_local();
+        return local && embed->write_local(local, (int32_t)type, birth, lineage, value, size);
+    }
     if (!embed->write_local(tide_run_local, (int32_t)type, birth, lineage, value, size)) return false;
     // ...and to the frames showing another tick now, whose views draw with their own local state
     if (travel.local) embed->write_local(travel.local, (int32_t)type, birth, lineage, value, size);

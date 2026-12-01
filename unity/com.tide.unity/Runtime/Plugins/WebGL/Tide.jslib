@@ -90,12 +90,13 @@ var TideWebLibrary = {
         return at && n ? TideWeb.copyOut('view', at, n) : 0;
     },
 
-    // What Unity reads of the match (tide_embed_view_want): a bit for each of the schema's first `types` types
+    // What Unity reads of the match (tide_embed_view_want): a bit for each of the schema's first `types` types, then as
+    // many again for the local entities it shows
     TideWebViewWant__deps: ['$TideWeb'],
     TideWebViewWant: function (bits, types) {
         var x = TideWeb.program();
         if (!x) return;
-        var size = ((types + 63) >>> 6) * 8;
+        var size = ((types + 63) >>> 6) * 16;
         var at = size ? TideWeb.copyIn(x, bits, size) : 0;
         x.tide_unity_view_want(at, at ? types : 0);
     },

@@ -1,3 +1,160 @@
+## Local entities get GameObjects through view rules: packet 6, embed ABI 32 (2026-12-01, latest)
+
+**Decided (owner, 2026-12-01):** option (b) of the section below's item 5: **local entities get GameObjects through
+view rules, as match entities do**, so a script's `entity.Get<T>()` and `entity.Set<T>(value)` read and write a local
+entity's components ("yes gameobjects is the natural approach"). Everything else here is mine (Provisional) unless
+marked.
+
+**What a script has:**
+
+- A view rule (`TideRunner.views`) whose `match` names a component shows **every local entity that has it** through a
+  GameObject of its prefab, as it shows the match's: the same rule types, the same `MakeFrom` (spawner, pool,
+  `Instantiate`), placed by Tide's `Transform` under a local parent's GameObject, the runner's live components on it
+  (`Tide.Authoring.Spark`, its values written each frame as a match entity's are), let go of as a match entity's when
+  it goes. In a match or not (local state is there outside one). A rule naming a prefab shows none (a local entity's
+  packet row has no prefab, as a match entity's hasn't yet). A rule added, removed or changed in Play shows its local
+  entities from then on (`RulesChanged`, compared by reference each frame, nothing made).
+- `TideEntity.Local`: it shows a local entity. `Mine` is false (no player owns one). `Has`/`TryGet`/`Get` read it as a
+  match entity's (a data struct of com.tide.game's, the game's own C# struct, a `Value`). Events: no match event is sent
+  to a local entity (an event's target is the match's), so its `On` hears none; nothing refuses it.
+- `TideEntity.Set<T>(value)` on a local entity writes the component **whole** (every field is this machine's): from
+  what the entity has now (so what C# has no type for stays), no match-field comparison. Refusals are the same record
+  as the rest (said once per Play, by type and reason): no row this frame (`NotThisFrame`), a type that's no component,
+  a `[Local]` struct (local state as a whole: its error now says a local entity's component is the component's own
+  struct), a value the game refused. A component whose local part only match entities have can't be on a local entity
+  (`component_placement` refuses it), so "the [Local] fields of a match component's local part on a local entity"
+  doesn't arise.
+- Commands: `runner.Send(command, gameObject)` to a local entity's GameObject is refused, said once per command type
+  ("shows a local entity, which is this machine's and not the match's, so the command X wasn't sent"), false;
+  `Send<T>(value, TideEntityRow)` likewise; `runner.EntityOf(go)` is none for a local entity, and
+  Tide.Runtime.CSharp's `AsEntity()` is `default` for one. `SendCommand(name, TideEntityId, ...)` can't tell (an id
+  carries no world): it sends what it's given.
+- **`LocalEntity` in C#** (`Tide.Api`, `Tide.cs`): a partial beside the generated one, laid out as `Entity` (`birth`,
+  `lineage`, a constructor, `==`), so a data struct's `LocalEntity` field reads as the local world's handle
+  (`unity_code.c` reads and writes it as two words, and compares it, where it read `default` and wrote nothing) and a
+  game's own C# struct copies it (`TideLayout`'s plain 16 bytes; `TideCodecs` takes `LocalEntity` in containers).
+  `runner.GameObjectOf(LocalEntity)` (Tide.Runtime.CSharp's extension, over `TideRunner.GameObjectOfLocal(TideEntityId)`)
+  is the GameObject showing it, null for none; `entity.AsLocalEntity()` the other way. Cheap: a dictionary lookup.
+
+**The packet (version 6; `engine/include/tide/embed_game.h`).** After the match's entities come the local entities the
+other program shows, each row flagged `TIDE_PACKET_LOCAL_ENTITY` (4), its birth and lineage the local world's (a
+namespace of its own: local spawns are birth 0, lineage 1, 2...; the match can have birth 0 too, from trusted C), its
+parent a local entity's place (`tide_local_parent_of` where the game has a local hierarchy), its `born` the local
+table's. **Which**: those with a component whose bit is set in `tide_packet.shown_local` (a second set of bits,
+`tide_embed_view_want(e, bits, types, local)`), which the runner sets for each rule's component: rules are what shows
+a local entity, and a local world can be thousands of particles, which neither `wanted` (Transform is always read)
+nor `readEverything` brings. NULL shows none, as an embed never told. **Their components** go in the **same COMPONENT
+section** as the match's rows of that component (the match's first), by the component's own type: a component on
+local entities is its local placement in the layout (`component_placement` in check.c: a second type of the same name
+and value, `tide_local_component_Spark`, which the local world's archetypes keep), and naming it by the component's
+type means `RowOf`, `Get`, the live components and `Has` work unchanged, with one type a script knows. The local rows
+are written as they are (the local world isn't blended), their text and containers the packet's
+(`tide_embed_fix_<T>`), each found by a map of their own (`tide_packet_local_place`/`_find_local`). Wanted as any
+component is (`tide_packet_wants`). The schema says which type is a placement (`"kind":"placement","of":<component>`,
+from the new `tide_embed_game.placements`/`placement_of`), so nothing of Unity's takes it for a type of its own (see
+below). Generated in `embed_codegen.inc` (`gen_embed_local_entities`, `gen_embed_local_shows`,
+`gen_embed_local_rows`, `gen_embed_component_sections`); the dev inspector's match packet has none.
+
+**Writes.** `write_local` gains a case per component local entities have (the game's, not Tide's own: Transform is
+Tide's, as its local parts are), by the component's own type and a local entity: made and checked as a local
+singleton's whole value is, then the row's value loaded (`tide_load_<placement>`), put field by field, stored back
+(`tide_store_<placement>`); an entity that isn't there or hasn't it writes nothing. `set_local` gains a case for its
+Texture and Unity-object fields (Spark's `image`), so a script's `Set` hands a Unity texture over as a local
+singleton's. **Which local state**: `tide_embed_local_value`/`_texture`/`_object` write a local entity's component
+only into the local state the last packet's local entities are of (`packet_of_travel`: time travel's `travel.local`
+while it shows another tick, else the game's own), and never remember it for `give_again`: each local state's
+entities are its own, so the same handle in the other is another entity. A local singleton or local part is written
+to both, as before.
+
+**Unity's side.** `TidePacket.Version` 6, `TideEntityRow.Local`; `TideSchema` skips placements by name (it took the
+last of a name, so a local `Transform` made `TypeIndex("Transform")` the placement's, which no section names: a game
+with local Transforms had its match entities unplaced in Unity before this); `TideSchemaType.of`. `TideRunner`:
+`shownLocal` beside `shown` (keyed by the local handle); `ViewOf` picks by `entity.Local`; `SourceOf` is false for a
+local entity (shown by rules alone: the match's scenes are the match's to load, and a local scene's GameObjects would
+be another binding); `reads` is twice the words, the second half the rules' components, which `TideLibrary.ViewWant`
+passes as `local` (native) or copies whole (web: the jslib's `TideWebViewWant` copies twice the bytes, and the web
+program's `tide_unity_view_want` splits them). `TIDE_EMBED_ABI` and `TideLibrary.Abi` 32.
+
+**com.tide.game** (`unity_code.c`, `unity_names.c`): a `placement` type is nothing of the package's (no data struct,
+no value struct, no name taken: before, a placement's name was a second `Spark` (`Spark_` in C#) and its outline
+declaration a second data struct; Transform's placement wrote a second `Tide.Authoring.Transform`); a component that
+has one (`placed`, from `of`) gets a `Put<n>` and `DataWrites<T>(Put<n>, null, null)`, its Texture fields handed by
+their offsets as a local singleton's are. **Components/<ns>.meta kept**: the sweep took a namespace folder's `.meta`
+(Unity's, `Components/Balls.meta`) for a stale script's and deleted it at every build, so a fresh GUID came each time
+(the CSharpSample's `Balls.meta` and `Box3D.meta`); a folder's `.meta` stays while the folder holds a kept script
+(`holds_kept`).
+
+**A pre-existing bug this exposed, fixed: migration put entities by the wrong archetype number** (notes/hot-reload.md,
+top). Entities' locations name an archetype's number among the game's, where the match's and the local world's
+interleave (travel.tide: match 0, local 1, match 2); `tide_migrate_world` used its place in the world's own list, so
+`unpack_world` refused every world carried over by name in a game with local entities (a recording replayed into
+another layout, a hot reload, a checkpoint). The Sample's new local Spark made `TravelTests.ARecordingReplaysFromAFile
+BitForBit`'s carried replay fail on that. `tide_layout_world.archetype_numbers` (generated; packed and unpacked with
+the layout; NULL for a hand-made one: their places) now says them.
+
+**Time travel.** A tick shown again runs its views on a local state of its own (`travel.local`), so the packet then
+carries that state's local entities: as they are there (it starts empty and its views make their own), and the
+GameObjects follow (the live local entities' GameObjects go while it's shown, and come back as new ones when it goes
+on). The simplest consistent behaviour; **open for the owner**: whether a tick shown again should show the live local
+entities instead (Unity's GameObjects staying put while the match's scrub), which the local world's not being in the
+timeline makes a real trade-off (they'd be the present's beside the past's match).
+
+**Tests.**
+
+- Native: `tide_platform_embed` (`platform/tests/embed.tide`: `Mark` on the match's counter and on local entities,
+  `Spark` a component only local entities can have (a Texture), `Lights` with two `LocalEntity`s, `Lighting` lighting a
+  spark and a child parented to it on S and putting it out on D, `Sparking` copying): `embed_local_entities_are_shown_
+  and_written` (the schema's placement; none shown until said; shown by Spark, after the match's, flagged, birth 0;
+  its text and list; Mark's section the match's row then the local's; shown by Mark too, the child with its parent's
+  place; written whole and read back by the packet written again, the next frame's view seeing it, a Texture given as
+  garbage kept; Mark written on the child and refused on the match's counter; refusals: no entity, one that isn't
+  there, the match's, too few bytes, the placement's own type, bad UTF-8, a handle past the tail; its texture by
+  `tide_embed_local_texture` and Sparking reading the size, refused for another field, no entity and the match's; the
+  match's Mark as it was, the game's hash too; D putting it out, child too, and a write refused; outside a match, L
+  then S, shown and written) and `embed_shown_ticks_have_their_own_local_entities` (a shown tick's packet has its own
+  local state's, none; a write with the live key refused there; the spark back as it was on going on; and a recording
+  carried over by name). `tide_platform_travel` (`travel.tide` gains a local `Glint`, so its carried replay covers
+  interleaved archetypes). `tide_cli_tests`' `unity_code_writes_a_local_entitys_component_whole` (one data struct and
+  class of Spark, its `Put` and `DataWrites`, `LocalEntity` read and written, no placement struct, one `Transform`,
+  and a namespace folder's `.meta` kept, a stale one's deleted); the Sample's package and outline written again.
+- The Sample (`Bounce.tide`: `Spark`, `Sparks` with a `LocalEntity`, `Lighting`, `Sparking`): PlayMode `LocalTests`
+  (5, a rule added at runtime with a test sphere): it gets a GameObject from the rule's prefab, placed by its
+  Transform, `Local`, not `Mine`, the runner's `Tide.Authoring.Spark` on it with its values, `Get` reads it,
+  `runner.GameObjectOf(sparks.first)` finds it, `AsLocalEntity` gives it back, `AsEntity` and `EntityOf` are none;
+  `Set` writes it whole (text, a list, a Unity texture) and `Get` reads it at once, Sparking sees it in the next frame
+  (`Time.frameCount` one on) with the texture's size, its component on the GameObject too; a command to it refused,
+  said once; `done` set, Sparking destroys it and its GameObject goes, its `LocalEntity` finds none; 300 writes and
+  600 reads over 30 frames make 0 objects.
+- CSharpSample (`FirstGame.cs`: `Ember`, `[Local] Hearth` with a `LocalEntity`, `Lighting` by `Local.Spawn`,
+  `Embering`; `Painter.Kindle`, `ReadEmber`, `FindEmber`): PlayMode `ALocalEntityShowsThroughARuleAndIsWrittenWhole`;
+  the IL2CPP smoke adds a rule, finds the ember by its `LocalEntity`, writes it and reads Embering's glow
+  (`local entity shown True written True glow 6`). `Tests~` written again from the analyzer's output.
+
+**Runs** (Unity 6000.6.0f1, hidden batch `-batchmode -nographics -noAudio`, BelowNormal, `TIDE_HIDDEN`, a scratch tide
+of this checkout's mingw-release and debug trees by `-tide-command`): the Sample PlayMode 42 passed, 43 GPU tests
+skipped, none failed (85; `LocalTests` 5/5 alone first too), EditMode 123 of 130 (6 skipped, `VersionTests`'
+launch-argument test failing only for `-tide-command`, as before); CSharpSample PlayMode 10/10, EditMode 7/7, the
+Windows IL2CPP smoke PASS (`... counted 10, local entity shown True written True glow 6: PASS`). Native debug:
+`tide_platform_embed` 41/41, `tide_platform_travel` 13/13, `tide_platform_travel_layout`, `tide_platform_migrate`,
+`tide_platform_embed_shards`, `tide_platform_reload`, `tide_platform_reload_reads`, `tidec_map_layout`,
+`tidec_task_layout`, `tidec_raw_texture_layout`, `tide_cli_tests` unity 18/18, `tidec_csharp_api`, `tide_csharp`,
+`tide_csharp_analyzer_fresh`. Under Windows ASan (`sanitize`): `tide_platform_embed` 41/41, `tide_platform_travel`
+13/13, `tide_platform_travel_layout`, `tide_platform_migrate` 17/17, `tide_cli_tests` unity 18/18. **Not run:** web
+(the jslib's and the web program's `tide_unity_view_want` changed, a few lines, checked by reading: the runner's
+array is twice the words on every backend, the jslib copies twice the bytes, the export splits at `(types + 63) / 64`
+words; nothing web-only built), other players (Android, iOS, WebGL), macOS/Linux, the GPU tests, a local entity under
+a Unity scene's `local Scene.Load` (see gaps).
+
+**Gaps left:**
+
+- A local entity shows through a view rule alone: a `local Scene.Load` of a Unity scene doesn't bind its GameObjects
+  (Source is skipped for local entities), and a rule naming a prefab shows none (no packet row says a prefab yet).
+- An authoring component on a local entity's GameObject gets its values, but hands no Unity texture or object to Tide
+  (`WriteAssets` is a local part's; a local-only component's Texture field is a literal in the Inspector, as a match
+  component's would be): `Set` hands them.
+- `SendCommand(name, TideEntityId, ...)` can't refuse a local entity's id (an id has no world).
+- Time travel's ticks show their own local entities (above, the owner's).
+
 ## Scripts' writes: refused whole, said once; the gaps closed (2026-12-01, last)
 
 The lead's brief after the section below: two decisions of the owner's and its "Gaps and picks" list. Corrects that
@@ -52,7 +209,8 @@ section where it says otherwise (marked below).
   clears `face`; `Get`, change, `Set` keeps a render target's texture. `Kept` is internal: a script can't make one but
   by reading. Copying a `Kept` value to another entity leaves that entity's texture as it was (it carries no
   identity: Tide's textures are names inside the game library).
-- **Local entities: not built; options for the owner** (item 5, stopped as the brief said). What's there: the view
+- **Local entities: not built; options for the owner** (item 5, stopped as the brief said; the owner chose (b), built in
+  the section above). What's there: the view
   packet has match entities alone (`gen_packet_view` skips local archetypes, `arch_local`), and with them their
   components and local parts; a local component lives on local entities in the local world, which nothing of the
   embed's carries; no GameObject or `TideEntity` shows one; C# reads no `LocalEntity` (a data struct's reads as

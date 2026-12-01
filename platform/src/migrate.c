@@ -570,7 +570,9 @@ static bool migrate(const tide_layout *from_layout, const tide_layout_world *fw,
                 tide_entity_destroy(&old.entities, e);
                 m->entities_dropped++;
             } else {
-                tide_entity_set_location(&old.entities, e, (tide_location){(uint32_t)goes[a], counts[goes[a]]++});
+                // Located by the archetype's number among the game's, which a world's own archetypes needn't start at
+                const uint32_t number = tw->archetype_numbers ? tw->archetype_numbers[goes[a]] : (uint32_t)goes[a];
+                tide_entity_set_location(&old.entities, e, (tide_location){number, counts[goes[a]]++});
             }
         }
     }
@@ -837,6 +839,8 @@ static void pack_world(packer *p, const uint32_t at, const tide_layout_world *w)
         put_array(p, a + offsetof(tide_layout_archetype, components), w->archetypes[i].components,
                   w->archetypes[i].component_count, sizeof *w->archetypes[i].components);
     }
+    put_array(p, at + offsetof(tide_layout_world, archetype_numbers), w->archetype_numbers,
+              w->archetype_numbers ? w->archetype_count : 0u, sizeof *w->archetype_numbers);
     const uint32_t tasks = put_array(p, at + offsetof(tide_layout_world, tasks), w->tasks, w->task_count, sizeof *w->tasks);
     for (uint32_t i = 0; i < w->task_count; i++) {
         put_string(p, tasks + i * (uint32_t)sizeof(tide_layout_tasks) + offsetof(tide_layout_tasks, name), w->tasks[i].name);
@@ -918,6 +922,12 @@ static bool unpack_world(uint8_t *b, const uint32_t size, tide_layout_world *w)
     for (uint32_t i = 0; i < w->archetype_count; i++) {
         tide_layout_archetype *a = &archetypes[i];
         if (!unpack_pointer(b, size, (void *)&a->components, a->component_count, sizeof *a->components)) return false;
+    }
+    // The archetypes' numbers, where the layout said them (NULL: their places)
+    uintptr_t numbers;
+    memcpy(&numbers, &w->archetype_numbers, sizeof numbers);
+    if (numbers && !unpack_pointer(b, size, (void *)&w->archetype_numbers, w->archetype_count, sizeof *w->archetype_numbers)) {
+        return false;
     }
     if (!unpack_pointer(b, size, (void *)&w->tasks, w->task_count, sizeof *w->tasks)) return false;
     tide_layout_tasks *tasks = (tide_layout_tasks *)w->tasks;

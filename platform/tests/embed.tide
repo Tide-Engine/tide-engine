@@ -78,7 +78,53 @@ input Keys
 
 event(PlayerJoined joined) Arrive()
 {
-    Spawn(Counter { marks = [4, 5, 6] }, Owner { player = joined.player });
+    Spawn(Counter { marks = [4, 5, 6] }, Owner { player = joined.player }, Mark { at = 1 });
+}
+
+// A component the match's entities and this machine's local entities both have: one section of the packet, the match's
+// rows and then the local entities' (embed_local_entities_are_shown_and_written)
+component Mark { int at = 5; }
+
+// This machine's local entities, which the other program shows (tide_embed_view_want's `local`) and writes whole
+// (tide_embed_local_value by the component's own type): S lights a spark with a child of its own, D puts the last out
+component Spark
+{
+    float heat = 1;
+    string name = "spark";
+    List<int> marks;
+    Texture glow; // Of the other program's (tide_embed_local_texture): a component only local entities can have
+    int copied;
+    int2 seen;
+}
+
+local singleton Lights
+{
+    int count;
+    LocalEntity last;
+    LocalEntity child;
+}
+
+view Lighting(Devices devices, mut Lights lights)
+{
+    if (devices.keyboard.s.down)
+    {
+        lights.last = local Spawn(Spark { heat = 2, marks = [1, 2] }, Mark { at = 9 }, Transform {});
+        lights.child = local Spawn(Mark { at = 3 }, Transform {});
+        lights.child.SetParent(lights.last);
+        lights.count += 1;
+    }
+    if (devices.keyboard.d.down && lights.count > 0)
+    {
+        lights.last.Destroy();
+        lights.count -= 1;
+    }
+}
+
+// What a written spark holds, as the next frame's views see it
+view Sparking(mut local Spark spark)
+{
+    spark.copied = spark.name.length + spark.marks.count;
+    spark.seen = spark.glow.size;
 }
 
 system Count(Keys keys, mut Counter counter)

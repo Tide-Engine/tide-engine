@@ -69,6 +69,22 @@ namespace Balls
         public int counted;
     }
 
+    // On an entity of this machine's local world, which Lighting makes once: a view rule naming it shows it through a
+    // GameObject, and a script writes it whole (Painter.Kindle: TideEntity.Set), which Embering doubles into glow
+    public struct Ember : IComponent
+    {
+        public float heat;
+        public float glow;
+    }
+
+    // This machine's: the ember Lighting made, which a script finds the GameObject of (Painter.FindEmber)
+    [Local]
+    public struct Hearth : ISingleton
+    {
+        public LocalEntity ember;
+        public bool lit;
+    }
+
     public struct Bounces : ISingleton
     {
         public int count;
@@ -164,6 +180,17 @@ namespace Balls
             foreach (var tag in skin.tags) marks += tag.at;
             skin.counted = skin.title.Length + skin.words.Count + marks + skin.scores.Count + skin.ids.Count;
         }
+
+        [View]
+        static void Lighting(ref Hearth hearth)
+        {
+            if (hearth.lit) return;
+            hearth.ember = Local.Spawn(new Ember { heat = 2 });
+            hearth.lit = true;
+        }
+
+        [View]
+        static void Embering([Local] ref Ember ember) => ember.glow = ember.heat * 2;
 
         [View]
         static void DrawPlayers(in Body body, in Owner owner, in Session session)

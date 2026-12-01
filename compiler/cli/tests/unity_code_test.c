@@ -628,6 +628,78 @@ TIDE_TEST(unity_code_records_what_became_of_names)
     sys_remove_tree(project);
 }
 
+static int occurrences(const char *text, const char *part)
+{
+    int n = 0;
+    for (const char *at = text ? strstr(text, part) : NULL; at; at = strstr(at + 1, part)) n++;
+    return n;
+}
+
+// The Sample's Spark, a component its local entities have (the schema's placement of it, "of" its component): one data
+// struct and one class of it, the placement nothing of the package's, and a Put, which a script's TideEntity.Set writes
+// a local entity's Spark with whole; a LocalEntity field (Sparks.first) read and written as its two words. And a
+// namespace's folder of components keeps the .meta Unity gave the folder, where a folder with none of the game's
+// components left loses its.
+TIDE_TEST(unity_code_writes_a_local_entitys_component_whole)
+{
+    const char *base = sys_env("TEMP") ? sys_env("TEMP") : sys_env("TMPDIR") ? sys_env("TMPDIR") : "/tmp";
+    char dir[1024], path[1024];
+    snprintf(dir, sizeof dir, "%s/tide_unity_placement_test", base);
+    sys_remove_tree(dir);
+    TIDE_REQUIRE(sys_mkdirs(dir));
+    snprintf(path, sizeof path, "%s/schema.json", TIDE_UNITY_SAMPLE_PACKAGE);
+    size_t size = 0;
+    char *schema = sys_read_file(path, &size);
+    TIDE_REQUIRE(schema != NULL);
+    TIDE_REQUIRE(strstr(schema, "{\"name\":\"Spark\",\"kind\":\"placement\"") != NULL);
+    // Spinner in a namespace of its own, whose folder Unity gives a .meta
+    char *named = strstr(schema, "{\"name\":\"Spinner\",\"kind\":\"component\"");
+    TIDE_REQUIRE(named != NULL);
+    const size_t at = (size_t)(named - schema) + strlen("{\"name\":\"");
+    char *moved = malloc(size + 8);
+    TIDE_REQUIRE(moved != NULL);
+    memcpy(moved, schema, at);
+    memcpy(moved + at, "Ns.", 3);
+    memcpy(moved + at + 3, schema + at, size - at + 1);
+    free(schema);
+    static const char outline[] =
+        "{\"declarations\": [\n"
+        "  {\"kind\": \"component\", \"name\": \"Spark\", \"file\": \"Tide/Bounce.tide\", \"line\": 1, \"column\": 1},\n"
+        "  {\"kind\": \"singleton\", \"name\": \"Sparks\", \"local\": true, \"file\": \"Tide/Bounce.tide\", \"line\": 9, \"column\": 1}\n"
+        "]}\n";
+    TIDE_REQUIRE(unity_code_write(dir, moved, outline, NULL, 0));
+    snprintf(path, sizeof path, "%s/TideGameData.cs", dir);
+    char *data = sys_read_file(path, &size);
+    TIDE_REQUIRE(data != NULL);
+    TIDE_CHECK(occurrences(data, "public partial struct Spark : global::Tide.IComponent") == 1);
+    TIDE_CHECK(strstr(data, "Put") && strstr(data, "(in global::Tide.Game.Spark value, byte* into, global::Tide.Unity.TideLocalWriter writer)"));
+    TIDE_CHECK(strstr(data, "into.first = new global::Tide.LocalEntity(v->first.birth, v->first.lineage);") != NULL);
+    TIDE_CHECK(strstr(data, "= new global::Tide.Unity.TideEntityId { birth = value.first.birth, lineage = value.first.lineage };") != NULL);
+    free(data);
+    snprintf(path, sizeof path, "%s/TideGame.cs", dir);
+    char *types = sys_read_file(path, &size);
+    TIDE_REQUIRE(types != NULL);
+    TIDE_CHECK(strstr(types, "TideTypes.DataWrites<global::Tide.Game.Spark>(global::Tide.Authoring.TideGameData.Put") != NULL);
+    TIDE_CHECK(!strstr(types, "placement") && !strstr(types, "Spark_"));
+    TIDE_CHECK(occurrences(types, "partial struct Transform") == 1); // Transform's placement isn't a second
+    free(types);
+    snprintf(path, sizeof path, "%s/Components/Spark.cs", dir);
+    TIDE_CHECK(sys_exists(path));
+    // The folders' metas: Ns holds Spinner, Gone holds nothing of the game's
+    snprintf(path, sizeof path, "%s/Components/Ns/Spinner.cs", dir);
+    TIDE_REQUIRE(sys_exists(path));
+    char ns_meta[1024], gone_meta[1024];
+    snprintf(ns_meta, sizeof ns_meta, "%s/Components/Ns.meta", dir);
+    snprintf(gone_meta, sizeof gone_meta, "%s/Components/Gone.meta", dir);
+    TIDE_REQUIRE(sys_write_text(ns_meta, "fileFormatVersion: 2\nguid: 0123456789abcdef0123456789abcdef\n"));
+    TIDE_REQUIRE(sys_write_text(gone_meta, "fileFormatVersion: 2\nguid: fedcba9876543210fedcba9876543210\n"));
+    TIDE_REQUIRE(unity_code_write(dir, moved, outline, NULL, 0));
+    TIDE_CHECK(sys_exists(ns_meta));
+    TIDE_CHECK(!sys_exists(gone_meta));
+    free(moved);
+    sys_remove_tree(dir);
+}
+
 TIDE_TEST(unity_code_guid_is_the_names)
 {
     char a[33], b[33];

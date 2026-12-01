@@ -5152,10 +5152,11 @@ static const char unity_web_asset_exports[] =
 // characters
 static const char unity_web_read_exports[] =
     "\n"
-    "// What the page reads of the match: `types` bits at `bits` (tide_unity_buffer's, so aligned), or none for everything\n"
-    "TIDE_UNITY_EXPORT(tide_unity_view_want) void tide_unity_view_want(const void *bits, uint32_t types)\n"
+    "// What the page reads of the match: `types` bits at `bits` (tide_unity_buffer's, so aligned), or none for everything;\n"
+    "// as many again after them, the local entities it shows\n"
+    "TIDE_UNITY_EXPORT(tide_unity_view_want) void tide_unity_view_want(const uint64_t *bits, uint32_t types)\n"
     "{\n"
-    "    tide_embed_view_want(unity_embed, bits, types);\n"
+    "    tide_embed_view_want(unity_embed, bits, types, bits ? bits + (types + 63u) / 64u : NULL);\n"
     "}\n"
     "TIDE_UNITY_EXPORT(tide_unity_view_again) int tide_unity_view_again(void) { return tide_embed_view_again(unity_embed); }\n";
 

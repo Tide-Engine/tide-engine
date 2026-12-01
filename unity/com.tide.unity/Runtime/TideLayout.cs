@@ -312,7 +312,7 @@ namespace Tide.Unity
             { "bool", 1 }, { "byte", 1 }, { "int", 4 }, { "long", 8 }, { "float", 4 }, { "double", 8 }, { "PlayerID", 4 },
             { "float2", 8 }, { "float3", 12 }, { "float4", 16 }, { "int2", 8 }, { "int3", 12 }, { "int4", 16 },
             { "double2", 16 }, { "double3", 24 }, { "double4", 32 }, { "quaternion", 16 }, { "Color", 16 }, { "Rect", 16 },
-            { "float2x2", 16 }, { "float3x3", 36 }, { "float4x4", 64 }, { "Entity", 16 },
+            { "float2x2", 16 }, { "float3x3", 36 }, { "float4x4", 64 }, { "Entity", 16 }, { "LocalEntity", 16 },
         };
 
         // What reads a value of `cs` that Tide has as `tide`, or null for none; `element` a list's element size the

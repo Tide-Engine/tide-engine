@@ -1832,7 +1832,7 @@ namespace Tide.Authoring
             return into;
         }
 
-        internal static global::Tide.Game.Box3D.Physics Read61(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.Physics had)
+        internal static global::Tide.Game.Box3D.Physics Read63(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.Physics had)
         {
             var v = (global::Tide.Authoring.Box3D.Physics.Value*)bytes;
             var into = had;
@@ -1873,7 +1873,7 @@ namespace Tide.Authoring
             return into;
         }
 
-        internal static global::Tide.Game.Box3D.Touched Read73(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.Touched had)
+        internal static global::Tide.Game.Box3D.Touched Read76(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.Touched had)
         {
             var v = (global::Tide.Authoring.Box3D.Touched.Value*)bytes;
             var into = had;
@@ -1883,7 +1883,7 @@ namespace Tide.Authoring
             return into;
         }
 
-        internal static global::Tide.Game.Box3D.Parted Read74(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.Parted had)
+        internal static global::Tide.Game.Box3D.Parted Read77(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.Parted had)
         {
             var v = (global::Tide.Authoring.Box3D.Parted.Value*)bytes;
             var into = had;
@@ -1893,7 +1893,7 @@ namespace Tide.Authoring
             return into;
         }
 
-        internal static global::Tide.Game.Box3D.Hit Read75(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.Hit had)
+        internal static global::Tide.Game.Box3D.Hit Read78(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.Hit had)
         {
             var v = (global::Tide.Authoring.Box3D.Hit.Value*)bytes;
             var into = had;

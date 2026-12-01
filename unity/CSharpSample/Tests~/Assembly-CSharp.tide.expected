@@ -37,6 +37,18 @@ namespace Balls
         int counted;
     }
 
+    component Ember
+    {
+        float heat;
+        float glow;
+    }
+
+    local singleton Hearth
+    {
+        LocalEntity ember;
+        bool lit;
+    }
+
     singleton Bounces
     {
         int count;
@@ -131,6 +143,18 @@ namespace Balls
         mut var marks = 0;
         foreach (var tag in skin.tags) marks += tag.at;
         skin.counted = skin.title.length + skin.words.count + marks + skin.scores.count + skin.ids.count;
+    }
+
+    view Lighting(mut Hearth hearth)
+    {
+        if (hearth.lit) return;
+        hearth.ember = local Spawn(Ember { heat = 2 });
+        hearth.lit = true;
+    }
+
+    view Embering(mut local Ember ember)
+    {
+        ember.glow = ember.heat * 2;
     }
 
     view DrawPlayers(Body body, Owner owner, Session session)

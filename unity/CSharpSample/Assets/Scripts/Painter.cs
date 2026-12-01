@@ -90,6 +90,32 @@ namespace Balls
             counted = TideRunner.Current.Get<Skin>().counted;
         }
 
+        public bool kindled;
+        public float heat, glow;
+        public GameObject emberShown;
+
+        // A local entity's component, written whole: this machine's, all of it, which Embering doubles into glow
+        public void Kindle(TideEntity ember)
+        {
+            var value = ember.Get<Ember>();
+            value.heat = 3;
+            kindled = ember.Set(value);
+        }
+
+        public void ReadEmber(TideEntity ember)
+        {
+            var value = ember.Get<Ember>();
+            heat = value.heat;
+            glow = value.glow;
+        }
+
+        // The GameObject the ember shows through, found by the LocalEntity the Hearth singleton holds
+        public void FindEmber()
+        {
+            var runner = TideRunner.Current;
+            emberShown = runner.GameObjectOf(runner.Get<Hearth>().ember);
+        }
+
         // What the match and Tide's views have of it now
         public void ReadBack(TideEntity entity)
         {

@@ -12,7 +12,9 @@ namespace Balls
     // says in its log whether the match of the game written in C# runs (a ball moving with its default radius), this
     // machine's player joined it (its own entity, steered right by a held D), a command called from plain C#
     // (TideCommands.Toss) tossed a ball the player's Thrower keeps, and Box3D's crate fell, its height kept in the .tide
-    // file's Glow by a system of the game's C#, all read through the game's structs; then quits (1 if not).
+    // file's Glow by a system of the game's C#, all read through the game's structs, and the ember of this machine's
+    // local world showed through a view rule's GameObject, found by its LocalEntity and written whole; then quits (1 if
+    // not).
     public sealed class CSharpSmoke : MonoBehaviour
     {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -27,6 +29,9 @@ namespace Balls
         IEnumerator Start()
         {
             var deadline = UnityEngine.Time.realtimeSinceStartup + 30f;
+            // Lighting's ember, this machine's local entity, through a rule of this script's
+            var emberLook = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            TideRunner.Current?.views.Add(new TideViewRule { match = "Balls.Ember", prefab = emberLook });
             TideEntity ball = null, player = null;
             while (UnityEngine.Time.realtimeSinceStartup < deadline && ((ball = Find(false)) == null || (player = Find(true)) == null)) yield return null;
             var runner = TideRunner.Current;
@@ -71,6 +76,16 @@ namespace Balls
                 ids = new HashSet<int> { 3 },
             };
             var set = ball != null && ball.Set(look) && runner != null && runner.Set(skin);
+            // The ember: its GameObject by the LocalEntity Hearth holds, and its component written whole
+            var emberShown = runner != null ? runner.GameObjectOf(runner.Get<Hearth>().ember) : null;
+            var ember = emberShown != null ? emberShown.GetComponent<TideEntity>() : null;
+            var kindled = false;
+            if (ember != null)
+            {
+                var value = ember.Get<Ember>();
+                value.heat = 3;
+                kindled = ember.Set(value);
+            }
             var back = runner != null ? runner.Get<Skin>() : default;
             var held = back.title == "smoke" && back.tags != null && back.tags.Count == 1 && back.tags[0].name == "tag" && back.scores != null &&
                        back.scores.ContainsKey("k");
@@ -81,12 +96,15 @@ namespace Balls
             var seen = runner != null ? runner.Get<Skin>().seen.x : 0;
             var counted = runner != null ? runner.Get<Skin>().counted : 0;
             var wrote = set && Mathf.Approximately(drawn, 0.25f) && seen == 2 && held && counted == 10;
+            var glowed = ember != null && ember.Showing ? ember.Get<Ember>().glow : 0f;
+            var local = ember != null && ember.Local && kindled && Mathf.Approximately(glowed, 6f);
             var ok = runner != null && runner.Running && moved && Mathf.Approximately(now.radius, 20f) && player != null && player.Mine &&
-                     Mathf.Approximately(mine.radius, 16f) && Mathf.Approximately(mine.velocity.x, 250f) && tossed && dropped && told > 0 && wrote;
+                     Mathf.Approximately(mine.radius, 16f) && Mathf.Approximately(mine.velocity.x, 250f) && tossed && dropped && told > 0 && wrote &&
+                     local;
             UnityEngine.Debug.Log($"Tide C# smoke: running {runner != null && runner.Running}, ball {now.position:F1} radius {now.radius} moved {moved}, " +
                                   $"player mine {player != null && player.Mine} radius {mine.radius} velocity {mine.velocity:F1}, tossed {thrower.tossed}, " +
                                   $"crate at {fell:F2} glow {glow:F2}, bounces heard verified {told}, written: shade drawn {drawn} texture seen {seen} " +
-                                  $"text and containers read back {held} counted {counted}: " +
+                                  $"text and containers read back {held} counted {counted}, local entity shown {ember != null} written {kindled} glow {glowed}: " +
                                   $"{(ok ? "PASS" : "FAIL")}");
             Application.Quit(ok ? 0 : 1);
         }

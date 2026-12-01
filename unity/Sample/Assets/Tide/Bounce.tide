@@ -212,6 +212,42 @@ view Noting(mut Notes notes, Badge badge)
     }
 }
 
+// This machine's local entities, which a view rule naming Spark shows through GameObjects as the match's entities are
+// (LocalTests): Lighting lights one as this machine starts, and Sparking copies what a script writes of it (TideEntity.Set,
+// all of it this machine's) and puts it out when a script says
+component Spark
+{
+    float heat = 1;
+    string label = "spark";
+    List<int> beats;
+    Texture image; // One of Unity's, which a script hands over by Set: a component only local entities can have
+    int copied;    // What Sparking reads of label and beats
+    int2 imageSize;
+    bool done;     // Set by a script: Sparking puts it out
+}
+
+local singleton Sparks
+{
+    LocalEntity first; // Which a script finds the GameObject of (runner.GameObjectOf)
+    int lit;
+}
+
+view Lighting(mut Sparks sparks)
+{
+    if (sparks.lit == 0)
+    {
+        sparks.first = local Spawn(Spark { heat = 2, beats = [1, 2] }, Transform { localPosition = float3(0, 3, 0) });
+        sparks.lit = 1;
+    }
+}
+
+view Sparking(mut local Spark spark)
+{
+    spark.copied = spark.label.length + spark.beats.count;
+    spark.imageSize = spark.image.size;
+    if (spark.done) this.Destroy();
+}
+
 // A ball hitting the floor: C# hears it as local handlers do (TideRunner.On, OnVerified, the ball's TideEntity.On)
 event Bounced
 {

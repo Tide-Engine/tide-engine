@@ -239,12 +239,149 @@ static bool embed_component_kept(const gen *g, const int c)
     return false;
 }
 
+// Component `c`'s local placement, which this machine's local entities keep it as (the checker's component_placement:
+// a component of its own in the layout, of the same value), where any local archetype keeps it: its index among the
+// components, or -1
+static int embed_placement(const gen *g, const int c)
+{
+    const decl *d = g->prog->components.items[c];
+    if (d->placement_of || !d->local_placement) return -1;
+    const int p = d->local_placement->index;
+    for (int a = 0; a < g->prog->archetypes.count; a++) {
+        if (arch_local(g, a) && arch_stores(g, a, p)) return p;
+    }
+    return -1;
+}
+
+// Whether the packet carries component `c`: the match's entities keep it, or this machine's local entities do
+static bool embed_component_carried(const gen *g, const int c)
+{
+    return embed_component_kept(g, c) || embed_placement(g, c) >= 0;
+}
+
 // Whether the schema lists component `c` as one: every match component the game declares, whether or not an
-// entity has it yet, as an editor can give it to one (a Unity prefab's TideEntity), which then has it
+// entity has it yet, as an editor can give it to one (a Unity prefab's TideEntity), which then has it; and one only
+// local entities have
 static bool embed_component_listed(const gen *g, const int c)
 {
     const decl *d = g->prog->components.items[c];
-    return embed_component_kept(g, c) || (!d->is_local && !d->builtin && !d->placement_of && d->unit);
+    return embed_component_carried(g, c) || (!d->is_local && !d->builtin && !d->placement_of && d->unit);
+}
+
+// Whether the packet may carry local archetype `a`'s entities: it keeps a component's local placement, which another
+// program shows local entities by (tide_packet.shown_local, by the component's own type)
+static bool embed_local_archetype(const gen *g, const int a)
+{
+    if (!arch_local(g, a)) return false;
+    for (int c = 0; c < g->prog->components.count; c++) {
+        const decl *d = g->prog->components.items[c];
+        if (d->placement_of && arch_stores(g, a, c)) return true;
+    }
+    return false;
+}
+
+// Whether the packet shows any local entity: the game's local archetypes keep a placed component
+static bool embed_any_local(const gen *g)
+{
+    for (int a = 0; a < g->prog->archetypes.count; a++) {
+        if (embed_local_archetype(g, a)) return true;
+    }
+    return false;
+}
+
+// The test of whether the packet shows local archetype `a`'s entities, as C: any of its placed components the other
+// program shows local entities by. With `row`, the row `i`'s, its sparse components where it has them; else the
+// archetype's, for any row (a sparse one counting as had)
+static void embed_local_shown(gen *g, sb *o, const int a, const bool row)
+{
+    const program *prog = g->prog;
+    const layout_decls types = layout_types(prog);
+    int said = 0;
+    for (int c = 0; c < prog->components.count; c++) {
+        const decl *d = prog->components.items[c];
+        if (!d->placement_of || !arch_stores(g, a, c)) continue;
+        const int type = layout_index(&types, d->placement_of);
+        if (type < 0) continue;
+        if (row && comp_sparse(g, c)) {
+            sb_printf(o, "%s(%s && tide_packet_shows_local(out, %du))", said++ ? " || " : "", presence_cell(g, "l", a, c, "i", false), type);
+        } else {
+            sb_printf(o, "%stide_packet_shows_local(out, %du)", said++ ? " || " : "", type);
+        }
+    }
+    if (!said) sb_put(o, "false");
+}
+
+// This machine's local entities the other program shows (tide_packet.shown_local) into the packet's entities, after
+// the match's: each flagged local, with its own place map (tide_packet_local_place). Its parents once they all have
+// their places. `indent` the code's.
+static void gen_embed_local_entities(gen *g, const char *indent)
+{
+    const program *prog = g->prog;
+    sb *o = &g->c;
+    if (!embed_any_local(g)) return;
+    sb_printf(o, "%s// This machine's local entities the other program shows: theirs is the local world's namespace\n"
+                 "%sconst uint32_t local_from = n;\n%s(void)local_from;\n", indent, indent, indent);
+    for (int a = 0; a < prog->archetypes.count; a++) {
+        if (!embed_local_archetype(g, a)) continue;
+        bool sparse = false;
+        for (int c = 0; c < prog->components.count; c++) {
+            sparse |= prog->components.items[c]->placement_of && arch_stores(g, a, c) && comp_sparse(g, c);
+        }
+        sb_printf(o, "%sif (tide_lshow%d) {\n%s    for (uint32_t i = 0; i < l->%s.count; i++) {\n", indent, a, indent, arch_name(g, a));
+        sb_printf(o, "%s        if (tide_row_gone(%s)) continue;\n", indent, arch_cell(g, "l", a, 0, "tide_entity", "i", false));
+        if (sparse) {
+            sb_printf(o, "%s        if (!(", indent);
+            embed_local_shown(g, o, a, true);
+            sb_put(o, ")) continue;\n");
+        }
+        sb_printf(o, "%s        const tide_entity e = *%s;\n", indent, arch_cell(g, "l", a, 0, "tide_entity", "i", false));
+        sb_printf(o, "%s        const uint32_t row[8] = {(uint32_t)e.birth, (uint32_t)(e.birth >> 32), (uint32_t)e.lineage, (uint32_t)(e.lineage >> 32),\n"
+                     "%s                                 TIDE_PACKET_LOCAL_ENTITY, TIDE_PACKET_NONE, TIDE_PACKET_NONE, tide_entity_born(&l->entities, e)};\n"
+                     "%s        memcpy(tide_packet_grow(out, TIDE_PACKET_ENTITY, false), row, sizeof row);\n"
+                     "%s        tide_packet_local_place(out, e, n);\n%s        n++;\n%s    }\n%s}\n",
+                  indent, indent, indent, indent, indent, indent, indent);
+    }
+    if (prog->hierarchy[1]) { // Parents, of the local world's, now every shown one has its place
+        sb_printf(o, "%sfor (uint32_t k = local_from; k < n; k++) {\n"
+                     "%s    uint32_t row[8];\n%s    uint8_t *at = out->bytes + TIDE_PACKET_HEADER + (size_t)k * TIDE_PACKET_ENTITY;\n"
+                     "%s    memcpy(row, at, sizeof row);\n"
+                     "%s    const tide_entity parent = tide_local_parent_of(l, (tide_entity){(uint64_t)row[0] | (uint64_t)row[1] << 32, (uint64_t)row[2] | (uint64_t)row[3] << 32});\n"
+                     "%s    row[6] = tide_packet_find_local(out, parent);\n%s    memcpy(at, row, sizeof row);\n%s}\n",
+                  indent, indent, indent, indent, indent, indent, indent, indent);
+    }
+}
+
+// Whether each local archetype's entities are shown, for gen_embed_local_entities and gen_embed_local_rows
+static void gen_embed_local_shows(gen *g, const char *indent)
+{
+    sb *o = &g->c;
+    for (int a = 0; a < g->prog->archetypes.count; a++) {
+        if (!embed_local_archetype(g, a)) continue;
+        sb_printf(o, "%sconst bool tide_lshow%d = ", indent, a);
+        embed_local_shown(g, o, a, false);
+        sb_printf(o, ";\n%s(void)tide_lshow%d;\n", indent, a);
+    }
+}
+
+// For each row of a shown local entity with placement `p` (a component's on local entities): `body`, with `e` the
+// entity, `place` its place among the packet's, and TIDE_EMBED_ROW its value
+static void gen_embed_local_rows(gen *g, const int p, const char *body)
+{
+    sb *o = &g->c;
+    for (int a = 0; a < g->prog->archetypes.count; a++) {
+        if (!embed_local_archetype(g, a) || !arch_stores(g, a, p)) continue;
+        sb_printf(o, "        if (tide_lshow%d) for (uint32_t i = 0; i < l->%s.count; i++) {\n", a, arch_name(g, a));
+        sb_printf(o, "            if (tide_row_gone(%s)) continue;\n", arch_cell(g, "l", a, 0, "tide_entity", "i", false));
+        if (comp_sparse(g, p)) sb_printf(o, "            if (!%s) continue;\n", presence_cell(g, "l", a, p, "i", false));
+        sb_printf(o, "            const tide_entity e = *%s;\n"
+                     "            const uint32_t place = tide_packet_find_local(out, e);\n"
+                     "            if (place == TIDE_PACKET_NONE) continue; // Not shown\n",
+                  arch_cell(g, "l", a, 0, "tide_entity", "i", false));
+        sb_printf(o, "#define TIDE_EMBED_ROW tide_row_%s(&l->%s, %s, %d, i)\n", type_cname(g->prog->components.items[p]), arch_name(g, a),
+                  arch_columns(g, a), arch_column(g, a, p));
+        sb_put(o, body);
+        sb_put(o, "#undef TIDE_EMBED_ROW\n        }\n");
+    }
 }
 
 // For each of the match's rows that have component `c`: `body`, with `e` the
@@ -384,25 +521,26 @@ static void gen_embed_heard(gen *g)
               "    tide_embed_heard_taken = true;\n}\n\n");
 }
 
+// Whether the game has local singletons another program reads
+static bool embed_any_local_singleton(const program *prog)
+{
+    const layout_decls types = layout_types(prog);
+    for (int i = 0; i < prog->singletons.count; i++) {
+        if (layout_index(&types, prog->singletons.items[i]) >= 0 && prog->singletons.items[i]->is_local) return true;
+    }
+    return false;
+}
+
 // This machine's local singletons into the view packet, as they are, for the other program to read as any singleton (a
-// SINGLETON section of the local singleton's type). `alone`: outside a match, where the local world's heap is the
-// only one their text is read from, and the local state may be none.
-static void gen_packet_local_singletons(gen *g, const bool alone)
+// SINGLETON section of the local singleton's type), at `indent`.
+static void gen_packet_local_singletons(gen *g, const char *indent)
 {
     const program *prog = g->prog;
     sb *o = &g->c;
     const layout_decls types = layout_types(prog);
-    const char *indent = alone ? "            " : "    ";
-    bool any = false;
     for (int i = 0; i < prog->singletons.count; i++) {
         const decl *d = prog->singletons.items[i];
         if (layout_index(&types, d) < 0 || !d->is_local) continue;
-        if (alone && !any) {
-            sb_put(o, "        if (l) {\n");
-            if (world_heap(prog, true)) sb_put(o, "            tide_text_use(NULL, (tide_heaps *)(uintptr_t)&l->heap);\n");
-            sb_put(o, "            const uint64_t mark = tide_scratch_mark();\n");
-        }
-        any = true;
         const char *name = type_cname(d);
         sb_printf(o, "%sif (tide_packet_wants(out, %du)) { // %s, this machine's\n%s    %s value = l->%s;\n", indent, layout_index(&types, d),
                   name, indent, name, name);
@@ -410,7 +548,71 @@ static void gen_packet_local_singletons(gen *g, const bool alone)
         sb_printf(o, "%s    memcpy(tide_packet_section(out, TIDE_PACKET_SINGLETON, %du, 1, (uint32_t)sizeof value, NULL), &value, sizeof value);\n%s}\n",
                   indent, layout_index(&types, d), indent);
     }
-    if (alone && any) sb_put(o, "            tide_scratch_reset(mark);\n        }\n");
+}
+
+// Each component's section: its rows and values, the match's (`match`, blended as views see them) and then the shown
+// local entities' (as they are, the local placement's rows of it under the component's own type); then a match
+// component's local fields. Without `match`, outside a match: the local entities' alone.
+static void gen_embed_component_sections(gen *g, const bool match, const bool locals)
+{
+    const program *prog = g->prog;
+    sb *o = &g->c;
+    const layout_decls types = layout_types(prog);
+    for (int c = 0; c < prog->components.count; c++) {
+        const decl *d = prog->components.items[c];
+        const bool kept = match && embed_component_kept(g, c);
+        const int placed = locals ? embed_placement(g, c) : -1;
+        if (!kept && placed < 0) continue;
+        const char *name = type_cname(d);
+        // Only what the other program reads (tide_packet.wanted): the rest costs this test
+        sb_printf(o, "    if (tide_packet_wants(out, %du)) { // %s\n        uint32_t count = 0;\n", layout_index(&types, d), name);
+        if (kept) gen_embed_rows(g, c, "            count++;\n");
+        if (placed >= 0) gen_embed_local_rows(g, placed, "            (void)place;\n            count++;\n");
+        sb_printf(o, "        uint32_t *rows;\n"
+                     "        uint8_t *values = tide_packet_section(out, TIDE_PACKET_COMPONENT, %du, count, (uint32_t)sizeof(%s), &rows);\n"
+                     "        uint32_t k = 0;\n", layout_index(&types, d), name);
+        if (kept) {
+            sb body = {0};
+            sb_printf(&body, "            %s value = TIDE_EMBED_ROW;\n", name);
+            if (!d->is_local && decl_blends(d)) {
+                sb_printf(&body, "            %s before_value;\n"
+                                 "            const %s *before = previous ? tide_prev_%s(previous, w, e, &before_value) : NULL;\n",
+                          name, name, name);
+                if (blend_reads_heap(d)) sb_printf(&body, "            tide_blend_owned_%s(&value, before, alpha, previous, w);\n", name);
+                else sb_printf(&body, "            tide_blend_%s(&value, before, alpha);\n", name);
+            }
+            if (embed_has_fix(d)) sb_printf(&body, "            tide_embed_fix_%s(&value, out);\n", name);
+            sb_printf(&body, "            rows[k] = tide_packet_find_entity(out, e);\n"
+                             "            memcpy(values + (size_t)k * sizeof value, &value, sizeof value);\n            k++;\n");
+            gen_embed_rows(g, c, body.data);
+        }
+        if (placed >= 0) { // This machine's, as they are: the local world isn't blended
+            sb local_rows = {0};
+            sb_printf(&local_rows, "            %s value = TIDE_EMBED_ROW;\n", name);
+            if (embed_has_fix(d)) sb_printf(&local_rows, "            tide_embed_fix_%s(&value, out);\n", name);
+            sb_put(&local_rows, "            rows[k] = place;\n"
+                                "            memcpy(values + (size_t)k * sizeof value, &value, sizeof value);\n            k++;\n");
+            gen_embed_local_rows(g, placed, local_rows.data);
+        }
+        sb_put(o, "        (void)rows;\n        (void)values;\n        (void)k;\n    }\n");
+        if (kept && d->local_part) {
+            const decl *part = d->local_part;
+            const char *part_name = type_cname(part);
+            sb_printf(o, "    if (tide_packet_wants(out, %du)) { // %s's local fields\n        uint32_t count = 0;\n",
+                      layout_index(&types, d), name);
+            gen_embed_rows(g, c, "            count++;\n");
+            sb_printf(o, "        uint32_t *rows;\n"
+                         "        uint8_t *values = tide_packet_section(out, TIDE_PACKET_COMPONENT_LOCAL, %du, count, (uint32_t)sizeof(%s), &rows);\n"
+                         "        uint32_t k = 0;\n", layout_index(&types, part), part_name);
+            sb local_body = {0};
+            sb_printf(&local_body, "            %s value = tide_get_%s_local(l, e);\n", part_name, name);
+            if (embed_has_fix(part)) sb_printf(&local_body, "            tide_embed_fix_%s(&value, out);\n", part_name);
+            sb_put(&local_body, "            rows[k] = tide_packet_find_entity(out, e);\n"
+                                "            memcpy(values + (size_t)k * sizeof value, &value, sizeof value);\n            k++;\n");
+            gen_embed_rows(g, c, local_body.data);
+            sb_put(o, "    }\n");
+        }
+    }
 }
 
 // The view packet: what views see this frame (tide/embed_game.h says its bytes), as function `fn`. With `heard_wanted`,
@@ -433,11 +635,24 @@ static void gen_packet_view(gen *g, const char *fn, const bool heard_wanted)
                   "    if (tide_embed_heard_taken && !out->again) tide_embed_heard_drop(); // The last packet's\n");
     }
     const bool inspector = strncmp(fn, "tide_inspect", 12) == 0;
-    sb_printf(o, "    if (!w) {\n%s", heard ? "        tide_embed_heard_drop(); // Nothing's heard outside a match\n" : "");
-    // This machine's local singletons outside a match too, as local state is there before one starts and after it
-    // ends (views run on it): the other program reads them, and writes them from what they hold
-    if (!inspector) gen_packet_local_singletons(g, true);
-    sb_printf(o, "        tide_packet_end(out, 0x%016llXull, false, 0, verified_tick, 1.0f, 0);\n        return;\n    }\n",
+    // This machine's local entities a dev build's inspector has in its local packet (tide_inspect_local)
+    const bool locals = !inspector && embed_any_local(g);
+    sb_printf(o, "    if (!w) {\n%s        uint32_t n = 0;\n", heard ? "        tide_embed_heard_drop(); // Nothing's heard outside a match\n" : "");
+    // This machine's local entities and singletons outside a match too, as local state is there before one starts and
+    // after it ends (views run on it): the other program shows and reads them, and writes them from what they hold
+    if (!inspector && (locals || embed_any_local_singleton(prog))) {
+        sb_put(o, "        if (l) {\n");
+        if (world_heap(prog, true)) sb_put(o, "            tide_text_use(NULL, (tide_heaps *)(uintptr_t)&l->heap);\n");
+        sb_put(o, "            const uint64_t mark = tide_scratch_mark();\n");
+        if (locals) {
+            gen_embed_local_shows(g, "            ");
+            gen_embed_local_entities(g, "            ");
+            gen_embed_component_sections(g, false, true);
+        }
+        gen_packet_local_singletons(g, "            ");
+        sb_put(o, "            tide_scratch_reset(mark);\n        }\n");
+    }
+    sb_printf(o, "        tide_packet_end(out, 0x%016llXull, false, 0, verified_tick, 1.0f, n);\n        return;\n    }\n",
               (unsigned long long)g->game_hash);
     sb_put(o, "    if (!(alpha >= 0.0f && alpha <= 1.0f)) alpha = 1.0f;\n");
     if (heard) sb_put(o, "    tide_embed_heard_strings(out); // First, so the heard events' handles are the packet's\n");
@@ -493,53 +708,18 @@ static void gen_packet_view(gen *g, const char *fn, const bool heard_wanted)
                      "        row[6] = tide_packet_find_entity(out, parent);\n        memcpy(at, row, sizeof row);\n    }\n",
                   sharded(g) ? "view_" : "");
     }
-    // Each component's rows and values, blended as views see them; then its local fields
-    for (int c = 0; c < prog->components.count; c++) {
-        const decl *d = prog->components.items[c];
-        if (!embed_component_kept(g, c)) continue;
-        const char *name = type_cname(d);
-        // Only what the other program reads (tide_packet.wanted): the rest costs this test
-        sb_printf(o, "    if (tide_packet_wants(out, %du)) { // %s\n        uint32_t count = 0;\n", layout_index(&types, d), name);
-        gen_embed_rows(g, c, "            count++;\n");
-        sb_printf(o, "        uint32_t *rows;\n"
-                     "        uint8_t *values = tide_packet_section(out, TIDE_PACKET_COMPONENT, %du, count, (uint32_t)sizeof(%s), &rows);\n"
-                     "        uint32_t k = 0;\n", layout_index(&types, d), name);
-        sb body = {0};
-        sb_printf(&body, "            %s value = TIDE_EMBED_ROW;\n", name);
-        if (!d->is_local && decl_blends(d)) {
-            sb_printf(&body, "            %s before_value;\n"
-                             "            const %s *before = previous ? tide_prev_%s(previous, w, e, &before_value) : NULL;\n",
-                      name, name, name);
-            if (blend_reads_heap(d)) sb_printf(&body, "            tide_blend_owned_%s(&value, before, alpha, previous, w);\n", name);
-            else sb_printf(&body, "            tide_blend_%s(&value, before, alpha);\n", name);
-        }
-        if (embed_has_fix(d)) sb_printf(&body, "            tide_embed_fix_%s(&value, out);\n", name);
-        sb_printf(&body, "            rows[k] = tide_packet_find_entity(out, e);\n"
-                         "            memcpy(values + (size_t)k * sizeof value, &value, sizeof value);\n            k++;\n");
-        gen_embed_rows(g, c, body.data);
-        sb_put(o, "    }\n");
-        if (d->local_part) {
-            const decl *part = d->local_part;
-            const char *part_name = type_cname(part);
-            sb_printf(o, "    if (tide_packet_wants(out, %du)) { // %s's local fields\n        uint32_t count = 0;\n",
-                      layout_index(&types, d), name);
-            gen_embed_rows(g, c, "            count++;\n");
-            sb_printf(o, "        uint32_t *rows;\n"
-                         "        uint8_t *values = tide_packet_section(out, TIDE_PACKET_COMPONENT_LOCAL, %du, count, (uint32_t)sizeof(%s), &rows);\n"
-                         "        uint32_t k = 0;\n", layout_index(&types, part), part_name);
-            sb local_body = {0};
-            sb_printf(&local_body, "            %s value = tide_get_%s_local(l, e);\n", part_name, name);
-            if (embed_has_fix(part)) sb_printf(&local_body, "            tide_embed_fix_%s(&value, out);\n", part_name);
-            sb_put(&local_body, "            rows[k] = tide_packet_find_entity(out, e);\n"
-                                "            memcpy(values + (size_t)k * sizeof value, &value, sizeof value);\n            k++;\n");
-            gen_embed_rows(g, c, local_body.data);
-            sb_put(o, "    }\n");
-        }
+    // ...then this machine's local entities the other program shows, after them
+    if (locals) {
+        gen_embed_local_shows(g, "    ");
+        gen_embed_local_entities(g, "    ");
     }
+    // Each component's rows and values, the match's blended as views see them and the local entities' as they are; then
+    // its local fields
+    gen_embed_component_sections(g, true, locals);
     // The match's singletons, blended, and their local fields; and this machine's local singletons, as they are, for
     // the other program to read as any singleton (a SINGLETON section of the local singleton's type). A dev build's
     // inspector has them in its local packet instead (tide_inspect_local).
-    if (!inspector) gen_packet_local_singletons(g, false);
+    if (!inspector) gen_packet_local_singletons(g, "    ");
     for (int i = 0; i < prog->singletons.count; i++) {
         const decl *d = prog->singletons.items[i];
         if (layout_index(&types, d) < 0 || d->is_local) continue;
@@ -785,6 +965,12 @@ static void gen_embed_writes(gen *g)
         const decl *d = prog->singletons.items[i];
         if (d->is_local && !d->part_of && !d->builtin && embed_writable(&types, d)) vec_push(writable, d);
     }
+    // ...and the game's components local entities have, whole, by the component's own type (Tide's own, Transform's,
+    // are Tide's, as their local parts are)
+    for (int c = 0; c < prog->components.count; c++) {
+        const decl *d = prog->components.items[c];
+        if (embed_placement(g, c) >= 0 && !d->builtin && embed_writable(&types, d)) vec_push(writable, d);
+    }
     // Each writable type is made and put as a struct is, by its fields
     embed_reach r = {0};
     for (int i = 0; i < writable.count; i++) {
@@ -1001,16 +1187,23 @@ static void gen_embed_writes(gen *g)
         const char *name = type_cname(d);
         const type t = {TY_STRUCT, (decl *)d};
         const bool component = d->part_of && d->kind == DECL_COMPONENT;
+        const bool placed = !d->part_of && d->kind == DECL_COMPONENT; // A local entity's component, all of it local
         sb_printf(o, "    case %d: { // " STR_FMT "%s\n", layout_index(&types, d), STR_ARG(d->part_of ? d->part_of->qualified : d->qualified),
-                  d->part_of ? "'s local fields" : ", this machine's");
+                  d->part_of ? "'s local fields" : placed ? ", of a local entity" : ", this machine's");
         sb_printf(o, "        if (size < sizeof(%s)%s) break;\n        %s said;\n        memcpy(&said, value, sizeof said);\n"
                      "        const tide_embed_said from = {(const uint8_t *)value + sizeof said, size - (uint32_t)sizeof said};\n"
                      "        (void)from;\n        %s made = said;\n",
-                  name, component ? " || (!birth && !lineage)" : "", name, name);
+                  name, component || placed ? " || (!birth && !lineage)" : "", name, name);
         if (embed_needs_make(t)) sb_printf(o, "        ok = tide_embed_make_%s(&made, &from);\n        if (!ok) break;\n", name);
         else sb_put(o, "        ok = true;\n");
         sb cell = {0};
-        if (component) {
+        if (placed) {
+            // Its row's value, put back once it's made: a local entity that's gone, or hasn't it, writes nothing
+            const char *placement = type_cname(d->local_placement);
+            sb_printf(o, "        %s held;\n        if (!tide_load_%s(l, e, &held)) {\n            ok = false;\n            break;\n        }\n"
+                         "        %s *cell = &held;\n",
+                      name, placement, name);
+        } else if (component) {
             const char *table = fields_table(d), *columns = fields_columns(d);
             sb_printf(o, "        uint32_t row = tide_attached_find(&l->%s, %s, e);\n"
                          "        if (row == TIDE_ATTACHED_NONE) row = tide_attach_%s(l, e, 0u);\n"
@@ -1023,6 +1216,7 @@ static void gen_embed_writes(gen *g)
         }
         sb_put(&cell, "(*cell)");
         embed_put_value(o, t, cell.data, "made", "said", "        ", 0);
+        if (placed) sb_printf(o, "        (void)tide_store_%s(l, e, &held);\n", type_cname(d->local_placement));
         sb_put(o, "        break;\n    }\n");
     }
     sb_put(o, "    default:\n        break;\n    }\n    tide_scratch_reset(mark);\n    tide_text_use(was[0], was[1]);\n    return ok;\n}\n\n");
@@ -1249,6 +1443,25 @@ static void gen_embed(gen *g)
         }
         sb_put(o, "        return true;\n    }\n");
     }
+    // ...and a component's of a local entity, by the component's own type: its row's value, put back with the field
+    for (int c = 0; c < prog->components.count; c++) {
+        const decl *d = prog->components.items[c];
+        const int index = layout_index(&types, d);
+        int given = 0;
+        for (int k = 0; k < d->fields.count; k++) given += embed_given(d->fields.items[k].type);
+        if (embed_placement(g, c) < 0 || d->builtin || index < 0 || !given) continue;
+        const char *name = type_cname(d), *placement = type_cname(d->local_placement);
+        sb_printf(o, "    case %d: { // " STR_FMT ", of a local entity\n        if ((!birth && !lineage) || (", index, STR_ARG(d->qualified));
+        for (int k = 0, said = 0; k < d->fields.count; k++) {
+            const field *f = &d->fields.items[k];
+            if (!embed_given(f->type)) continue;
+            sb_printf(o, "%s(offset != offsetof(%s, %s) || size != sizeof(((%s *)0)->%s))", said++ ? " && " : "", name, field_cname(f),
+                      name, field_cname(f));
+        }
+        sb_printf(o, ")) return false;\n        %s held;\n        if (!tide_load_%s(l, e, &held)) return false;\n"
+                     "        memcpy((uint8_t *)&held + offset, value, size);\n        return tide_store_%s(l, e, &held);\n    }\n",
+                  name, placement, placement);
+    }
     // ...and a local singleton's of the game's own, which a script hands its texture whole (TideRunner.Set)
     for (int i = 0; i < prog->singletons.count; i++) {
         const decl *d = prog->singletons.items[i];
@@ -1335,6 +1548,21 @@ static void gen_embed(gen *g)
         }
         sb_put(o, "};\n");
     }
+    // The components local entities have: each one's local placement, and the component it places
+    int placements = 0;
+    for (int c = 0; c < prog->components.count; c++) placements += embed_placement(g, c) >= 0;
+    if (placements) {
+        sb_put(o, "static const int32_t tide_embed_placements[] = {");
+        for (int c = 0; c < prog->components.count; c++) {
+            const int p = embed_placement(g, c);
+            if (p >= 0) sb_printf(o, "%d, ", layout_index(&types, prog->components.items[p]));
+        }
+        sb_put(o, "};\nstatic const int32_t tide_embed_placement_of[] = {");
+        for (int c = 0; c < prog->components.count; c++) {
+            if (embed_placement(g, c) >= 0) sb_printf(o, "%d, ", layout_index(&types, prog->components.items[c]));
+        }
+        sb_put(o, "};\n");
+    }
     int prefabs = 0;
     for (int i = 0; i < prog->decls.count; i++) prefabs += prog->decls.items[i]->kind == DECL_PREFAB;
     if (prefabs) {
@@ -1380,7 +1608,7 @@ static void gen_embed(gen *g)
     sb_printf(o, "\nconst tide_embed_game tide_game_embed = {\n"
                  "    %d, %s, %s, %s,\n    %d, %s, %s,\n    %d, %s,\n    %d, %s,\n    %d, %s,\n    %d, %s,\n    %d, %s,\n"
                  "    tide_embed_view, tide_embed_command, tide_embed_start, tide_embed_schema, tide_embed_defaults,\n"
-                 "    %d, %s,\n    tide_embed_set_local,\n    tide_embed_write_local,\n};\n",
+                 "    %d, %s,\n    tide_embed_set_local,\n    tide_embed_write_local,\n    %d, %s, %s,\n};\n",
               components, components ? "tide_embed_components" : "NULL", components ? "tide_embed_component_locals" : "NULL",
               components ? "tide_embed_component_scenes" : "NULL",
               singletons, singletons ? "tide_embed_singletons" : "NULL", singletons ? "tide_embed_singleton_locals" : "NULL",
@@ -1388,5 +1616,6 @@ static void gen_embed(gen *g)
               prog->start_scenes.count, prog->start_scenes.count ? "tide_embed_scenes" : "NULL",
               prefabs, prefabs ? "tide_embed_prefabs" : "NULL",
               fields, fields ? "tide_embed_fields" : "NULL",
-              extras.count, extras.count ? "tide_embed_extra_types" : "NULL", events, events ? "tide_embed_events" : "NULL");
+              extras.count, extras.count ? "tide_embed_extra_types" : "NULL", events, events ? "tide_embed_events" : "NULL",
+              placements, placements ? "tide_embed_placements" : "NULL", placements ? "tide_embed_placement_of" : "NULL");
 }

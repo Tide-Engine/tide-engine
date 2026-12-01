@@ -29358,6 +29358,12 @@ static void gen_layout_world(gen *g, const layout_decls *types, const bool local
             else sb_put(o, "0, NULL},\n");
         }
         sb_put(o, "};\n\n");
+        // ...and their numbers among the game's, which entities' locations name (the two worlds' interleave)
+        sb_printf(o, "static const uint32_t tide_layout_%s_numbers[] = {", side);
+        for (int a = 0; a < prog->archetypes.count; a++) {
+            if (arch_local(g, a) == local) sb_printf(o, "%d, ", a);
+        }
+        sb_put(o, "};\n\n");
     }
 
     // Its tables of tasks, named for their code and their frames' layout
@@ -29418,7 +29424,9 @@ static void gen_layout_world(gen *g, const layout_decls *types, const bool local
     const int resident_count = local ? 0 : resident_fields(prog, residents, RESIDENTS_MOST);
     if (resident_count) sb_printf(o, "%d, tide_layout_match_residents, ", resident_count);
     else sb_put(o, "0, NULL, ");
-    sb_put(o, local ? "0, 0, 0, 0}\n\n" : "offsetof(tide_world, tide_identity_clock), offsetof(tide_world, tide_lifecycle_occurrences), TIDE_GAME_PLAYERS, offsetof(tide_world, tide_main_occurrence)}\n\n");
+    sb_put(o, local ? "0, 0, 0, 0, " : "offsetof(tide_world, tide_identity_clock), offsetof(tide_world, tide_lifecycle_occurrences), TIDE_GAME_PLAYERS, offsetof(tide_world, tide_main_occurrence), ");
+    if (archetypes) sb_printf(o, "tide_layout_%s_numbers}\n\n", side);
+    else sb_put(o, "NULL}\n\n");
 }
 
 static void gen_layout(gen *g)

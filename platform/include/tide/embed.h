@@ -23,7 +23,7 @@ typedef struct tide_embed tide_embed;
 
 // What another language binds against: a change to anything here that it lays
 // out or calls changes the number, and tide_embed_abi says it.
-#define TIDE_EMBED_ABI 31u
+#define TIDE_EMBED_ABI 32u
 uint32_t tide_embed_abi(void);
 
 typedef struct tide_embed_desc {
@@ -131,7 +131,10 @@ const uint8_t *tide_embed_view(const tide_embed *e, uint32_t *size);
 // read isn't kept. The entities are always there, and so is any type past `types`. NULL or 0 types: everything,
 // as before the first call. It's of the build running: a build laid out otherwise coming in (its types are numbered
 // anew) brings everything back until this is called for it.
-void tide_embed_view_want(tide_embed *e, const uint64_t *bits, uint32_t types);
+// `local`, as many bits, says which of this machine's local entities the packet carries, after the match's: those
+// that have a component whose bit is set (the other program shows them, as a Unity view rule naming the component
+// does), each with the components `bits` says, in, and outside, a match. NULL: none, as before the first call.
+void tide_embed_view_want(tide_embed *e, const uint64_t *bits, uint32_t types, const uint64_t *local);
 
 // Writes the last frame's view packet again, with what's read now: the same worlds, entities in the same places and
 // events, so the other program can ask for a type the moment something of its reads it for the first time, without
@@ -349,7 +352,7 @@ bool tide_embed_command(tide_embed *e, uint32_t type, uint64_t target_birth, uin
 // An image of the other program's own (a texture Unity imported) into a Texture field of the game's local state, for
 // its views to draw with: local fields alone, as the match holds no rendering resource. `type` is the schema's type
 // of the local fields (a component's, with the entity `birth`/`lineage` whose they are, or a singleton's, with
-// zeros) and `offset` the field's place in it. `image` is the number the other program knows the image by, from 1,
+// zeros; or a component of the local entity `birth`/`lineage`, by its own type) and `offset` the field's place in it. `image` is the number the other program knows the image by, from 1,
 // which TIDE_EMBED_RENDER_EXTERNAL then names wherever it's drawn, with nothing of it copied; `width` and `height`
 // are its pixels, which the game's `texture.size` reads; `filter` and `wrap` (tide_filter, tide_wrap) are how it's
 // sampled where a draw doesn't say. An `image` of 0 gives the field no texture. The field keeps what it's given
@@ -367,11 +370,14 @@ bool tide_embed_local_object(tide_embed *e, uint32_t type, uint32_t offset, uint
 
 // A value of the other program's into the game's local state, as its local code would write it: the whole of the
 // local fields `type` (the schema's: a match component's, of the entity `birth`/`lineage`, or a match singleton's,
-// with zeros), or of one of the game's local singletons (its own type, zeros). `value` is laid out as the view
-// packet lays that type out, `size` bytes with its text and containers after it as a command's are, each field
+// with zeros), of one of the game's local singletons (its own type, zeros), or of a component of the local entity
+// `birth`/`lineage` (the component's own type: all of a local entity's fields are local). `value` is laid out as the
+// view packet lays that type out, `size` bytes with its text and containers after it as a command's are, each field
 // holding its entry's place + 1, 0 for empty, or 0xFFFFFFFF to leave the field as it is (tide/embed_game.h,
 // write_local, says the rest). The views of the next frame see it; a tick shown again by time travel has the local
-// state its own views made, so it's written there too while one is shown, and not kept for later ones. Fields that
+// state its own views made, so it's written there too while one is shown, and not kept for later ones. A local
+// entity is the one the last view packet carried: of the local state the frame showed (time travel's own, while it
+// shows another tick), and of that one alone, as each local state's entities are its own. Fields that
 // hold Tide's rendering resources keep theirs (tide_embed_local_texture gives a Texture). False, with nothing
 // written, for what isn't such local state or isn't laid out as it says, outside a running game, or for a game
 // built without tidec's --embed.

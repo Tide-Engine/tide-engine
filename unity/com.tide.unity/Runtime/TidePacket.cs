@@ -7,7 +7,7 @@ namespace Tide.Unity
     // What a section of a view packet holds (tide/embed.h, the view packet).
     public enum TideSectionKind : uint
     {
-        Component = 1,      // Rows (indices into the entities), then their values
+        Component = 1,      // Rows (indices into the entities), then their values: the match's, then local entities'
         Singleton = 2,      // One value
         ComponentLocal = 3, // A match component's local fields: rows, then values
         SingletonLocal = 4, // A match singleton's local fields: one value
@@ -43,6 +43,9 @@ namespace Tide.Unity
 
         public bool Mine => (Flags & 1u) != 0;  // This machine owns it
         public bool Owned => (Flags & 2u) != 0; // Some player owns it
+        // One of this machine's local entities (a view rule shows it), after the match's: its Birth and Lineage are the
+        // local world's, a namespace of their own, and its parent is a local entity
+        public bool Local => (Flags & 4u) != 0;
         public bool HasPrefab => Prefab != uint.MaxValue;
         public bool HasParent => Parent != uint.MaxValue;
         public TideEntityId Id => new TideEntityId { birth = Birth, lineage = Lineage };
@@ -54,7 +57,7 @@ namespace Tide.Unity
     public sealed unsafe class TidePacket
     {
         public const uint Magic = 0x56444954; // "TIDV"
-        public const uint Version = 5;
+        public const uint Version = 6;
         const int HeaderSize = 48;
         const int EntitySize = 32;
         const int SectionHeaderSize = 24;

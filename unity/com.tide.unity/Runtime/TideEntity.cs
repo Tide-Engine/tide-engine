@@ -46,6 +46,11 @@ namespace Tide.Unity
 
         public bool Mine => Entity.Mine;
 
+        // Whether it shows one of this machine's local entities (a view rule's), not the match's: all of its components
+        // are this machine's, which Set writes whole; no command goes to it, and no match event is sent to it. Mine is
+        // false, as no player owns one.
+        public bool Local => Entity.Local;
+
         // Whether it shows an entity of this frame's packet (false once the entity's gone)
         public bool Showing => Runner != null && Row >= 0;
 
@@ -85,8 +90,9 @@ namespace Tide.Unity
         // Writes the entity's component `T` as local code would: its local fields ([Local]) from `value`, this machine's,
         // which Tide's views see from the next frame and Get reads from now on. Its match fields are the match's, which
         // change through commands: a value one of whose match fields isn't what the match has is refused whole, its
-        // local fields too. `T` is a data struct of com.tide.game's (Tide.Game.Ball) or a struct of the game's own C#
-        // with [Local] fields. False where nothing was written, saying why in the Console the first time this Play.
+        // local fields too. A local entity's component (Local) is this machine's whole, and written whole. `T` is a data
+        // struct of com.tide.game's (Tide.Game.Ball) or a struct of the game's own C# with [Local] fields (any struct of
+        // its, for a local entity). False where nothing was written, saying why in the Console the first time this Play.
         public bool Set<T>(T value)
         {
             if (Runner == null || Row < 0)

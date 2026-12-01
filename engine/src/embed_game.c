@@ -48,6 +48,8 @@ void tide_packet_begin(tide_packet *p)
     p->entry_count = 0;
     p->entity_place_count = 0;
     if (p->entity_places) memset(p->entity_places, 0, (size_t)p->entity_place_capacity * sizeof *p->entity_places);
+    p->local_place_count = 0;
+    if (p->local_places) memset(p->local_places, 0, (size_t)p->local_place_capacity * sizeof *p->local_places);
     tide_packet_grow(p, TIDE_PACKET_HEADER, false);
 }
 
@@ -132,30 +134,53 @@ uint32_t tide_packet_list(tide_packet *p, const tide_list list, const uint32_t e
     return add_entry(p, offset, size);
 }
 
-uint32_t tide_packet_find_entity(const tide_packet *p, const tide_entity entity)
+// A map of entities to their places: the match's, or the local entities'
+static uint32_t places_find(const struct tide_packet_entity_entry *entries, const uint32_t capacity, const tide_entity entity)
 {
-    if (tide_entity_is_null(entity) || !p->entity_place_capacity) return TIDE_PACKET_NONE;
-    uint32_t at = packet_entity_bucket(entity, p->entity_place_capacity);
-    while (!tide_entity_is_null(p->entity_places[at].key)) {
-        if (tide_entity_equal(p->entity_places[at].key, entity)) return p->entity_places[at].place;
-        at = (at + 1u) & (p->entity_place_capacity - 1u);
+    if (tide_entity_is_null(entity) || !capacity) return TIDE_PACKET_NONE;
+    uint32_t at = packet_entity_bucket(entity, capacity);
+    while (!tide_entity_is_null(entries[at].key)) {
+        if (tide_entity_equal(entries[at].key, entity)) return entries[at].place;
+        at = (at + 1u) & (capacity - 1u);
     }
     return TIDE_PACKET_NONE;
 }
-void tide_packet_entity_place(tide_packet *p, const tide_entity entity, const uint32_t place)
+
+static void places_put(struct tide_packet_entity_entry **entries, uint32_t *capacity, uint32_t *count, const tide_entity entity,
+                       const uint32_t place)
 {
     if (tide_entity_is_null(entity) || place == TIDE_PACKET_NONE) return;
-    const bool found = tide_packet_find_entity(p, entity) != TIDE_PACKET_NONE;
-    if (!found && (uint64_t)(p->entity_place_count + 1u) * 2u >= p->entity_place_capacity) {
-        const uint64_t grown = p->entity_place_capacity ? (uint64_t)p->entity_place_capacity * 2u : 64u;
-        if (grown > UINT32_MAX || grown > SIZE_MAX / sizeof *p->entity_places) tide_out_of_memory();
+    const bool found = places_find(*entries, *capacity, entity) != TIDE_PACKET_NONE;
+    if (!found && (uint64_t)(*count + 1u) * 2u >= *capacity) {
+        const uint64_t grown = *capacity ? (uint64_t)*capacity * 2u : 64u;
+        if (grown > UINT32_MAX || grown > SIZE_MAX / sizeof **entries) tide_out_of_memory();
         struct tide_packet_entity_entry *next = tide_alloc_zeroed((size_t)grown, sizeof *next);
-        for (uint32_t i = 0; i < p->entity_place_capacity; i++)
-            if (!tide_entity_is_null(p->entity_places[i].key)) packet_entity_put(next, (uint32_t)grown, p->entity_places[i].key, p->entity_places[i].place);
-        free(p->entity_places); p->entity_places = next; p->entity_place_capacity = (uint32_t)grown;
+        for (uint32_t i = 0; i < *capacity; i++)
+            if (!tide_entity_is_null((*entries)[i].key)) packet_entity_put(next, (uint32_t)grown, (*entries)[i].key, (*entries)[i].place);
+        free(*entries); *entries = next; *capacity = (uint32_t)grown;
     }
-    packet_entity_put(p->entity_places, p->entity_place_capacity, entity, place);
-    if (!found) p->entity_place_count++;
+    packet_entity_put(*entries, *capacity, entity, place);
+    if (!found) (*count)++;
+}
+
+uint32_t tide_packet_find_entity(const tide_packet *p, const tide_entity entity)
+{
+    return places_find(p->entity_places, p->entity_place_capacity, entity);
+}
+
+void tide_packet_entity_place(tide_packet *p, const tide_entity entity, const uint32_t place)
+{
+    places_put(&p->entity_places, &p->entity_place_capacity, &p->entity_place_count, entity, place);
+}
+
+uint32_t tide_packet_find_local(const tide_packet *p, const tide_entity entity)
+{
+    return places_find(p->local_places, p->local_place_capacity, entity);
+}
+
+void tide_packet_local_place(tide_packet *p, const tide_entity entity, const uint32_t place)
+{
+    places_put(&p->local_places, &p->local_place_capacity, &p->local_place_count, entity, place);
 }
 
 void tide_packet_end(tide_packet *p, const uint64_t hash, const bool in_match, const uint32_t tick, const uint32_t verified_tick,
@@ -193,6 +218,7 @@ void tide_packet_free(tide_packet *p)
     free(p->text);
     free(p->entries);
     free(p->entity_places);
+    free(p->local_places);
     *p = (tide_packet){0};
 }
 
@@ -283,11 +309,12 @@ static const char *field_kind(const tide_layout_field *f, const tide_embed_field
 }
 
 static void put_type(json *j, const tide_embed_game *embed, const tide_layout_type *t, const int32_t index, const char *kind,
-                     const int32_t local, const bool scene)
+                     const int32_t local, const bool scene, const int32_t of)
 {
     put(j, "{\"name\":", 8);
     put_string(j, t->name);
     putf(j, ",\"kind\":\"%s\",\"size\":%u,\"local\":%d", kind, (unsigned)t->size, (int)local);
+    if (of >= 0) putf(j, ",\"of\":%d", (int)of); // A placement's component
     if (scene) put(j, ",\"scene\":true", 13);
     if (embed && embed->defaults && (strcmp(kind, "component") == 0 || strcmp(kind, "command") == 0) && t->size > 0) {
         uint8_t *value = tide_realloc(NULL, 0, t->size);
@@ -342,9 +369,13 @@ uint32_t tide_schema_json(const tide_layout *layout, const tide_embed_game *embe
     for (uint32_t i = 0; i < layout->type_count; i++) {
         uint32_t at = 0;
         const char *kind = "struct";
-        int32_t local = -1;
+        int32_t local = -1, of = -1;
         bool scene = false;
-        if (embed && listed(embed->components, embed->component_count, (int32_t)i, &at)) {
+        if (embed && listed(embed->placements, embed->placement_count, (int32_t)i, &at)) {
+            // A component's local placement: the local world's of it, which the packet names by the component itself
+            kind = "placement";
+            of = embed->placement_of[at];
+        } else if (embed && listed(embed->components, embed->component_count, (int32_t)i, &at)) {
             kind = "component";
             local = embed->component_locals ? embed->component_locals[at] : -1;
             scene = embed->component_scenes && embed->component_scenes[at];
@@ -356,14 +387,14 @@ uint32_t tide_schema_json(const tide_layout *layout, const tide_embed_game *embe
             kind = "local";
         }
         if (i) put(&j, ",", 1);
-        put_type(&j, embed, &layout->types[i], (int32_t)i, kind, local, scene);
+        put_type(&j, embed, &layout->types[i], (int32_t)i, kind, local, scene, of);
     }
     for (uint32_t i = 0; embed && i < embed->extra_type_count; i++) {
         put(&j, ",", 1);
         const int32_t type = (int32_t)(layout->type_count + i);
         bool event = false;
         for (uint32_t k = 0; embed->events && k < embed->event_count; k++) event |= embed->events[k].type == type;
-        put_type(&j, embed, &embed->extra_types[i], type, event ? "event" : "command", -1, false);
+        put_type(&j, embed, &embed->extra_types[i], type, event ? "event" : "command", -1, false, -1);
     }
     put(&j, "],\"enums\":[", 11);
     for (uint32_t i = 0; i < layout->enum_count; i++) {

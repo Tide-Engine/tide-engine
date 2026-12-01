@@ -7,11 +7,12 @@ using UnityEngine;
 namespace Tide.Unity
 {
     // Which GameObject shows an entity: the first rule whose `match` is the
-    // entity's prefab (its Tide name) or a component it has.
+    // entity's prefab (its Tide name) or a component it has. A rule naming a
+    // component shows this machine's local entities that have it too.
     [Serializable]
     public sealed class TideViewRule
     {
-        [Tooltip("A Tide prefab's name, or a component's (Combat.Health)")]
+        [Tooltip("A Tide prefab's name, or a component's (Combat.Health): the match's entities, and this machine's local entities, that have it")]
         public string match;
         public GameObject prefab;
     }
@@ -47,7 +48,8 @@ namespace Tide.Unity
     // Unity prefab or scene (made with TideEntity) shows through its own
     // GameObject: a scene's, or one of an instance of its prefab, made for its
     // prefab's root entity. Any other shows through a GameObject of the first
-    // view rule that matches it.
+    // view rule that matches it, and so does each of this machine's local
+    // entities that has a component a rule names (TideEntity.Local).
     [DefaultExecutionOrder(-10000)]
     [DisallowMultipleComponent]
     [Icon(TideIcon.Tide)]
@@ -169,6 +171,9 @@ namespace Tide.Unity
         bool quitHeard;
 
         readonly Dictionary<TideEntityId, TideEntity> shown = new Dictionary<TideEntityId, TideEntity>();
+        // ...and this machine's local entities a view rule shows, whose handles are the local world's, a namespace of
+        // their own (one may be a match entity's too)
+        readonly Dictionary<TideEntityId, TideEntity> shownLocal = new Dictionary<TideEntityId, TideEntity>();
         readonly List<TideEntityId> gone = new List<TideEntityId>();
         TideEntity[] byRow = Array.Empty<TideEntity>();
 
@@ -184,7 +189,9 @@ namespace Tide.Unity
         // for each of the schema's types. A component is read once one of it is enabled on a GameObject (unless the
         // only ones there are disabled), a view rule names it or a script asked; a singleton once a script asked; an
         // event while something hears it;
-        // Tide's Transform and UnityEngine.Source always, as the runner places and finds GameObjects by them.
+        // Tide's Transform and UnityEngine.Source always, as the runner places and finds GameObjects by them. As many
+        // words again after them say which of this machine's local entities the packet carries: those that have a
+        // component a view rule names, which is all that shows one.
         ulong[] reads = Array.Empty<ulong>();     // What the embed was last told
         ulong[] readsNext = Array.Empty<ulong>(); // ...and where the next is worked out
         ulong[] sent = Array.Empty<ulong>();      // What the packet in hand was written with
@@ -715,12 +722,14 @@ namespace Tide.Unity
             return found;
         }
 
-        // The packet entity's UnityEngine.Source, if it has one.
+        // The packet entity's UnityEngine.Source, if it has one. A local entity has none here: it shows through a view
+        // rule alone, and the match's scenes are the match's to load
         bool SourceOf(int row, out int asset, out int node)
         {
             asset = node = -1;
             if (sourceType < 0) return false;
             var r = Row(sourceType, row);
+            if (r >= 0 && Packet.Entity(row).Local) return false;
             if (r < 0) return false;
             var value = Packet.Row((uint)sourceType, r, out _);
             if (value == null) return false;
@@ -733,13 +742,16 @@ namespace Tide.Unity
         {
             UnityEngine.SceneManagement.SceneManager.sceneLoaded -= SceneLoaded;
             UnityEngine.SceneManagement.SceneManager.sceneUnloaded -= SceneUnloaded;
-            foreach (var view in shown.Values)
+            foreach (var byId in new[] { shown, shownLocal })
             {
-                if (view == null) continue;
-                if (Spawner != null && view.MadeFrom != null) Spawner.Release(view.MadeFrom, view.gameObject);
-                else if (!view.Authored) Destroy(view.gameObject);
+                foreach (var view in byId.Values)
+                {
+                    if (view == null) continue;
+                    if (Spawner != null && view.MadeFrom != null) Spawner.Release(view.MadeFrom, view.gameObject);
+                    else if (!view.Authored) Destroy(view.gameObject);
+                }
+                byId.Clear();
             }
-            shown.Clear();
             foreach (var free in pooled.Values)
             {
                 foreach (var made in free)
@@ -910,6 +922,11 @@ namespace Tide.Unity
                 view.Seen = false;
                 view.Row = -1;
             }
+            foreach (var view in shownLocal.Values)
+            {
+                view.Seen = false;
+                view.Row = -1;
+            }
             var count = read ? Packet.EntityCount : 0;
             if (byRow.Length < count) byRow = new TideEntity[Math.Max(count, byRow.Length * 2)];
             for (var i = 0; i < count; i++) byRow[i] = null;
@@ -920,17 +937,8 @@ namespace Tide.Unity
             // packet is written again with them, so they're its entity's values from its first frame
             if (read && SendReads()) Reread();
             if (Packet.EntityCount < count) return; // A packet that didn't read again: the next frame's shows
-            gone.Clear();
-            foreach (var pair in shown)
-            {
-                if (!pair.Value.Seen) gone.Add(pair.Key);
-            }
-            foreach (var id in gone)
-            {
-                var view = shown[id];
-                shown.Remove(id);
-                Release(view);
-            }
+            Forget(shown);
+            Forget(shownLocal);
             for (var i = 0; i < count; i++)
             {
                 if (byRow[i] != null) Place(byRow[i], i);
@@ -938,6 +946,22 @@ namespace Tide.Unity
             Live(count);
             LiveSingletons(read);
             if (read) Hear(count);
+        }
+
+        // Lets go of the GameObjects of the entities in `byId` the packet hasn't: gone, or a local entity no rule shows now
+        void Forget(Dictionary<TideEntityId, TideEntity> byId)
+        {
+            gone.Clear();
+            foreach (var pair in byId)
+            {
+                if (!pair.Value.Seen) gone.Add(pair.Key);
+            }
+            foreach (var id in gone)
+            {
+                var view = byId[id];
+                byId.Remove(id);
+                Release(view);
+            }
         }
 
         int liveFrame;
@@ -1019,7 +1043,8 @@ namespace Tide.Unity
         bool SendReads()
         {
             if (Schema == null || embed == IntPtr.Zero) return false;
-            if (!readsStale && readsSaid && enabledSeen == TideComponent.EnabledVersion && hearingSeen == TideHearing.Version
+            var rulesChanged = RulesChanged();
+            if (!readsStale && readsSaid && !rulesChanged && enabledSeen == TideComponent.EnabledVersion && hearingSeen == TideHearing.Version
                 && everythingSeen == readEverything)
             {
                 return false;
@@ -1030,9 +1055,17 @@ namespace Tide.Unity
             everythingSeen = readEverything;
             var types = Schema.types.Length;
             var words = (types + 63) >> 6;
-            if (readsNext.Length != words) readsNext = new ulong[words];
+            if (readsNext.Length != words * 2) readsNext = new ulong[words * 2];
             var next = readsNext;
             for (var i = 0; i < words; i++) next[i] = readEverything ? ulong.MaxValue : 0ul;
+            for (var i = words; i < words * 2; i++) next[i] = 0ul;
+            // The local entities a view rule shows, by the component it names: those alone have GameObjects
+            foreach (var rule in views)
+            {
+                if (rule == null || rule.prefab == null) continue;
+                var named = Schema.TypeIndex(rule.match);
+                if (named >= 0 && Schema.types[named].kind == "component") next[words + (named >> 6)] |= 1ul << (named & 63);
+            }
             if (!readEverything)
             {
                 Mark(next, transformType);
@@ -1058,19 +1091,45 @@ namespace Tide.Unity
                     }
                 }
             }
-            var same = readsSaid && reads.Length == words;
-            for (var i = 0; same && i < words; i++) same = reads[i] == next[i];
+            var same = readsSaid && reads.Length == words * 2;
+            for (var i = 0; same && i < words * 2; i++) same = reads[i] == next[i];
             if (same) return false;
             readsNext = reads;
             reads = next;
             readsSaid = true;
             fixed (ulong* bits = reads) library.ViewWant(embed, bits, (uint)types);
-            if (sentAll || sent.Length != words) return false;
-            for (var i = 0; i < words; i++)
+            if (sentAll || sent.Length != words * 2) return false;
+            for (var i = 0; i < words * 2; i++)
             {
                 if ((reads[i] & ~sent[i]) != 0) return true;
             }
             return false;
+        }
+
+        // The view rules as SendReads last saw them: a rule added, taken away or changed in Play shows its local entities
+        // from then on. Compared by reference, so nothing's made each frame.
+        string[] rulesMatch = Array.Empty<string>();
+        bool[] rulesShow = Array.Empty<bool>();
+
+        bool RulesChanged()
+        {
+            var changed = rulesMatch.Length != views.Count;
+            if (changed)
+            {
+                rulesMatch = new string[views.Count];
+                rulesShow = new bool[views.Count];
+            }
+            for (var i = 0; i < views.Count; i++)
+            {
+                var rule = views[i];
+                var match = rule?.match;
+                var show = rule != null && rule.prefab != null;
+                if (ReferenceEquals(rulesMatch[i], match) && rulesShow[i] == show) continue;
+                rulesMatch[i] = match;
+                rulesShow[i] = show;
+                changed = true;
+            }
+            return changed;
         }
 
         void Mark(ulong[] bits, int type)
@@ -1380,30 +1439,40 @@ namespace Tide.Unity
             }
         }
 
-        // The entity a GameObject shows this frame, for an entity field of a command: none for null or one that shows none.
+        // The match entity a GameObject shows this frame, for an entity field of a command: none for null, one that shows
+        // none, or one that shows a local entity, which is this machine's and no command's.
         public TideEntityId EntityOf(GameObject shown)
         {
             if (shown == null) return default;
             var view = shown.GetComponent<TideEntity>();
-            return view != null && view.Runner == this && view.Row >= 0 ? (TideEntityId)view.Entity : default;
+            return view != null && view.Runner == this && view.Row >= 0 && !view.Local ? (TideEntityId)view.Entity : default;
         }
 
-        // The GameObject an entity shows through this frame, for an entity field of a TideComponent: null for none.
+        // The GameObject a match entity shows through this frame, for an entity field of a TideComponent: null for none.
         public GameObject GameObjectOf(TideEntityId entity)
         {
             return !entity.IsNull && shown.TryGetValue(entity, out var view) && view != null && view.Row >= 0 ? view.gameObject : null;
         }
 
+        // ...and the GameObject one of this machine's local entities shows through (a view rule's), by its local world's
+        // handle: a LocalEntity field of a data struct (TideRunner.GameObjectOf(LocalEntity), Tide.Runtime.CSharp's). Null
+        // for none, or one no rule shows.
+        public GameObject GameObjectOfLocal(TideEntityId entity)
+        {
+            return !entity.IsNull && shownLocal.TryGetValue(entity, out var view) && view != null && view.Row >= 0 ? view.gameObject : null;
+        }
+
         // The view of the packet's entity `row`, made or found the first time it's seen: by its UnityEngine.Source if it
-        // has one, else by the view rules.
+        // has one, else by the view rules. A local entity by the view rules alone, among the local entities'.
         TideEntity ViewOf(int row)
         {
             if (byRow[row] != null) return byRow[row];
             var entity = Packet.Entity(row);
-            if (shown.TryGetValue(entity.Id, out var view) && view != null && !Same(view, entity, row))
+            var byId = entity.Local ? shownLocal : shown;
+            if (byId.TryGetValue(entity.Id, out var view) && view != null && !Same(view, entity, row))
             {
                 // A rollback gave the handle to another entity: the GameObject is the other one's
-                shown.Remove(entity.Id);
+                byId.Remove(entity.Id);
                 Release(view);
                 view = null;
             }
@@ -1417,7 +1486,7 @@ namespace Tide.Unity
                 if (view == null) return null;
                 view.Runner = this;
                 view.CollectLive();
-                shown[entity.Id] = view;
+                byId[entity.Id] = view;
             }
             view.Entity = entity;
             if (entity.Born != 0) view.Born = entity.Born;
@@ -1990,7 +2059,7 @@ namespace Tide.Unity
             return false;
         }
 
-        // ...and an entity's component `T` (TideEntity.Set): its local fields, the entity's
+        // ...and an entity's component `T` (TideEntity.Set): its local fields, the entity's; a local entity's whole
         internal bool SetComponent<T>(TideEntity view, int entity, TideEntityId id, in T value)
         {
             if (!Writing<T>(out var type, view)) return false;
@@ -2000,10 +2069,27 @@ namespace Tide.Unity
                 if (FirstRefusal(typeof(T), TideValue<T>.WhollyLocal ? LocalComponent : NoComponent))
                 {
                     Debug.LogError(TideValue<T>.WhollyLocal
-                        ? $"Tide: {TideValue<T>.TideName} is a local component, which only local entities have, and a TideEntity shows a match entity: Set<{typeof(T).Name}> wrote nothing"
+                        ? $"Tide: {TideValue<T>.TideName} is local state as a whole ([Local] on it), not a component an entity has, so Set<{typeof(T).Name}> on an entity wrote nothing: a local singleton is written by runner.Set, and a local entity's component is the component's own struct"
                         : $"Tide: {TideValue<T>.TideName} isn't a component of the running build's (it's a {laid.kind}), so Set<{typeof(T).Name}> wrote nothing", view);
                 }
                 return false;
+            }
+            if (view.Local)
+            {
+                // This machine's alone, all of it local: written whole, from what the local entity has now, as local code
+                // sets one
+                if (!Writable<T>(true)) return false;
+                if (!Ask(type) || Row(type, entity) < 0)
+                {
+                    if (FirstRefusal(typeof(T), NotThisFrame))
+                    {
+                        Debug.LogError($"Tide: {view.name}'s local entity has no {TideValue<T>.TideName} this frame, so Set<{typeof(T).Name}> wrote nothing", view);
+                    }
+                    return false;
+                }
+                var row = Row(type, entity);
+                var current = row >= 0 ? Packet.Row((uint)type, row, out _) : null;
+                return WriteLocal(type, type, id, value, current, true);
             }
             var local = TideValue<T>.LocalIndex(Schema);
             if (local < 0) return NothingLocal<T>(view);
@@ -2227,8 +2313,23 @@ namespace Tide.Unity
             command.Pack(writer);
             var bytes = writer.Bytes(out var size);
             if (size < Schema.types[type].size) return false;
+            if (ShowsLocal(target, command.GetType())) return false;
             var to = EntityOf(target);
             fixed (byte* p = bytes) return library.Command(embed, (uint)type, to.birth, to.lineage, p, (uint)size) != 0;
+        }
+
+        internal const string LocalTarget = "local target";
+
+        // Whether `target` shows one of this machine's local entities, which no command goes to (a command is the
+        // match's): said once a type this Play
+        bool ShowsLocal(GameObject target, Type command)
+        {
+            if (target == null || !target.TryGetComponent<TideEntity>(out var view) || view.Runner != this || !view.Showing || !view.Local) return false;
+            if (FirstRefusal(command, LocalTarget))
+            {
+                Debug.LogError($"Tide: {target.name} shows a local entity, which is this machine's and not the match's, so the command {command.Name} wasn't sent: send it to a match entity's GameObject, or to none (the match), and write a local entity's components with its TideEntity's Set", target);
+            }
+            return true;
         }
 
         TideCommandWriter writer; // Written again by each command sent
@@ -2298,6 +2399,14 @@ namespace Tide.Unity
         // ...sent to an entity, as local code's entity.Send: its handlers run for that entity.
         public bool Send<T>(T value, TideEntityRow target) where T : unmanaged
         {
+            if (target.Local)
+            {
+                if (FirstRefusal(typeof(T), LocalTarget))
+                {
+                    Debug.LogError($"Tide: a command ({typeof(T).Name}) goes to the match or to a match entity, and this is a local entity, this machine's: nothing was sent", this);
+                }
+                return false;
+            }
             return Send(value, target.Birth, target.Lineage);
         }
 

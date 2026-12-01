@@ -5,7 +5,7 @@ namespace Tide.Game
     // What this game's C# was made from: a view packet of another build isn't read by it.
     public static class TideGameSchema
     {
-        public const string Hash = "004B8DF015AB394E";
+        public const string Hash = "A252C75DC2D73D18";
         public const string Game = "";
         public const int TickRate = 0;
         public static readonly string[] Scenes = {  };
@@ -43,6 +43,7 @@ namespace Tide.Game
             global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Balls.Body", typeof(global::Tide.Authoring.Balls.Body));
             global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Balls.Ball", typeof(global::Tide.Authoring.Balls.Ball));
             global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Balls.Thrower", typeof(global::Tide.Authoring.Balls.Thrower));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Balls.Ember", typeof(global::Tide.Authoring.Balls.Ember));
             global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Time", typeof(global::Tide.Authoring.Time), () => new global::Tide.Authoring.Time());
             global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.Physics", typeof(global::Tide.Authoring.Box3D.Physics), () => new global::Tide.Authoring.Box3D.Physics());
             global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "UnityEngine.LoadedScenes", typeof(global::Tide.Authoring.UnityEngine.LoadedScenes), () => new global::Tide.Authoring.UnityEngine.LoadedScenes());
@@ -93,10 +94,10 @@ namespace Tide.Game
             global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.WeldJoint>("Box3D.WeldJoint", global::Tide.Authoring.TideGameData.Read48);
             global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.WheelJoint>("Box3D.WheelJoint", global::Tide.Authoring.TideGameData.Read49);
             global::Tide.Unity.TideTypes.Data<global::Tide.Game.Glow>("Glow", global::Tide.Authoring.TideGameData.Read50);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Physics>("Box3D.Physics", global::Tide.Authoring.TideGameData.Read61);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Touched>("Box3D.Touched", global::Tide.Authoring.TideGameData.Read73);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Parted>("Box3D.Parted", global::Tide.Authoring.TideGameData.Read74);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Hit>("Box3D.Hit", global::Tide.Authoring.TideGameData.Read75);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Physics>("Box3D.Physics", global::Tide.Authoring.TideGameData.Read63);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Touched>("Box3D.Touched", global::Tide.Authoring.TideGameData.Read76);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Parted>("Box3D.Parted", global::Tide.Authoring.TideGameData.Read77);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Hit>("Box3D.Hit", global::Tide.Authoring.TideGameData.Read78);
         }
     }
 }
@@ -1913,6 +1914,41 @@ namespace Tide.Authoring.Balls
             [global::System.Runtime.InteropServices.FieldOffset(112)] public global::Tide.Unity.TideMap ids;
             [global::System.Runtime.InteropServices.FieldOffset(144)] public fixed byte shape[8]; // UnityEngine.Mesh: its bytes
             [global::System.Runtime.InteropServices.FieldOffset(152)] public int counted;
+        }
+    }
+}
+namespace Tide.Authoring.Balls
+{
+    // Tide's struct Balls.Hearth, as Unity code has it
+    [global::System.Serializable]
+    public unsafe partial struct Hearth
+    {
+        public global::UnityEngine.GameObject ember;
+        public bool lit;
+
+        public static Hearth From(Value v, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, Hearth had = default)
+        {
+            var s = had;
+            s.ember = runner.GameObjectOf(v.ember);
+            s.lit = v.lit;
+            return s;
+        }
+
+        public Value Pack(global::Tide.Unity.TideCommandWriter writer)
+        {
+            var v = new Value();
+            v.ember = writer.Entity(ember);
+            v.lit = lit;
+            return v;
+        }
+
+        // Tide's struct Balls.Hearth, as the game's C lays it out
+        [global::Tide.Unity.TideType("Balls.Hearth")]
+        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 24)]
+        public unsafe partial struct Value
+        {
+            [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Tide.Unity.TideEntityId ember;
+            [global::System.Runtime.InteropServices.FieldOffset(16)] public bool lit;
         }
     }
 }

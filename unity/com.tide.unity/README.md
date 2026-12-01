@@ -256,7 +256,18 @@ myTexture2D })`, `default` clearing it) or a match singleton's local fields. A
 value one of whose match fields isn't what the match has is refused whole (the
 match changes through commands): `Set` returns false, and the Console says which
 field once each Play. Tide's views see the write from the next frame, `Get` at
-once. A local singleton is read and written outside a match too. The same `TideEntity` holds its authored
+once. A local singleton is read and written outside a match too.
+
+This machine's local entities (`local Spawn(...)`, or game C#'s `Local.Spawn`)
+show the same way: a view rule naming a component shows each local entity that
+has it, in a match or not, through a GameObject of the rule's prefab, placed by
+its `Transform`, with the rule's component on it as for a match entity.
+`entity.Local` says it's one. All of its components are this machine's, so
+`entity.Set(value)` writes one whole, every field. A `LocalEntity` a data
+struct holds finds its GameObject: `runner.GameObjectOf(sparks.first)` (null
+while no rule shows it). A command isn't sent to one (`Send` says so and
+returns false), and no match event is sent to it. Its GameObject goes when the
+entity does. The same `TideEntity` holds its authored
 components and live binding; `Showing` says whether it is currently bound. Scripts
 can find it and subscribe to its events before the match starts. `TideRunner.Current.Send(command)`
 sends a command, as local code's call of it does.

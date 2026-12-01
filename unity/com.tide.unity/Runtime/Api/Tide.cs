@@ -77,6 +77,27 @@ namespace Tide
         public override int GetHashCode() => unchecked(birth.GetHashCode() * 397 ^ lineage.GetHashCode());
     }
 
+    // An entity of this machine's local world, laid out as Entity is: the local world's handles are a namespace of their
+    // own, so one is never an Entity. A script finds the GameObject showing one (a view rule's) by
+    // TideRunner.GameObjectOf. Both zero is none.
+    public partial struct LocalEntity : IEquatable<LocalEntity>
+    {
+        public readonly ulong birth;
+        public readonly ulong lineage;
+
+        public LocalEntity(ulong birth, ulong lineage)
+        {
+            this.birth = birth;
+            this.lineage = lineage;
+        }
+
+        public static bool operator ==(LocalEntity a, LocalEntity b) => a.birth == b.birth && a.lineage == b.lineage;
+        public static bool operator !=(LocalEntity a, LocalEntity b) => !(a == b);
+        public bool Equals(LocalEntity other) => this == other;
+        public override bool Equals(object other) => other is LocalEntity e && this == e;
+        public override int GetHashCode() => unchecked(birth.GetHashCode() * 397 ^ lineage.GetHashCode());
+    }
+
     public struct PlayerID : IEquatable<PlayerID>
     {
         readonly uint value;

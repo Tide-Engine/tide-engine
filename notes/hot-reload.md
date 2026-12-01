@@ -1,3 +1,20 @@
+## Carried entities located by their archetype's number (2026-12-01)
+
+A fix, found as the Unity Sample got local entities (notes/unity.md, top section). An entity's location names its
+archetype's number among the game's, and the game numbers the match's and the local world's archetypes together, in
+its order: with a local entity spawned, the match's can be 0 and 2 with the local world's 1 (`travel.tide`). Migration
+located each carried entity by its archetype's place in the world's own list (0 and 1), so the generated
+`unpack_world`'s `tide_world_placed` check refused the carried world: every carry-over by name (a hot reload of
+another layout, a recording replayed into another build, a checkpoint) failed in a game that has local entities beside
+the match's. `tide_layout_world.archetype_numbers` (`tide/layout.h`, the last member; generated as
+`tide_layout_<world>_numbers`) says each archetype's number, and `tide_migrate_world` sets locations by it; NULL (a
+hand-made layout, `platform/tests/migrate.c`'s) means their places, as before. `tide_layout_pack`/`_unpack` carry the
+array (a layout read back from bytes is only ever the side carried from, which never uses it). Tests:
+`tide_platform_travel` (`travel.tide` gains a local `Glint`, so `travel_replay_says_where_it_differs`'s carry-over runs
+over interleaved archetypes), `tide_platform_embed`'s `embed_shown_ticks_have_their_own_local_entities` (a recording
+carried over by name), `tide_platform_migrate`, `tide_platform_travel_layout`, `tide_platform_reload` and
+`_reload_reads` in debug; the travel, embed and migrate ones under Windows ASan too.
+
 ## Forced migration, for checkpoints (2026-11-17)
 
 `tide_migrate_world_forced` carries a world whose scene is gone: that scene's own entities and every entity whose

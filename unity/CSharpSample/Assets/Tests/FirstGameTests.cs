@@ -8,6 +8,7 @@ using UnityEngine.TestTools;
 using Body = Tide.Authoring.Balls.Body.Value;
 using Ball = Tide.Authoring.Balls.Ball.Value;
 using Thrower = Tide.Authoring.Balls.Thrower.Value;
+using Ember = Tide.Authoring.Balls.Ember.Value;
 
 // The game written in C# (Assets/Game/FirstGame.cs, plain Assets: Assembly-CSharp) in play mode: Unity compiled it, the
 // analyzer lowered it to Tide, tide built that with Assets/Tide/Glow.tide and the Box3D package, and Tide runs its
@@ -248,6 +249,49 @@ public sealed class FirstGameTests
         Assert.IsTrue((bool)Field(painter, "sameTexture"), "and the field reads back as that texture");
         Object.Destroy(painter.gameObject);
         Object.Destroy(face);
+    }
+
+    // An entity of this machine's local world (Lighting's ember), which a view rule naming its component shows through a
+    // GameObject as it shows the match's: Get reads the game's own struct, a script writes it whole (Painter.Kindle),
+    // which Embering sees the next frame, and the LocalEntity the Hearth singleton holds finds its GameObject
+    [UnityTest]
+    public IEnumerator ALocalEntityShowsThroughARuleAndIsWrittenWhole()
+    {
+        SceneManager.LoadScene(Game);
+        yield return null;
+        var runner = Object.FindAnyObjectByType<TideRunner>();
+        var look = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        look.name = "Ember look";
+        runner.views.Add(new TideViewRule { match = "Balls.Ember", prefab = look });
+        TideEntity ember = null;
+        yield return Until(() =>
+        {
+            foreach (var entity in Object.FindObjectsByType<TideEntity>())
+            {
+                if (entity.Showing && entity.Local && entity.Has<Ember>()) ember = entity;
+            }
+            return runner.Packet.InMatch && ember != null;
+        }, 15f);
+        Assert.IsNotNull(ember, "the ember shows through the rule's GameObject");
+        Assert.IsFalse(ember.Mine);
+        Assert.AreEqual(2f, ember.Get<Ember>().heat);
+        Assert.AreEqual(4f, ember.Get<Ember>().glow, "Embering ran");
+        var painter = new GameObject("Painter").AddComponent(Script("Balls.Painter"));
+        painter.SendMessage("Kindle", ember);
+        Assert.IsTrue((bool)Field(painter, "kindled"), "written whole");
+        painter.SendMessage("ReadEmber", ember);
+        Assert.AreEqual(3f, (float)Field(painter, "heat"), "what Get reads from then on");
+        Assert.AreEqual(4f, (float)Field(painter, "glow"), "this frame's views ran before the script wrote");
+        yield return Until(() =>
+        {
+            painter.SendMessage("ReadEmber", ember);
+            return (float)Field(painter, "glow") == 6f;
+        }, 2f);
+        Assert.AreEqual(6f, (float)Field(painter, "glow"), "Embering saw it");
+        painter.SendMessage("FindEmber");
+        Assert.AreSame(ember.gameObject, (GameObject)Field(painter, "emberShown"), "runner.GameObjectOf(LocalEntity)");
+        Object.Destroy(painter.gameObject);
+        Object.Destroy(look);
     }
 
     // The game's own struct holding text, lists (of text, of a struct holding text), a map, a set and one of Unity's

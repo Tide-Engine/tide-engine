@@ -32,7 +32,12 @@ namespace Tide.Unity
             if (schema == null) return null;
             schema.parsedHash = ulong.TryParse(schema.hash, System.Globalization.NumberStyles.HexNumber, null, out var h) ? h : 0;
             schema.byName = new Dictionary<string, int>();
-            for (var i = 0; i < schema.types.Length; i++) schema.byName[schema.types[i].name] = i;
+            // A component's local placement has its component's name, which names the component: the packet's sections,
+            // reads and writes go by the component's own type
+            for (var i = 0; i < schema.types.Length; i++)
+            {
+                if (schema.types[i].kind != "placement") schema.byName[schema.types[i].name] = i;
+            }
             return schema;
         }
 
@@ -57,9 +62,10 @@ namespace Tide.Unity
     public sealed class TideSchemaType
     {
         public string name;
-        public string kind;  // "component", "singleton", "struct", "input", "command", "event" or "local"
+        public string kind;  // "component", "singleton", "struct", "input", "command", "event", "local" or "placement"
         public uint size;
         public int local = -1; // A match component's or singleton's local fields: their type's index, or -1
+        public int of = -1;    // A placement's (the component on local entities, in the local world): its component's
         public bool scene;     // A component that's a scene's: the tag of the entities a loaded scene holds
         public string defaults; // A component's value with its declared defaults, its bytes as hex (text and lists empty)
         public TideSchemaField[] fields = Array.Empty<TideSchemaField>();

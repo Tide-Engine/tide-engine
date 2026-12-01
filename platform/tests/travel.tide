@@ -84,3 +84,23 @@ view Press(Devices devices)
 {
     if (devices.keyboard.b.down) Bump(5);
 }
+
+// A local entity: the game's archetypes are the match's and the local world's numbered together, so the match's needn't
+// be 0, 1, 2..., and a recording carried over by name (travel_replay_says_where_it_differs) puts each entity where its
+// archetype's number says (tide_layout_world.archetype_numbers)
+component Glint { int at; }
+local singleton Glints { bool lit; }
+
+view Glinting(mut Glints glints)
+{
+    if (!glints.lit)
+    {
+        local Spawn(Glint { at = 1 });
+        glints.lit = true;
+    }
+}
+
+view Glinted(mut local Glint glint)
+{
+    glint.at += 1;
+}

@@ -123,6 +123,10 @@ typedef struct tide_layout_world {
     uint32_t lifecycle_occurrences; // Clock-local uint64 occurrence counters, one per public player identity.
     uint32_t lifecycle_count;
     uint32_t main_occurrence; // Clock-local uint64 occurrence of implicit Main roots; 0 when absent.
+    // Each of `archetypes`' number among the game's, which its entities' locations name: the match's and the local
+    // world's archetypes are numbered together, in the game's order, so a world's need not be 0, 1, 2... NULL: their
+    // places in `archetypes` (a layout read back from bytes, which only says what a world was)
+    const uint32_t *archetype_numbers;
 } tide_layout_world;
 
 typedef struct tide_layout {

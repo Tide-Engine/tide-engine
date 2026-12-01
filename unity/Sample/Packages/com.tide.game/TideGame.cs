@@ -5,7 +5,7 @@ namespace Tide.Game
     // What this game's C# was made from: a view packet of another build isn't read by it.
     public static class TideGameSchema
     {
-        public const string Hash = "608F6F2092508654";
+        public const string Hash = "15BD2FB4740855E4";
         public const string Game = "Bounce";
         public const int TickRate = 30;
         public static readonly string[] Scenes = {  };
@@ -21,6 +21,7 @@ namespace Tide.Game
             global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Owner", typeof(global::Tide.Authoring.Owner));
             global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Spinner", typeof(global::Tide.Authoring.Spinner));
             global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Ball", typeof(global::Tide.Authoring.Ball));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Spark", typeof(global::Tide.Authoring.Spark));
             global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Time", typeof(global::Tide.Authoring.Time), () => new global::Tide.Authoring.Time());
             global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Extras", typeof(global::Tide.Authoring.Extras), () => new global::Tide.Authoring.Extras());
             global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Room", typeof(global::Tide.Authoring.Room), () => new global::Tide.Authoring.Room());
@@ -33,23 +34,27 @@ namespace Tide.Game
             global::Tide.Unity.TideTypes.Data<global::Tide.Game.Spinner>("Spinner", global::Tide.Authoring.TideGameData.Read12);
             global::Tide.Unity.TideTypes.Data<global::Tide.Game.Ball>("Ball", global::Tide.Authoring.TideGameData.Read13, global::Tide.Authoring.TideGameData.ReadLocal13);
             global::Tide.Unity.TideTypes.DataWrites<global::Tide.Game.Ball>(null, global::Tide.Authoring.TideGameData.PutLocal13, global::Tide.Authoring.TideGameData.Changed13);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Extras>("Extras", global::Tide.Authoring.TideGameData.Read20);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Notes>("Notes", global::Tide.Authoring.TideGameData.Read21);
-            global::Tide.Unity.TideTypes.DataWrites<global::Tide.Game.Notes>(global::Tide.Authoring.TideGameData.Put21, null, null);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Room>("Room", global::Tide.Authoring.TideGameData.Read22);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Plates>("Plates", global::Tide.Authoring.TideGameData.Read23);
-            global::Tide.Unity.TideTypes.DataWrites<global::Tide.Game.Plates>(global::Tide.Authoring.TideGameData.Put23, null, null);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Badge>("Badge", global::Tide.Authoring.TideGameData.Read24);
-            global::Tide.Unity.TideTypes.DataWrites<global::Tide.Game.Badge>(global::Tide.Authoring.TideGameData.Put24, null, null);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Depths>("Depths", global::Tide.Authoring.TideGameData.Read25);
-            global::Tide.Unity.TideTypes.DataWrites<global::Tide.Game.Depths>(global::Tide.Authoring.TideGameData.Put25, null, null);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Roll>("Roll", global::Tide.Authoring.TideGameData.Read30);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Say>("Say", global::Tide.Authoring.TideGameData.Read31);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Crowd>("Crowd", global::Tide.Authoring.TideGameData.Read32);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Toss>("Toss", global::Tide.Authoring.TideGameData.Read33);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.ShowBonus>("ShowBonus", global::Tide.Authoring.TideGameData.Read34);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Paint>("Paint", global::Tide.Authoring.TideGameData.Read35);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Bounced>("Bounced", global::Tide.Authoring.TideGameData.Read37);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Spark>("Spark", global::Tide.Authoring.TideGameData.Read14);
+            global::Tide.Unity.TideTypes.DataWrites<global::Tide.Game.Spark>(global::Tide.Authoring.TideGameData.Put14, null, null);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Extras>("Extras", global::Tide.Authoring.TideGameData.Read23);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Notes>("Notes", global::Tide.Authoring.TideGameData.Read24);
+            global::Tide.Unity.TideTypes.DataWrites<global::Tide.Game.Notes>(global::Tide.Authoring.TideGameData.Put24, null, null);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Sparks>("Sparks", global::Tide.Authoring.TideGameData.Read25);
+            global::Tide.Unity.TideTypes.DataWrites<global::Tide.Game.Sparks>(global::Tide.Authoring.TideGameData.Put25, null, null);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Room>("Room", global::Tide.Authoring.TideGameData.Read26);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Plates>("Plates", global::Tide.Authoring.TideGameData.Read27);
+            global::Tide.Unity.TideTypes.DataWrites<global::Tide.Game.Plates>(global::Tide.Authoring.TideGameData.Put27, null, null);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Badge>("Badge", global::Tide.Authoring.TideGameData.Read28);
+            global::Tide.Unity.TideTypes.DataWrites<global::Tide.Game.Badge>(global::Tide.Authoring.TideGameData.Put28, null, null);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Depths>("Depths", global::Tide.Authoring.TideGameData.Read29);
+            global::Tide.Unity.TideTypes.DataWrites<global::Tide.Game.Depths>(global::Tide.Authoring.TideGameData.Put29, null, null);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Roll>("Roll", global::Tide.Authoring.TideGameData.Read34);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Say>("Say", global::Tide.Authoring.TideGameData.Read35);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Crowd>("Crowd", global::Tide.Authoring.TideGameData.Read36);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Toss>("Toss", global::Tide.Authoring.TideGameData.Read37);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.ShowBonus>("ShowBonus", global::Tide.Authoring.TideGameData.Read38);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Paint>("Paint", global::Tide.Authoring.TideGameData.Read39);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Bounced>("Bounced", global::Tide.Authoring.TideGameData.Read41);
         }
     }
 }
@@ -967,6 +972,45 @@ namespace Tide.Authoring
             [global::System.Runtime.InteropServices.FieldOffset(300)] public fixed byte kept[16]; // int4: its bytes
             [global::System.Runtime.InteropServices.FieldOffset(316)] public int keptSum;
             [global::System.Runtime.InteropServices.FieldOffset(320)] public bool leave;
+        }
+    }
+}
+namespace Tide.Authoring
+{
+    // Tide's struct Sparks, as Unity code has it
+    /// <summary>
+    /// <para>Tide's struct Sparks, declared in Assets/Tide/Bounce.tide.</para>
+    /// </summary>
+    [global::System.Serializable]
+    public unsafe partial struct Sparks
+    {
+        /// <summary>Which a script finds the GameObject of (runner.GameObjectOf)</summary>
+        public global::UnityEngine.GameObject first;
+        public int lit;
+
+        public static Sparks From(Value v, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, Sparks had = default)
+        {
+            var s = had;
+            s.first = runner.GameObjectOf(v.first);
+            s.lit = v.lit;
+            return s;
+        }
+
+        public Value Pack(global::Tide.Unity.TideCommandWriter writer)
+        {
+            var v = new Value();
+            v.first = writer.Entity(first);
+            v.lit = lit;
+            return v;
+        }
+
+        // Tide's struct Sparks, as the game's C lays it out
+        [global::Tide.Unity.TideType("Sparks")]
+        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 24)]
+        public unsafe partial struct Value
+        {
+            [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Tide.Unity.TideEntityId first;
+            [global::System.Runtime.InteropServices.FieldOffset(16)] public int lit;
         }
     }
 }

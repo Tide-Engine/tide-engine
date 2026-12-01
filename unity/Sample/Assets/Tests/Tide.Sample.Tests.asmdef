@@ -4,6 +4,7 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "Tide.Runtime",
+        "Tide.Runtime.CSharp",
         "Tide.Game",
         "Tide.Api",
         "Unity.Mathematics",

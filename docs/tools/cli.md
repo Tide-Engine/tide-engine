@@ -629,6 +629,12 @@ outside a match too. A `Texture` field takes one of Unity's textures, `default`
 clears it, and one a read gave of Tide's own image keeps it. An enum stored as a
 byte (`enum Voxel : byte`) is a byte in C# too. Reading and writing every frame
 makes nothing new for the garbage collector.
+This machine's local entities (`local Spawn(...)`) show through GameObjects
+too: the runner's view rule naming a component shows each local entity that
+has it, as it shows the match's, in a match or not (`entity.Local` says which).
+A local entity's components are this machine's, so `entity.Set(spark)` writes
+one whole. A `LocalEntity` field of a data struct finds the GameObject showing
+it (`runner.GameObjectOf(sparks.first)`), and no command goes to one.
 The rest of the game is C# too: `runner.On` hears the match's events as the
 game's local handlers do, as soon as this machine has them, and
 `runner.OnVerified` once the server confirms them, with an entity's own view

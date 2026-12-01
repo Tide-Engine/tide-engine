@@ -138,6 +138,9 @@ typedef struct type {
     // outline's kind of a type a file of the game's or a package's declares; NULL for none
     const char *data;
     bool builtin; // Tide's own (Tide.Api has it: Tide.Owner)
+    // A component local entities have (a placement, the schema's "placement" of it, names it by "of"): scripts write it
+    // whole on a local entity (TideEntity.Set), so its data struct has a Put
+    bool placed;
 } type;
 
 typedef struct enumeration {
@@ -298,14 +301,17 @@ static bool read_game(const json *schema, game *g)
         t->live = n->live;
         // Declared in the Tide the game's C# was lowered to (UNITY_CSHARP_FOLDER), or in a file of the game's or a package's
         // (a data struct of com.tide.game's), or by Tide itself or tide's own Library/Tide (none)
-        const json *declared = g->outline && strcmp(t->kind, "local") != 0 ? declared_type(g->outline, t->bare) : NULL;
+        // A component's local placement is the component on local entities, which the component's own type stands for
+        // everywhere: nothing of the package's is of it
+        const bool placement = strcmp(t->kind, "placement") == 0;
+        const json *declared = g->outline && strcmp(t->kind, "local") != 0 && !placement ? declared_type(g->outline, t->bare) : NULL;
         const char *file = declared ? str(declared, "file") : "";
         t->csharp = declared && in_folder(file, UNITY_CSHARP_FOLDER);
         t->data = declared && !t->csharp && !in_folder(file, "Library/Tide/") ? str(declared, "kind") : NULL;
-        t->builtin = !declared && strcmp(t->kind, "local") != 0;
+        t->builtin = !declared && strcmp(t->kind, "local") != 0 && !placement;
         // A configured stage (a frag or vert with Func parameters, `Render3D.Lit`) is a value of its own, named as the
         // shader: a data struct of its Func fields, as `tidec --csharp-data` writes it
-        const json *stage = !declared && g->outline ? declaration(g, t->bare, "shader") : NULL;
+        const json *stage = !declared && !placement && g->outline ? declaration(g, t->bare, "shader") : NULL;
         if (stage && !in_folder(str(stage, "file"), UNITY_CSHARP_FOLDER) && !in_folder(str(stage, "file"), "Library/Tide/")) {
             t->data = "shader";
             t->builtin = false;
@@ -314,6 +320,8 @@ static bool read_game(const json *schema, game *g)
     for (int i = 0; i < g->type_count; i++) {
         type *t = &g->types[i];
         if (t->local >= g->type_count || (t->local >= 0 && strcmp(g->types[t->local].kind, "local") != 0)) t->local = -1;
+        const int of = strcmp(t->kind, "placement") == 0 ? json_int(json_get(types->items[i], "of"), -1) : -1;
+        if (of >= 0 && of < g->type_count && strcmp(g->types[of].kind, "component") == 0) g->types[of].placed = true;
     }
     g->enum_count = enums && enums->kind == JSON_ARRAY ? enums->count : 0;
     g->enums = calloc((size_t)g->enum_count + 1, sizeof *g->enums);
@@ -1682,8 +1690,8 @@ static bool put_data_conv(out *o, const game *g, const ctype *t, const char *exp
         else putf(o, "%s.Read(%s)", expr, packet);
         return true;
     case CK_ENTITY:
-        if (strcmp(t->tide, "LocalEntity") == 0) puts_(o, "default");
-        else putf(o, "new global::Tide.Entity(%s.birth, %s.lineage)", expr, expr);
+        // A LocalEntity is the local world's handle, its own namespace: TideRunner.GameObjectOf finds what shows it
+        putf(o, "new global::Tide.%s(%s.birth, %s.lineage)", strcmp(t->tide, "LocalEntity") == 0 ? "LocalEntity" : "Entity", expr, expr);
         return true;
     case CK_ENUM: {
         char *cs = data_cs(g, t);
@@ -1795,8 +1803,8 @@ static bool put_data_conv(out *o, const game *g, const ctype *t, const char *exp
 
 // The other way (scripts' Set, notes/unity.md): `src`, a data struct's value of `t` (a C# expression), written as lines
 // at `indent` into the layout at `at` (a byte* expression) for tide_embed_local_value, its text and containers into
-// the TideLocalWriter `w`. False, with nothing written, for what the local state takes no value of from here (a
-// LocalEntity, Tide's own structs and resources, which the game keeps as they are): the bytes there stay what the local
+// the TideLocalWriter `w`. False, with nothing written, for what the local state takes no value of from here (Tide's
+// own structs and resources, which the game keeps as they are): the bytes there stay what the local
 // state has, a container's handle TideLocalWriter.Keep. `offset` is a local part's own field's place, -1 inside a
 // value: Unity's textures and objects of its own are handed over by it too (tide_embed_local_texture, _object).
 static bool put_data_write(out *o, const game *g, const ctype *t, const char *src, const char *at, const char *w, const char *indent,
@@ -1840,7 +1848,6 @@ static bool put_data_write(out *o, const game *g, const ctype *t, const char *sr
     }
     case CK_STRING: putf(o, "%s*(global::Tide.Unity.TideText*)%s = %s.Text(%s);%s", indent, at, w, src, end); return true;
     case CK_ENTITY:
-        if (strcmp(t->tide, "LocalEntity") == 0) return false;
         putf(o, "%s*(global::Tide.Unity.TideEntityId*)%s = new global::Tide.Unity.TideEntityId { birth = %s.birth, lineage = %s.lineage };%s",
              indent, at, src, src, end);
         return true;
@@ -1953,7 +1960,6 @@ static bool put_data_same(out *o, const game *g, const ctype *t, const char *a, 
     case CK_PRIM: putf(o, "%s.Equals(%s)", a, b); return true;
     case CK_STRING: putf(o, "global::Tide.Unity.TideSame.Text(%s, %s)", a, b); return true;
     case CK_ENTITY:
-        if (strcmp(t->tide, "LocalEntity") == 0) return false;
         putf(o, "%s == %s", a, b);
         return true;
     case CK_ENUM: putf(o, "%s == %s", a, b); return true;
@@ -2099,7 +2105,7 @@ static bool wholly_local(const game *g, const type *t)
 // and what tells its values apart (Same: a struct's)
 static bool data_puts(const game *g, const type *t)
 {
-    return t->data && (strcmp(t->data, "struct") == 0 || strcmp(t->data, "shader") == 0 || wholly_local(g, t));
+    return t->data && (strcmp(t->data, "struct") == 0 || strcmp(t->data, "shader") == 0 || wholly_local(g, t) || t->placed);
 }
 
 static bool data_compares(const type *t)
@@ -2122,7 +2128,7 @@ static void put_data_writes(out *writer, game *g, const type *part, const bool l
         csharp_data_word(&c, f->name, strlen(f->name));
         putf(&src, "value.%s", name.s);
         putf(&at, "(into + %u)", f->offset);
-        put_data_write(writer, g, ct, src.s, at.s, "writer", "            ", 0, local || wholly_local(g, part) ? (int64_t)f->offset : -1);
+        put_data_write(writer, g, ct, src.s, at.s, "writer", "            ", 0, local || wholly_local(g, part) || part->placed ? (int64_t)f->offset : -1);
         free(name.s);
         free(src.s);
         free(at.s);
@@ -2291,8 +2297,9 @@ static char *write_types(game *g, const json *schema)
         putf(&o, "\", global::" AUTHORING ".TideGameData.Read%d", i);
         if (t->local >= 0) putf(&o, ", global::" AUTHORING ".TideGameData.ReadLocal%d", i);
         puts_(&o, ");\n");
-        // ...and what writes it, where scripts write any of it: a local singleton whole, a type's local fields
-        const bool whole = wholly_local(g, t);
+        // ...and what writes it, where scripts write any of it: a local singleton whole, a component of local entities
+        // whole, a type's local fields
+        const bool whole = wholly_local(g, t) || t->placed;
         if (whole || t->local >= 0) {
             putf(&o, "            global::Tide.Unity.TideTypes.DataWrites<%s>(", data);
             if (whole) putf(&o, "global::" AUTHORING ".TideGameData.Put%d, ", i);
@@ -2337,7 +2344,7 @@ static char *write_types(game *g, const json *schema)
     }
     for (int i = 0; i < g->type_count; i++) {
         const type *t = &g->types[i];
-        if (t->component || t->scripted) continue;
+        if (t->component || t->scripted || strcmp(t->kind, "placement") == 0) continue; // A placement is its component
         open_namespace(&o, t->ns);
         if (t->base) write_class(&o, g, t, NULL);
         else if (t->live) write_struct(&o, g, t);
@@ -2383,6 +2390,17 @@ static bool is_kept(const kept *k, const char *relative)
     return false;
 }
 
+// Whether `folder` (relative, from Components/) holds a script that's kept: its .meta, which Unity wrote for the folder
+// of a namespace's components (Components/Balls.meta), is kept with it
+static bool holds_kept(const kept *k, const char *folder)
+{
+    const size_t n = strlen(folder);
+    for (int i = 0; i < k->count; i++) {
+        if (strncmp(k->paths[i], folder, n) == 0 && k->paths[i][n] == '/') return true;
+    }
+    return false;
+}
+
 typedef struct sweep {
     kept *k;
     const char *dir;      // The folder listed
@@ -2402,8 +2420,10 @@ static void sweep_entry(void *user, const char *name, const bool is_dir)
     } else {
         const size_t n = strlen(relative.s);
         char *script = copy(relative.s);
-        if (n > 5 && strcmp(script + n - 5, ".meta") == 0) script[n - 5] = '\0';
-        if (!is_kept(s->k, script)) sys_remove(path); // A component the game no longer has
+        const bool meta = n > 5 && strcmp(script + n - 5, ".meta") == 0;
+        if (meta) script[n - 5] = '\0';
+        // A component the game no longer has, or a folder's meta whose folder has none
+        if (!is_kept(s->k, script) && !(meta && holds_kept(s->k, script))) sys_remove(path);
         free(script);
     }
     free(relative.s);
@@ -2703,7 +2723,7 @@ static const json *outline_field(const json *declared, const char *name)
 // Whether a type's C# name is one of the record's: the game's own types, not tide's
 static bool recorded(const unity_cs_type *t)
 {
-    return !t->scene && strcmp(t->kind, "local") != 0 && strncmp(t->name, "tide_", 5) != 0
+    return !t->scene && strcmp(t->kind, "local") != 0 && strcmp(t->kind, "placement") != 0 && strncmp(t->name, "tide_", 5) != 0
         && strncmp(t->name, "UnityEngine.", 12) != 0;
 }
 
