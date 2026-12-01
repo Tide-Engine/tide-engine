@@ -1,0 +1,126 @@
+// The quick fixes for the C# front end's diagnostics: each error says what to write, and where it can be written
+// for the user, it is. Also two of C#'s own errors this spelling makes common: a name both Tide and UnityEngine
+// have (`Time`, `Debug`, `Random`, `Math`, `Screen`, `Cursor`), and a struct field's initializer on C# 9.
+
+using System.Collections.Immutable;
+using System.Composition;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CodeActions;
+using Microsoft.CodeAnalysis.CodeFixes;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace Tide.CSharp.CodeFixes
+{
+    [ExportCodeFixProvider(LanguageNames.CSharp, Name = "Tide"), Shared]
+    public sealed class TideFixes : CodeFixProvider
+    {
+        public override ImmutableArray<string> FixableDiagnosticIds => ImmutableArray.Create(
+            "TCS0004", // a field that isn't public
+            "TCS0008", // data declared as a class
+            "TCS0011", // a system, handler or view that isn't static
+            "TCS0036", // a command without its sender
+            "TCS0402", // two places sharing one list
+            "CS0104",  // a name both Tide and UnityEngine have
+            "CS8773"); // a struct field's initializer on C# 9
+
+        public override FixAllProvider GetFixAllProvider() => WellKnownFixAllProviders.BatchFixer;
+
+        public override async Task RegisterCodeFixesAsync(CodeFixContext context)
+        {
+            var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+            foreach (var diagnostic in context.Diagnostics)
+            {
+                var node = root.FindNode(diagnostic.Location.SourceSpan, false, true);
+                switch (diagnostic.Id)
+                {
+                    case "TCS0004" when node.FirstAncestorOrSelf<FieldDeclarationSyntax>() is FieldDeclarationSyntax field:
+                        Register(context, diagnostic, "Make it public", root, field, Public(field));
+                        break;
+                    case "TCS0008" when node.FirstAncestorOrSelf<ClassDeclarationSyntax>() is ClassDeclarationSyntax data:
+                        Register(context, diagnostic, "Make it a struct", root, data, ToStruct(data));
+                        break;
+                    case "TCS0011" when node.FirstAncestorOrSelf<MethodDeclarationSyntax>() is MethodDeclarationSyntax method:
+                        Register(context, diagnostic, "Make it static", root, method,
+                            method.AddModifiers(SyntaxFactory.Token(SyntaxKind.StaticKeyword).WithTrailingTrivia(SyntaxFactory.Space)));
+                        break;
+                    case "TCS0036" when node.FirstAncestorOrSelf<MethodDeclarationSyntax>() is MethodDeclarationSyntax command:
+                        Register(context, diagnostic, "Take the player who sent it", root, command, WithSender(command));
+                        break;
+                    case "TCS0402" when node.FirstAncestorOrSelf<AssignmentExpressionSyntax>() is AssignmentExpressionSyntax assignment:
+                        var model = await context.Document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
+                        var type = model.GetTypeInfo(assignment.Right).Type;
+                        if (type != null)
+                        {
+                            var copy = SyntaxFactory.ParseExpression("new " + type.ToMinimalDisplayString(model, assignment.SpanStart) + "(" + assignment.Right + ")");
+                            Register(context, diagnostic, "Copy it", root, assignment.Right, copy.WithTriviaFrom(assignment.Right));
+                        }
+                        break;
+                    case "CS0104":
+                        Ambiguous(context, diagnostic, root, node);
+                        break;
+                    case "CS8773" when node.FirstAncestorOrSelf<VariableDeclaratorSyntax>() is VariableDeclaratorSyntax variable
+                                       && variable.Initializer != null && variable.Parent?.Parent is FieldDeclarationSyntax f && f.Parent is StructDeclarationSyntax:
+                        Register(context, diagnostic, "Write the default as [Default(...)]", root, f, AsDefault(f, variable));
+                        break;
+                }
+            }
+        }
+
+        static void Register(CodeFixContext context, Diagnostic diagnostic, string title, SyntaxNode root, SyntaxNode old, SyntaxNode replacement) =>
+            context.RegisterCodeFix(CodeAction.Create(title,
+                _ => Task.FromResult(context.Document.WithSyntaxRoot(root.ReplaceNode(old, replacement))), title), diagnostic);
+
+        static FieldDeclarationSyntax Public(FieldDeclarationSyntax field)
+        {
+            var kept = field.Modifiers.Where(m => !m.IsKind(SyntaxKind.PrivateKeyword) && !m.IsKind(SyntaxKind.InternalKeyword) && !m.IsKind(SyntaxKind.ProtectedKeyword));
+            var modifiers = SyntaxFactory.TokenList(new[] { SyntaxFactory.Token(SyntaxKind.PublicKeyword).WithTrailingTrivia(SyntaxFactory.Space) }.Concat(kept));
+            if (field.Modifiers.Count == 0)
+                return field.WithDeclaration(field.Declaration.WithoutLeadingTrivia()).WithModifiers(modifiers.Replace(modifiers[0], modifiers[0].WithLeadingTrivia(field.GetLeadingTrivia())));
+            return field.WithModifiers(modifiers.Replace(modifiers[0], modifiers[0].WithLeadingTrivia(field.Modifiers[0].LeadingTrivia)));
+        }
+
+        static StructDeclarationSyntax ToStruct(ClassDeclarationSyntax type) =>
+            SyntaxFactory.StructDeclaration(type.AttributeLists, type.Modifiers.Remove(type.Modifiers.FirstOrDefault(m => m.IsKind(SyntaxKind.SealedKeyword))),
+                SyntaxFactory.Token(type.Keyword.LeadingTrivia, SyntaxKind.StructKeyword, type.Keyword.TrailingTrivia),
+                type.Identifier, type.TypeParameterList, type.BaseList, type.ConstraintClauses, type.OpenBraceToken, type.Members, type.CloseBraceToken, type.SemicolonToken);
+
+        static MethodDeclarationSyntax WithSender(MethodDeclarationSyntax command)
+        {
+            var sender = SyntaxFactory.ParseParameterList("([Sender] PlayerID sender)").Parameters[0];
+            var parameters = command.ParameterList.Parameters;
+            // Before any parameter with a default, which C# keeps last.
+            int at = parameters.IndexOf(p => p.Default != null);
+            return command.WithParameterList(command.ParameterList.WithParameters(at < 0 ? parameters.Add(sender) : parameters.Insert(at, sender)));
+        }
+
+        // `public float radius = 20;` on C# 9 is `[Default(20f)] public float radius;`.
+        static FieldDeclarationSyntax AsDefault(FieldDeclarationSyntax field, VariableDeclaratorSyntax variable)
+        {
+            var value = variable.Initializer.Value.ToString();
+            var attribute = SyntaxFactory.ParseCompilationUnit("[Default(" + value + ")] class X { }").Members[0].AttributeLists[0];
+            var withoutInitializer = field.ReplaceNode(variable, variable.WithInitializer(null).WithTrailingTrivia(variable.Initializer.GetTrailingTrivia()));
+            var leading = field.GetLeadingTrivia();
+            return withoutInitializer.WithoutLeadingTrivia()
+                .WithAttributeLists(withoutInitializer.AttributeLists.Insert(0, attribute.WithLeadingTrivia(leading).WithTrailingTrivia(SyntaxFactory.Space)));
+        }
+
+        // `Time` meaning both Tide.Time and UnityEngine.Time: say which, once for the file, with a using alias.
+        static void Ambiguous(CodeFixContext context, Diagnostic diagnostic, SyntaxNode root, SyntaxNode node)
+        {
+            if (!(node is IdentifierNameSyntax name) || !(root is CompilationUnitSyntax unit))
+                return;
+            foreach (var space in new[] { "Tide", "UnityEngine" })
+            {
+                var title = $"Use {space}'s {name.Identifier.Text} in this file";
+                var alias = SyntaxFactory.UsingDirective(SyntaxFactory.NameEquals(name.Identifier.Text), SyntaxFactory.ParseName(space + "." + name.Identifier.Text))
+                    .NormalizeWhitespace().WithTrailingTrivia(SyntaxFactory.ElasticCarriageReturnLineFeed);
+                context.RegisterCodeFix(CodeAction.Create(title,
+                    _ => Task.FromResult(context.Document.WithSyntaxRoot(unit.AddUsings(alias))), title), diagnostic);
+            }
+        }
+    }
+}

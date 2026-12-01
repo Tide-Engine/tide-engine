@@ -18,12 +18,26 @@ static class Program
         // tide-cs --tests <folder> [--tidec <tidec>]: each folder in it is a test. One with a `<name>.tide.expected`
         // lowers to exactly that (and compiles with tidec, when given); any other expects the errors its
         // `// expect: <ID>` comments name.
+        if (args.Length >= 2 && args[0] == "--fixes")
+            return FixesTest.Run(args[1], References());
         if (args.Length >= 2 && args[0] == "--tests")
         {
             string compiler = args.Length >= 4 && args[2] == "--tidec" ? args[3] : null;
             int failed = 0, run = 0;
             foreach (var dir in Directory.GetDirectories(args[1]).OrderBy(d => d, StringComparer.Ordinal))
             {
+                if (Path.GetFileName(dir) == "fixes")
+                {
+                    run++;
+                    var said = Console.Out;
+                    Console.SetOut(TextWriter.Null);
+                    int fixes = FixesTest.Run(dir, References());
+                    Console.SetOut(said);
+                    Console.WriteLine((fixes == 0 ? "ok     " : "FAILED ") + "fixes");
+                    if (fixes != 0)
+                        failed++;
+                    continue;
+                }
                 var expected = Directory.GetFiles(dir, "*.tide.expected").FirstOrDefault();
                 var testArgs = new List<string> { dir };
                 if (expected != null)

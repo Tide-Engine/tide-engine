@@ -10,6 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Lowering/Tide.CSharp.csproj" />
+    <ProjectReference Include="../CodeFixes/Tide.CSharp.CodeFixes.csproj" />
     <!-- Copied beside tide-cs: the assemblies game C# compiles against. -->
     <ProjectReference Include="../Api/Tide.Api.csproj" />
     <ProjectReference Include="../UnityStubs/UnityStubs.csproj" />
