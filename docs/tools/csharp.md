@@ -1,0 +1,92 @@
+---
+description: "Write a Tide game's code in C#, in Unity: components are structs, systems are static methods with an attribute, and Tide turns them into its own code, with the same networking, prediction, determinism and speed. Every mistake says what to write instead, with a quick fix in the IDE."
+---
+
+# Writing C#
+
+A game's code can be C#. In a Unity project with Tide's package, the structs and static methods you mark become Tide: Unity compiles your C# as usual, and Tide turns the marked parts into its own code, which runs as every Tide game does, as native code, the same on every machine of a match, predicted and rolled back. Everything else in the project stays ordinary C#: your MonoBehaviours, editor scripts and UI read the same structs.
+
+A game can be all C#, all `.tide`, graphs, or any mix: each uses what the others declare.
+
+```csharp
+using Tide;
+using UnityEngine;
+using static Tide.Match;
+using Time = Tide.Time;
+
+public struct Body : IComponent
+{
+    [Position] public Vector2 position;
+    public Vector2 velocity;
+    [Default(20f)] public float radius;
+}
+
+public struct Ball : IComponent { }
+
+public struct Main : IScene { }
+
+public static class Game
+{
+    [On, With(typeof(Main))]
+    static void Setup(Spawned spawned) =>
+        Spawn(new Body { velocity = new Vector2(160, 120) }, new Ball());
+
+    [System]
+    static void Move(ref Body body, in Time time) =>
+        body.position += body.velocity * time.dt;
+
+    [System, With(typeof(Ball))]
+    static void Bounce(ref Body body)
+    {
+        if (Mathf.Abs(body.position.x) > 160) body.velocity.x = -body.velocity.x;
+        if (Mathf.Abs(body.position.y) > 160) body.velocity.y = -body.velocity.y;
+    }
+
+    [View, With(typeof(Ball))]
+    static void DrawBalls(in Body body) =>
+        Draw.Circle(body.position, body.radius, Color.red);
+}
+```
+
+## What C# is for Tide
+
+**Data is structs**, marked by what they are:
+
+| C# | What it is |
+|---|---|
+| `struct Body : IComponent` | a component |
+| `struct Score : ISingleton` | a singleton |
+| `struct Hit : IEvent` | an event |
+| `struct Controls : IInput` | the input, with `Sample(in Devices devices)` |
+| `struct Main : IScene` | a scene |
+| `struct FighterRow : IRow` | a query's row |
+| any other struct, enum or `const` | a struct, an enum or a constant, when Tide code uses it |
+| `[Local]` on a struct or a field | this machine's own: never sent, rolled back or hashed |
+
+A field's default is `[Default(20f)]`, so `new Body()` and `default(Body)` have it, as in Tide. (With C# 10 or newer turned on, `public float radius = 20;` with a `public Body() { }` works too.)
+
+**Code is static methods**, marked by what they are: `[System]`, `[On]` (an event's handler), `[View]`, `[Command]`, and `[Vert]`, `[Frag]` and `[Compute]` for the GPU. What they take says what they read and change: `ref Body body` changes it, `in Body body` (or a plain `Body body`) reads it. `[With(typeof(Ball))]` and `[Without(typeof(Ball))]` choose entities without reading their data. An `Entity entity` parameter is the entity the code runs for. Methods they call become Tide too, with no attribute.
+
+| Tide | C# |
+|---|---|
+| `query (Body body, with Fighter) fighters` | `[With(typeof(Fighter))] struct FighterRow : IRow { public Entity entity; public Body body; }`, taken as `Query<FighterRow> fighters` |
+| `parallel (var f in fighters) { ... }` | `Parallel.ForEach(fighters, f => { ... })` |
+| `mut World world`, `world.Edit<Health>(e, health) { ... }` | `ref World world`, `world.Edit(e, (ref Health health) => { ... })` |
+| `command(string name) Rename(mut Name mine, PlayerID sender)` | `[Command] static void Rename(string name, ref Name mine, [Sender] PlayerID sender)`, called as `Rename("Ada")` or `entity.Rename("Ada")` with `using static TideCommands;` |
+| `int Parse(string s) fails ParseError` | `static Result<int, ParseError> Parse(string s)`, `return Fail(error);`, and at the call `.Or(0)`, `.TryGet(out var v)`, `.Try()` |
+| `async event(...)`, `await Wait.Seconds(1)` | `[On] static async TideTask ...`, `await Wait.Seconds(1)` |
+| `GUILayout.Area(Anchor.UpperLeft) { ... }` | `using (GUILayout.Area(Anchor.UpperLeft)) { ... }` |
+| `[Stage(Stages.Physics)]`, `[After(Move)]` | `[Stage(Stages.Physics)]`, `[After(nameof(Move))]` |
+
+`Vector2`, `Vector3`, `Quaternion`, `Color`, `Mathf` and Unity.Mathematics' `math` work as in Unity, computed with Tide's math, which gives the same bits on every machine.
+
+## What's different
+
+Tide's rules keep a match the same on every machine and let it run its systems at once, so some C# isn't Tide. Each of these is an error that says what to write instead, with a quick fix in Rider and Visual Studio where one can be written for you:
+
+- **No classes for data, no statics that change.** Match state lives in components and singletons, which snapshots and rollback see.
+- **Lists, maps and sets are values.** `var items = bag.items; items.Add(1);` changes `bag.items`, as in C#. But `a.items = b.items;`, which makes two places share one list in C#, is an error: copy it, `new List<int>(b.items)`.
+- **No exceptions, `null` or `?.`.** A function that can fail returns a `Result`; a value that may be missing is a `T?`.
+- **Only Tide's, Unity's math and your own code.** .NET's APIs, `UnityEngine.Random` and `Time.deltaTime` in a system aren't the match's: use Tide's `Random` and the tick's `in Time time`.
+- **A lambda can't use a `ref` or `in` parameter** (C#'s own rule). Read a parameter taken plainly instead, and write a GUI container as `using (...) { }`.
+- **Some names are both Tide's and Unity's**: `Time`, `Debug`, `Random`, `Screen` and `Cursor`. In a file with both `using Tide;` and `using UnityEngine;`, say which, once: `using Time = Tide.Time;` (the quick fix writes it).

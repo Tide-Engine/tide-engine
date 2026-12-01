@@ -122,6 +122,7 @@ export const sidebar: Group[] = [
         items: [
             { text: 'The tide command', link: '/tools/cli' },
             { text: 'Visual scripting', link: '/tools/visual-scripting' },
+            { text: 'Writing C#', link: '/tools/csharp' },
             { text: 'Tide Motion', link: '/tools/motion' },
             { text: 'Debugging', link: '/tools/debugging' },
             { text: 'Debug views', link: '/tools/debug-views' },

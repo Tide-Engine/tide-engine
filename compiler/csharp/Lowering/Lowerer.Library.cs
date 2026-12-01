@@ -14,7 +14,7 @@ namespace Tide.CSharp
     {
         static readonly HashSet<string> TextMethods = new HashSet<string>(StringComparer.Ordinal)
         {
-            "Contains", "EndsWith", "IndexOf", "Replace", "StartsWith", "Substring", "Split", "ToBytes",
+            "Contains", "EndsWith", "IndexOf", "Replace", "StartsWith", "Substring", "Split", "ToBytes", "ToUpper", "ToLower", "Trim",
         };
 
         static readonly HashSet<string> ListMethods = new HashSet<string>(StringComparer.Ordinal)
@@ -112,7 +112,7 @@ namespace Tide.CSharp
                     return "(" + Expression(args[0].Expression) + ".length == 0)";
                 if (!method.IsStatic && TextMethods.Contains(name))
                     return target() + "." + name + "(" + Arguments(call) + ")";
-                return Refused(call, $"Tide's text has no `{name}`: it has Contains, StartsWith, EndsWith, IndexOf, Substring, Replace, Split and ToBytes, and `$\"...\"` to build text");
+                return Refused(call, $"Tide's text has no `{name}`: it has Contains, StartsWith, EndsWith, IndexOf, Substring, Replace, ToUpper, ToLower, Trim, Split and ToBytes, and `$\"...\"` to build text");
             }
             // C#'s three-way comparison, of numbers and of `comparable` type parameters: Tide compares with < and >.
             if (name == "CompareTo" && args.Count == 1 && receiver != null)
