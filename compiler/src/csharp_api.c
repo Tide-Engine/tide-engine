@@ -1857,6 +1857,7 @@ static void put_data_enum(const csharp_out *o, const decl *d)
         .ids = ids,
         .values = values,
         .docs = any ? docs : NULL,
+        .size = d->width,
     };
     csharp_data_put_enum(o, &e);
 }

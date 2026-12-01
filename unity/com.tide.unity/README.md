@@ -252,10 +252,11 @@ verified and the GameObject it was sent to. A script writes this machine's
 state through the same structs: `entity.Set(value)` writes the local fields of
 the entity's component, `runner.Set(value)` a local singleton whole (one of
 Unity's textures in a `Texture` field, `runner.Set(new Tide.Game.Skin { face =
-myTexture2D })`) or a match singleton's local fields. A match field given
-another value than the match has is left as it is and said in the Console (the
-match changes through commands), and `Set` returns false. Tide's views see the
-write from the next frame, `Get` at once. The same `TideEntity` holds its authored
+myTexture2D })`, `default` clearing it) or a match singleton's local fields. A
+value one of whose match fields isn't what the match has is refused whole (the
+match changes through commands): `Set` returns false, and the Console says which
+field once each Play. Tide's views see the write from the next frame, `Get` at
+once. A local singleton is read and written outside a match too. The same `TideEntity` holds its authored
 components and live binding; `Showing` says whether it is currently bound. Scripts
 can find it and subscribe to its events before the match starts. `TideRunner.Current.Send(command)`
 sends a command, as local code's call of it does.

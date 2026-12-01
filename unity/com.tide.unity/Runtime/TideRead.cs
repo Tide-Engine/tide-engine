@@ -32,6 +32,39 @@ namespace Tide.Unity
             return items;
         }
 
+        // ...each element read into the one the list had there before (`had`: its text, lists and the like filled where
+        // they are, as a field's are), so a list of structs holding text makes a string only as one changes
+        public static List<C> List<L, C>(TidePacket packet, TideRunner runner, uint handle, Func<L, TidePacket, TideRunner, C, C> conv,
+            List<C> into = null) where L : unmanaged
+        {
+            var items = into ?? new List<C>();
+            var count = 0;
+            var at = packet != null ? (L*)packet.List(handle, (uint)sizeof(L), out count) : null;
+            if (at == null) count = 0;
+            if (items.Capacity < count) items.Capacity = count;
+            for (var i = 0; i < count; i++)
+            {
+                if (i < items.Count) items[i] = conv(at[i], packet, runner, items[i]);
+                else items.Add(conv(at[i], packet, runner, default));
+            }
+            if (items.Count > count) items.RemoveRange(count, items.Count - count);
+            return items;
+        }
+
+        // What a map's or a set's read had before it's cleared, in the order it went through them, for the read to
+        // give back where the packet still says the same: one list a type, each read's from where it starts, so a read
+        // inside another's (a map of maps) keeps its own
+        static class Before<C>
+        {
+            internal static readonly List<C> Items = new List<C>();
+        }
+
+        // ...a map's keys, apart from its values, as both can be of one type
+        static class KeysBefore<C>
+        {
+            internal static readonly List<C> Items = new List<C>();
+        }
+
         // A list of text: each line that's what the list had there the frame before stays the string it was, so a
         // chat's lines or players' names read every frame make a string only as one changes.
         public static List<string> Texts(TidePacket packet, uint handle, List<string> into = null)
@@ -68,6 +101,50 @@ namespace Tide.Unity
             var count = Counted(packet, handle, (uint)sizeof(L), 0, out var keys, out _);
             for (var i = 0; i < count; i++) set.Add(conv(((L*)keys)[i], packet, runner));
             return set;
+        }
+
+        // ...each key read into the one the set had in its place (`had`): a set of text makes a string only as one changes
+        public static HashSet<C> HashSet<L, C>(TidePacket packet, TideRunner runner, uint handle, Func<L, TidePacket, TideRunner, C, C> conv,
+            HashSet<C> into = null) where L : unmanaged
+        {
+            var set = into ?? new HashSet<C>();
+            var before = Before<C>.Items;
+            var start = before.Count;
+            foreach (var item in set) before.Add(item);
+            set.Clear();
+            var count = Counted(packet, handle, (uint)sizeof(L), 0, out var keys, out _);
+            for (var i = 0; i < count; i++) set.Add(conv(((L*)keys)[i], packet, runner, start + i < before.Count ? before[start + i] : default));
+            before.RemoveRange(start, before.Count - start);
+            return set;
+        }
+
+        // ...each key and value read into the ones the map had in their place (`had`): text keys, and values holding
+        // text or containers, make nothing new where the packet says what they were
+        public static Dictionary<CK, CV> Map<LK, LV, CK, CV>(TidePacket packet, TideRunner runner, uint handle,
+            Func<LK, TidePacket, TideRunner, CK, CK> key, Func<LV, TidePacket, TideRunner, CV, CV> value, Dictionary<CK, CV> into = null)
+            where LK : unmanaged where LV : unmanaged
+        {
+            var map = into ?? new Dictionary<CK, CV>();
+            var keysBefore = KeysBefore<CK>.Items;
+            var valuesBefore = Before<CV>.Items;
+            var keyStart = keysBefore.Count;
+            var valueStart = valuesBefore.Count;
+            foreach (var pair in map)
+            {
+                keysBefore.Add(pair.Key);
+                valuesBefore.Add(pair.Value);
+            }
+            var had = keysBefore.Count - keyStart;
+            map.Clear();
+            var count = Counted(packet, handle, (uint)sizeof(LK), (uint)sizeof(LV), out var keys, out var values);
+            for (var i = 0; i < count; i++)
+            {
+                var k = key(((LK*)keys)[i], packet, runner, i < had ? keysBefore[keyStart + i] : default);
+                if (k != null) map[k] = value(((LV*)values)[i], packet, runner, i < had ? valuesBefore[valueStart + i] : default);
+            }
+            keysBefore.RemoveRange(keyStart, keysBefore.Count - keyStart);
+            valuesBefore.RemoveRange(valueStart, valuesBefore.Count - valueStart);
+            return map;
         }
 
         public static Dictionary<CK, CV> Map<LK, LV, CK, CV>(TidePacket packet, TideRunner runner, uint handle,
@@ -176,6 +253,15 @@ namespace Tide.Unity
         {
             var items = into != null && into.Length == length ? into : new C[length];
             for (var i = 0; i < length; i++) items[i] = conv(((L*)at)[i], packet, runner);
+            return items;
+        }
+
+        // ...each element read into the one the array had there (`had`)
+        public static C[] Array<L, C>(TidePacket packet, TideRunner runner, byte* at, int length, Func<L, TidePacket, TideRunner, C, C> conv,
+            C[] into = null) where L : unmanaged
+        {
+            var items = into != null && into.Length == length ? into : new C[length];
+            for (var i = 0; i < length; i++) items[i] = conv(((L*)at)[i], packet, runner, items[i]);
             return items;
         }
     }

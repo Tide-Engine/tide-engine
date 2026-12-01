@@ -7,6 +7,7 @@
 // read; and a crate of Box3D's (a package's components, Tide.Game.Box3D) whose height a system keeps in Glow, a
 // component a .tide file declares (Tide.Game.Glow).
 
+using System.Collections.Generic;
 using Unity.Mathematics;
 using UnityEngine;
 
@@ -34,21 +35,38 @@ namespace Balls
         [Local] public float drawn;
     }
 
-    // A player's: the last ball it tossed, and how often this machine's script looked at it (Painter)
+    // A player's: the last ball it tossed, its name, and how often this machine's script looked at it (Painter)
     public struct Thrower : IComponent
     {
         public Entity last;
         public int tossed;
+        public string name;
         [Local] public int glances;
+        [Local] public List<int> looks;
+    }
+
+    // A note a script pins to the skin: text in a struct in a list
+    public struct Tag
+    {
+        public string name;
+        public int at;
     }
 
     // This machine's: one of Unity's textures, which a script hands over (Painter: TideRunner.Set), and its size as
-    // Tide's view reads it, drawing it
+    // Tide's view reads it, drawing it; and text, lists, a map, a set and one of Unity's meshes, which a script writes
+    // and reads through this struct, and Skinning counts
     [Local]
     public struct Skin : ISingleton
     {
         public Texture face;
         public int2 seen;
+        public string title;
+        public List<string> words;
+        public List<Tag> tags;
+        public Dictionary<string, int> scores;
+        public HashSet<int> ids;
+        public UnityEngine.Mesh shape;
+        public int counted;
     }
 
     public struct Bounces : ISingleton
@@ -91,7 +109,7 @@ namespace Balls
 
         [On]
         static void AddPlayer(PlayerJoined joined) =>
-            Spawn(new Body { radius = 16 }, new Owner { player = joined.player }, new Thrower());
+            Spawn(new Body { radius = 16 }, new Owner { player = joined.player }, new Thrower { name = "player" });
 
         [System, With(typeof(Owner))]
         static void Steer(in Controls input, ref Body body) =>
@@ -142,6 +160,9 @@ namespace Balls
         {
             skin.seen = skin.face.size;
             if (skin.seen.x > 0) Draw.Sprite(skin.face, new float2(0, 0), new float2(32, 32));
+            var marks = 0;
+            foreach (var tag in skin.tags) marks += tag.at;
+            skin.counted = skin.title.Length + skin.words.Count + marks + skin.scores.Count + skin.ids.Count;
         }
 
         [View]

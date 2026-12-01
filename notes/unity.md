@@ -1,3 +1,144 @@
+## Scripts' writes: refused whole, said once; the gaps closed (2026-12-01, last)
+
+The lead's brief after the section below: two decisions of the owner's and its "Gaps and picks" list. Corrects that
+section where it says otherwise (marked below).
+
+**Decided (owner, 2026-12-01):**
+
+1. **A write that gives a match field another value than the match has is refused whole.** Nothing is written, local
+   fields included; `Set` returns false and the Console error names the field and says to use a `[Command]`:
+   `Tide: Ball.seat is the match's, which a script changes through a command, so Set<Ball> wrote none of the value, its
+   local fields included. Write a [Command] method that changes seat, call that, and Set a value whose match fields are
+   as Get reads them.` (Corrects the section below: there the local fields were written anyway.)
+2. **A refused write is said once per field per Play session**, not every frame: by (type, field) for a match field,
+   by type and reason for the other refusals (no game, a type the build hasn't, not a local singleton, not a singleton,
+   nothing local, not writable, no match, a local component, not a component, no component this frame, the game
+   refused the bytes, a TideEntity showing nothing). The record starts over as a runner's game starts (`OnEnable`) and
+   as Play does (`SubsystemRegistration`). Every refused call still returns false.
+
+**Built** (my picks, Provisional, unless marked):
+
+- **Refusals** (`TideRunner.cs`): `TideRunner.FirstRefusal(type, reason)` over a static `HashSet<(Type, string)>`
+  (no allocation for a refusal already said: the reasons are constants, a field's name is the generated `Changed`'s or
+  `TideLayout`'s string); `MatchChanged` runs before anything is written. `TideEntity.Set`'s "shows no entity" goes
+  through the same record.
+- **Structs of the game's own C# hold what Tide's do** (`TideLayout.cs`). `TideLayout.Plan` keeps its plain copies
+  and adds a `TideHeld` for each field holding references: text, `List<T>`, `HashSet<T>`, `Dictionary<K, V>`, Unity's
+  objects (`Mesh`, `Material`, `AudioClip`, by the runner's numbers; a local part's own handed over by its place, as
+  the Inspector's are) and a struct holding any (its fields flattened into the plan). Each reads, writes and compares
+  through a `TideCodec<F>` made once per type and schema by reflection (`MakeGenericType`/`Activator.CreateInstance`
+  over `TideTextCodec`, `TidePlainCodec<E>`, `TideStructCodec<E>`, `TideListCodec<E>`, `TideSetCodec<E>`,
+  `TideMapCodec<K, V>`, `TideObjectCodec<O>`; constructors `[Preserve]`d), from the schema's type text (`List<Tag>`,
+  `Map<string, int>`): an element type Tide has plain (numbers, vectors, entities, `PlayerID`) of the same size, an
+  enum the schema has, text, a struct the schema has, Unity's objects, a container of those. A field is reached in
+  place (`UnsafeUtility.As<byte, F>` at its offset in the pinned value), so nothing is boxed. A value holding any is
+  read into the one read before (`TideValue<T>.Read` starts from `had`), so its lists, sets, maps and strings are
+  filled where they are; a list's element is read into the one before it in its place, a set's and a map's into the
+  ones the last read had in that order (the codec keeps them in a list of its own while it reads). Writes go through
+  `TideLocalWriter`'s entries, each element made in a stack buffer first (its own text may move the writer's memory).
+  `Changed` compares them too, so a text match field given another value refuses the write. `TideValue<T>.ReadLocal`
+  with no local row clears the local fields (it read zeros before). Not reached: grids, arrays and `T?` of a C#
+  struct (a warning once, as before), and a Texture inside a container (Tide keeps those zero).
+  - **The lowering** (`Lowerer.Unity.cs`) takes Unity's `Mesh`, `Material` and `AudioClip` as Tide's
+    `UnityEngine.Mesh`... (a game's `[Local] public Mesh badge;` was refused, TCS0300), so a C# struct can hold them;
+    the analyzer DLL built again. tide-cs's `language` test has one.
+- **A Texture clears and keeps** (`Runtime/Api/Tide.Unity.cs`): `Texture.unity` is the Unity texture's number, 0 for
+  none, or `Texture.Kept` (-1) for a field holding one of Tide's own images (a render target's, a pack's: any
+  non-zero bytes in the first 32 of its `tide_texture_ref` that aren't an external image). A read gives `Kept` for
+  those (`TideLayout.TextureRead`, which the data structs' `TideGameWrite.Texture` and `TideLayout.Copy` use); a write
+  of `Kept` leaves the field (`TideGameWrite.PutTexture`, which com.tide.game's `Put`s call now, and
+  `TideLayout.Put`), of 0 clears it (`TideLocalWriter.Texture(offset, null)`, given as `tide_embed_local_texture` with
+  image 0, which the embed had), of a Unity texture hands it over. `default` is none, so `new Skin { count = 3 }`
+  clears `face`; `Get`, change, `Set` keeps a render target's texture. `Kept` is internal: a script can't make one but
+  by reading. Copying a `Kept` value to another entity leaves that entity's texture as it was (it carries no
+  identity: Tide's textures are names inside the game library).
+- **Local entities: not built; options for the owner** (item 5, stopped as the brief said). What's there: the view
+  packet has match entities alone (`gen_packet_view` skips local archetypes, `arch_local`), and with them their
+  components and local parts; a local component lives on local entities in the local world, which nothing of the
+  embed's carries; no GameObject or `TideEntity` shows one; C# reads no `LocalEntity` (a data struct's reads as
+  `default`, a write leaves it); `write_local` writes local parts and local singletons, not a local entity's
+  components. So no script reaches one today, and the smallest way needs a packet and ABI shape:
+  - (a) **Local entities by handle, no GameObjects**: a section kind for local entities' rows and their components
+    (packet version 6, read only for the types a script asks for, as `tide_packet.wanted` does already, since a local
+    world can be thousands of particles), `LocalEntity` read in C# (two words, as `Entity`), `runner.Get/TryGet/Has<T>(
+    localEntity)` and `runner.Set(localEntity, value)`, a `write_local` case per local component by local entity
+    (embed ABI 32), and a way to find them: a `LocalEntity` a local singleton holds, or `runner.LocalEntities<T>()`.
+  - (b) **GameObjects for local entities** through view rules, as match entities have (`TideEntity.Local`), so
+    `entity.Get/Set` work as now: the runner's pool, prefab and scene binding (`local Scene.Load`'s entities would
+    have Unity's), and a flag in the entity rows. Larger, and puts every local entity a rule names into Unity's scene.
+  - (c) (a) without the enumeration: only `LocalEntity` fields as handles, the cheapest that's still useful.
+  Each needs the owner's word on whether scripts see local entities at all, and by GameObjects or by handles.
+- **Text reads make nothing new** (item 6): `TideRead` has forms whose conversion takes what the element held before
+  (`Func<L, TidePacket, TideRunner, C, C>`): `List` overwrites in place, `HashSet` and `Map` remember the keys and
+  values they had (per type, from a start index, so a read inside another's keeps its own) and give the i-th back as
+  `had` for the i-th the packet has, `Array` gives each its own. `unity_code.c` (`data_holds`) writes them where the
+  element, key or value holds text or containers (a data struct, text, containers, `T?` of a reference): `(e0, p0, r0,
+  h0) => Read6((byte*)&e0, p0, r0, h0)`, `(k0, p0, r0, hk0) => k0.Read(p0, hk0)`. A map's key read into the old one
+  only matches where the order is the same, which a Dictionary nothing was taken from keeps.
+- **Byte enums** (item 7): `print_outline` says an enum's `"size"` where it's 1 or 2; `unity_code.c` takes an enum's
+  size from a schema field of it, else the outline, else 4 (`enum_size`), so a `CK_ENUM` is that size (a field of a
+  byte enum was `CK_UNKNOWN` before), and `csharp_data_put_enum` writes `enum Voxel : byte` (`: ushort`, `: int`;
+  `csharp_api.c` passes Tide.Api's from the declaration). A grid's cells (`TideGameRead/Write.Grid2<Voxel, Voxel>`)
+  are then the size the packet says. Field defaults (`put_default`), the Inspector's default of a field
+  (`TideEntityEditor.Default`) and a command's enum field (`TideCommandValues`, a byte's or a ushort's range
+  checked) read and write the enum's size. The schema's `enums` don't carry a size: the runtime needn't (generated C#
+  carries it), and `tide_layout_enum` stays as it is.
+- **Outside a match** (item 8, cheap, done): the view packet has the local singletons outside a match too
+  (runtime-ownership.md, top), so `runner.Get<T>()` reads a local singleton there (data struct or C#'s, `[Local]` on
+  it), and `runner.Set` starts from what the local state holds: a field C# has no type for (`int4`, `double2`, a
+  `LocalEntity`) keeps its value. A match singleton's local fields still need a match.
+
+**The section below's gaps, now** (its "Gaps and picks for the lead"): a C# struct's text, containers and Unity
+objects are read and written; local components on local entities aren't reached (the options above), and a
+`LocalEntity` field, Tide's own structs and resources are still left as they are (zero inside a container); outside a
+match a write keeps what C# has no type for; `default` clears a Texture; a byte enum's grid is read and written; a
+refusal is said once (owner) and a match field refuses the whole write (owner, not "the other reading" it offered);
+scrubbed ticks are as they were (inherent). Its Garbage paragraph's read gap (a map's text keys, a list's structs'
+text) is closed: 0 objects with Notes read in the loop.
+
+**Tests.**
+
+- Native: `tide_platform_embed`'s `embed_local_singletons_outside_a_match` (`Leaving`: L leaves the match; Glance's
+  section outside it, Desk written there and read back, and Desking's copy the next frame); `tide_cli_tests`'
+  `unity_code_writes_one_data_struct_a_type` (`PutTexture`, a list's `h0` reads, `enum Voxel : byte` beside
+  `Mood : int`) and `unity_code_writes_the_samples_package` (the Sample's com.tide.game written again, the outline
+  copied again: `"size": 1` for Voxel); tide-cs's `language` (`[Local] public Mesh badge;`).
+- The Sample (`Bounce.tide`: `enum Voxel : byte`; Notes gains `block`, `blocks` (a `Grid2<Voxel>`), `stone`, `drawn`
+  (Badge's image, given once), `lit`, `drawnSize`, `kept` (an `int4` defaulting to 1, 2, 3, 4), `keptSum`, `leave`;
+  `Noting` copies them and leaves the match when asked): PlayMode `WriteTests` (6): the match field refusing the whole
+  write, said once (`LogAssert.NoUnexpectedReceived` after a second), another field said too; the singleton written
+  whole with the voxel grid read back and seen by Noting; `ATextureIsClearedByNoneAndKeptWhereItsTidesOwn`;
+  `ALocalSingletonOutsideAMatch` (read and written outside the match, `keptSum` still 5); `WritingMakesNothingNew`
+  reading Notes in the loop too (its map's text keys, its pins' text, the voxel grid): 0 objects over 600 writes and
+  1,200 reads. Its ball's value is read again before each write now: the ball rolls, and a value read 60 frames
+  before has match fields the match no longer has, which refuses the write.
+- CSharpSample (`FirstGame.cs`: Thrower's `name` and `[Local] looks`; a `Tag` struct; Skin's `title`, `words`, `tags`,
+  `scores`, `ids`, `shape` (a Mesh) and `counted`, which Skinning sums; `Painter`'s `Rename`, `Look`, `Fill`, `Churn`):
+  PlayMode `AScriptWritesLocalStateThroughTheGamesStructs` (a match field refusing the whole write, said once, a text
+  match field refused, a local list written) and `TheGamesOwnStructsCarryTextAndContainers` (written, read back at
+  once, Skinning's count, and 0 objects over 600 writes and 600 reads of Skin and Thrower); the IL2CPP smoke writes
+  Skin's text, a list of `Tag` and a map and reads them back (the codecs' generic types made at run time, which
+  IL2CPP's full generic sharing runs).
+
+**Runs**: Unity 6000.6.0f1, hidden batch (`-batchmode -nographics -noAudio`), BelowNormal, `TIDE_HIDDEN`, a scratch tide of
+this checkout's mingw-release and debug trees by `-tide-command`. The Sample: PlayMode 37 passed, 43 GPU tests skipped,
+none failed (80), and `WriteTests` 6/6 with `DataTests` 4/4 again on the final runtime; EditMode 123 of 130 (6 skipped,
+`VersionTests`' launch-argument test failing only for `-tide-command`, as before). CSharpSample: PlayMode 9/9 (twice,
+the second on the final runtime), EditMode 7/7 (`LoweringTests` with `Tests~` written again from the analyzer's
+output), the Windows IL2CPP smoke PASS (`written: shade drawn 0.25 texture seen 2 text and containers read back True
+counted 10`; built before the codecs' depth guard, a few lines, went in). Native: `tide_platform_embed` 39/39 in debug
+and under Windows ASan (`sanitize`), `tide_cli_tests` unity 17/17, `tidec_csharp_api`, `tide_csharp` (tide-cs's
+tests, `language` with its Mesh) and `tide_csharp_analyzer_fresh` (the DLL built again). **Not run:** web (nothing
+web-only changed: the jslib and the web export are as they were; the packet code added runs in the same generated C
+the web build compiles, and the runtime's C# has no platform code; checked by reading, not built), other players
+(Android, iOS, WebGL), macOS/Linux, the GPU tests, `npm run build` of the docs (CI's Docs job), a writing script
+during time travel's scrubbing. tide wrote com.tide.game's `Components/Balls.meta` and `Box3D.meta` away in each
+CSharpSample build (as before this work); they're put back from git.
+
+**Gaps left**: local entities (above, the owner's); a C# struct's grids, arrays and `T?`; a Texture inside a
+container stays zero; a map's or set's key whose order changed reads anew; time travel's scrubbed ticks keep their own
+views' local state (inherent).
+
 ## Scripts write local state: embed ABI 31 (2026-12-01, after the gaps)
 
 The owner, through the lead: scripts should write through the data structs too ("sounds like a core functionality").

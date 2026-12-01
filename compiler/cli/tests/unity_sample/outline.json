@@ -369,32 +369,51 @@
       "file": "Tide/Bounce.tide",
       "line": 157,
       "column": 6,
-      "doc": "This machine's alone, which a script writes whole (WriteTests: TideRunner.Set), every kind of value a field holds,\nand Noting copies what Tide's views read of it: the count doubled, the texture's size",
+      "doc": "This machine's alone, which a script writes whole (WriteTests: TideRunner.Set), every kind of value a field holds,\nand Noting copies what Tide's views read of it: the count doubled, the texture's size, a voxel of the byte grid",
       "members": [
         "Calm",
         "Keen"
       ],
       "memberDocs": [
-        "This machine's alone, which a script writes whole (WriteTests: TideRunner.Set), every kind of value a field holds,\nand Noting copies what Tide's views read of it: the count doubled, the texture's size",
-        "This machine's alone, which a script writes whole (WriteTests: TideRunner.Set), every kind of value a field holds,\nand Noting copies what Tide's views read of it: the count doubled, the texture's size"
+        "This machine's alone, which a script writes whole (WriteTests: TideRunner.Set), every kind of value a field holds,\nand Noting copies what Tide's views read of it: the count doubled, the texture's size, a voxel of the byte grid",
+        "This machine's alone, which a script writes whole (WriteTests: TideRunner.Set), every kind of value a field holds,\nand Noting copies what Tide's views read of it: the count doubled, the texture's size, a voxel of the byte grid"
+      ]
+    },
+    {
+      "kind": "enum",
+      "name": "Voxel",
+      "file": "Tide/Bounce.tide",
+      "line": 160,
+      "column": 6,
+      "doc": "Stored as a byte, as a grid of a lot of them is (WriteTests: a script's Grid2<Voxel>)",
+      "size": 1,
+      "members": [
+        "Air",
+        "Stone",
+        "Water"
+      ],
+      "memberDocs": [
+        "Stored as a byte, as a grid of a lot of them is (WriteTests: a script's Grid2<Voxel>)",
+        "Stored as a byte, as a grid of a lot of them is (WriteTests: a script's Grid2<Voxel>)",
+        "Stored as a byte, as a grid of a lot of them is (WriteTests: a script's Grid2<Voxel>)"
       ]
     },
     {
       "kind": "struct",
       "name": "Pin",
       "file": "Tide/Bounce.tide",
-      "line": 159,
+      "line": 162,
       "column": 8,
       "fields": [
         {
           "name": "label",
           "type": "string",
-          "line": 161
+          "line": 164
         },
         {
           "name": "at",
           "type": "int",
-          "line": 162
+          "line": 165
         }
       ]
     },
@@ -402,85 +421,134 @@
       "kind": "singleton",
       "name": "Notes",
       "file": "Tide/Bounce.tide",
-      "line": 165,
+      "line": 168,
       "column": 17,
       "local": true,
       "fields": [
         {
           "name": "count",
           "type": "int",
-          "line": 167
+          "line": 170
         },
         {
           "name": "title",
           "type": "string",
-          "line": 168,
+          "line": 171,
           "text": "notes"
         },
         {
           "name": "lines",
           "type": "List<string>",
-          "line": 169
+          "line": 172
         },
         {
           "name": "pins",
           "type": "List<Pin>",
-          "line": 170
+          "line": 173
         },
         {
           "name": "scores",
           "type": "Map<string, int>",
-          "line": 171
+          "line": 174
         },
         {
           "name": "ids",
           "type": "Set<int>",
-          "line": 172
+          "line": 175
         },
         {
           "name": "cells",
           "type": "Grid2<byte>",
-          "line": 173
+          "line": 176
         },
         {
           "name": "at",
           "type": "float3",
-          "line": 174
+          "line": 177
         },
         {
           "name": "mood",
           "type": "Mood",
-          "line": 175
+          "line": 178
         },
         {
           "name": "ball",
           "type": "Entity",
-          "line": 176
+          "line": 179
         },
         {
           "name": "pinned",
           "type": "Pin",
-          "line": 177
+          "line": 180
         },
         {
           "name": "best",
           "type": "int?",
-          "line": 178
+          "line": 181
         },
         {
           "name": "face",
           "type": "Texture",
-          "line": 179
+          "line": 182
         },
         {
           "name": "copied",
           "type": "int",
-          "line": 180
+          "line": 183
         },
         {
           "name": "faceSize",
           "type": "int2",
-          "line": 181
+          "line": 184
+        },
+        {
+          "name": "block",
+          "type": "Voxel",
+          "line": 185
+        },
+        {
+          "name": "blocks",
+          "type": "Grid2<Voxel>",
+          "line": 186
+        },
+        {
+          "name": "stone",
+          "type": "int",
+          "line": 187,
+          "doc": "What Noting reads of blocks[2, 3]"
+        },
+        {
+          "name": "drawn",
+          "type": "Texture",
+          "line": 188,
+          "doc": "One of Tide's own, which Noting gives it once: Badge's image"
+        },
+        {
+          "name": "lit",
+          "type": "bool",
+          "line": 189
+        },
+        {
+          "name": "drawnSize",
+          "type": "int2",
+          "line": 190
+        },
+        {
+          "name": "kept",
+          "type": "int4",
+          "line": 191,
+          "doc": "A value C# has no type for, which a script's write leaves as it is"
+        },
+        {
+          "name": "keptSum",
+          "type": "int",
+          "line": 192
+        },
+        {
+          "name": "leave",
+          "type": "bool",
+          "line": 193,
+          "doc": "Set by a script: Noting leaves the match"
         }
       ]
     },
@@ -488,12 +556,15 @@
       "kind": "view",
       "name": "Noting",
       "file": "Tide/Bounce.tide",
-      "line": 184,
+      "line": 196,
       "column": 6,
       "access": [
         {
           "name": "Notes",
           "writes": true
+        },
+        {
+          "name": "Badge"
         }
       ]
     },
@@ -501,14 +572,14 @@
       "kind": "event",
       "name": "Bounced",
       "file": "Tide/Bounce.tide",
-      "line": 191,
+      "line": 216,
       "column": 7,
       "doc": "A ball hitting the floor: C# hears it as local handlers do (TideRunner.On, OnVerified, the ball's TideEntity.On)",
       "fields": [
         {
           "name": "speed",
           "type": "float",
-          "line": 193
+          "line": 218
         }
       ],
       "localHandlers": [
@@ -519,7 +590,7 @@
       "kind": "localHandler",
       "name": "Heard",
       "file": "Tide/Bounce.tide",
-      "line": 196,
+      "line": 221,
       "column": 30,
       "local": true,
       "perEntity": true,
@@ -535,14 +606,14 @@
       "kind": "command",
       "name": "Paint",
       "file": "Tide/Bounce.tide",
-      "line": 204,
+      "line": 229,
       "column": 22,
       "doc": "Sent to a ball: TideRunner.Send(new Paint { ... }, ballGameObject) in C#",
       "fields": [
         {
           "name": "color",
           "type": "Color",
-          "line": 204,
+          "line": 229,
           "doc": "Sent to a ball: TideRunner.Send(new Paint { ... }, ballGameObject) in C#"
         }
       ],
@@ -558,18 +629,18 @@
       "kind": "singleton",
       "name": "Room",
       "file": "Tide/Bounce.tide",
-      "line": 209,
+      "line": 234,
       "column": 11,
       "fields": [
         {
           "name": "arrivals",
           "type": "int",
-          "line": 211
+          "line": 236
         },
         {
           "name": "balls",
           "type": "Map<PlayerID, Entity>",
-          "line": 212
+          "line": 237
         }
       ]
     },
@@ -577,7 +648,7 @@
       "kind": "handler",
       "name": "Arrive",
       "file": "Tide/Bounce.tide",
-      "line": 215,
+      "line": 240,
       "column": 28,
       "event": "PlayerJoined",
       "access": [
@@ -591,7 +662,7 @@
       "kind": "view",
       "name": "Ring",
       "file": "Tide/Bounce.tide",
-      "line": 228,
+      "line": 253,
       "column": 6,
       "doc": "Tide's own drawing, which Unity draws over its frame (TideRunner's drawTide)\nA ring around each ball, where Unity's camera sees it: views' 3D camera is Unity's, so Draw.WorldToScreen agrees\nwith Unity's picture",
       "perEntity": true,
@@ -608,7 +679,7 @@
       "kind": "view",
       "name": "Marks",
       "file": "Tide/Bounce.tide",
-      "line": 240,
+      "line": 265,
       "column": 6,
       "doc": "A texture Unity imported, drawn by Tide: the first player's ball's `mark`, at the left of the screen over a black\nsquare, so its half-clear pixels show how much of it there is. It's this machine's, and no texture until Unity\nshows the ball's GameObject and hands it over, a frame after the ball spawns",
       "perEntity": true,
@@ -622,7 +693,7 @@
       "kind": "view",
       "name": "Emblem",
       "file": "Tide/Bounce.tide",
-      "line": 252,
+      "line": 277,
       "column": 6,
       "doc": "A mesh and a material of Unity's own, drawn by Unity where this view says, among Tide's own draws: a small cube\ntwo units over the first player's ball",
       "perEntity": true,
@@ -639,7 +710,7 @@
       "kind": "view",
       "name": "Marker",
       "file": "Tide/Bounce.tide",
-      "line": 262,
+      "line": 287,
       "column": 6,
       "doc": "Tide's 3D, which Unity draws with its camera's depth: a cube over each ball, and two plates in a frag of the\ngame's own (tide unity writes its HLSL into com.tide.game): one just over Unity's floor, which shows, and one just\nunder it, which the floor hides",
       "perEntity": true,
@@ -656,18 +727,18 @@
       "kind": "struct",
       "name": "PlateCorner",
       "file": "Tide/Bounce.tide",
-      "line": 267,
+      "line": 292,
       "column": 8,
       "fields": [
         {
           "name": "position",
           "type": "float3",
-          "line": 269
+          "line": 294
         },
         {
           "name": "uv",
           "type": "float2",
-          "line": 270
+          "line": 295
         }
       ]
     },
@@ -675,19 +746,19 @@
       "kind": "singleton",
       "name": "Plates",
       "file": "Tide/Bounce.tide",
-      "line": 273,
+      "line": 298,
       "column": 17,
       "local": true,
       "fields": [
         {
           "name": "corners",
           "type": "List<PlateCorner>",
-          "line": 275
+          "line": 300
         },
         {
           "name": "faces",
           "type": "List<int>",
-          "line": 276
+          "line": 301
         }
       ]
     },
@@ -695,14 +766,14 @@
       "kind": "shader",
       "name": "Stripes",
       "file": "Tide/Bounce.tide",
-      "line": 279,
+      "line": 304,
       "column": 6
     },
     {
       "kind": "view",
       "name": "Floor",
       "file": "Tide/Bounce.tide",
-      "line": 284,
+      "line": 309,
       "column": 6,
       "access": [
         {
@@ -715,7 +786,7 @@
       "kind": "singleton",
       "name": "Badge",
       "file": "Tide/Bounce.tide",
-      "line": 310,
+      "line": 335,
       "column": 17,
       "local": true,
       "doc": "A render target Tide draws into, shown at the top right (yellow over its top left, green elsewhere), and stencil:\na circle storing 1 where it is, and a cyan square drawn only there",
@@ -723,12 +794,12 @@
         {
           "name": "image",
           "type": "RenderTarget",
-          "line": 312
+          "line": 337
         },
         {
           "name": "made",
           "type": "bool",
-          "line": 313
+          "line": 338
         }
       ]
     },
@@ -736,7 +807,7 @@
       "kind": "view",
       "name": "Badges",
       "file": "Tide/Bounce.tide",
-      "line": 316,
+      "line": 341,
       "column": 6,
       "access": [
         {
@@ -749,7 +820,7 @@
       "kind": "singleton",
       "name": "Depths",
       "file": "Tide/Bounce.tide",
-      "line": 342,
+      "line": 367,
       "column": 17,
       "local": true,
       "doc": "A multisampled target's depth, which Unity resolves to one sample a pixel for a frag to read: a cube drawn into it,\nits depth shown at the bottom left, darker where the cube is nearer than the far limit",
@@ -757,17 +828,17 @@
         {
           "name": "image",
           "type": "RenderTarget",
-          "line": 344
+          "line": 369
         },
         {
           "name": "depth",
           "type": "DepthTexture",
-          "line": 345
+          "line": 370
         },
         {
           "name": "made",
           "type": "bool",
-          "line": 346
+          "line": 371
         }
       ]
     },
@@ -775,14 +846,14 @@
       "kind": "shader",
       "name": "ShowDepth",
       "file": "Tide/Bounce.tide",
-      "line": 349,
+      "line": 374,
       "column": 6
     },
     {
       "kind": "view",
       "name": "DepthView",
       "file": "Tide/Bounce.tide",
-      "line": 355,
+      "line": 380,
       "column": 6,
       "access": [
         {
@@ -795,7 +866,7 @@
       "kind": "view",
       "name": "Hud",
       "file": "Tide/Bounce.tide",
-      "line": 379,
+      "line": 404,
       "column": 6,
       "access": [
         {
@@ -807,7 +878,7 @@
       "kind": "handler",
       "name": "Depart",
       "file": "Tide/Bounce.tide",
-      "line": 387,
+      "line": 412,
       "column": 24,
       "event": "PlayerLeft",
       "access": [
@@ -821,7 +892,7 @@
       "kind": "system",
       "name": "Rolling",
       "file": "Tide/Bounce.tide",
-      "line": 393,
+      "line": 418,
       "column": 8,
       "perEntity": true,
       "access": [

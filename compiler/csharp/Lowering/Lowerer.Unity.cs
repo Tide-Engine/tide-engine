@@ -21,6 +21,9 @@ namespace Tide.CSharp
             ["Vector2Int"] = "int2", ["Vector3Int"] = "int3",
             ["Quaternion"] = "quaternion", ["Matrix4x4"] = "float4x4",
             ["Color"] = "Color", ["Rect"] = "Rect",
+            // Unity's own objects, which a [Local] field holds as Tide's does (`local UnityEngine.Mesh badge;`): a script
+            // or the Inspector gives one, and Tide's code hands it back (Draw.UnityMesh, Audio.Play)
+            ["Mesh"] = "UnityEngine.Mesh", ["Material"] = "UnityEngine.Material", ["AudioClip"] = "UnityEngine.AudioClip",
         };
 
         string UnityTypeName(INamedTypeSymbol type, SyntaxNode at)

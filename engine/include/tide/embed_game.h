@@ -24,7 +24,8 @@
 //     COMPONENT, COMPONENT_LOCAL: count u32 rows (places among the
 //                      entities), up to 8 bytes, then count values
 //     SINGLETON, SINGLETON_LOCAL: one value (a local singleton's is a
-//                      SINGLETON of its own type, in the embed's packet)
+//                      SINGLETON of its own type, in the embed's packet,
+//                      outside a match too)
 //     STRINGS:         count {u32 offset, u32 length} entries, then the bytes
 //                      they're in, each entry's from a multiple of 8 of them,
 //                      so it's read in place. A text, list, map, set or grid field of a
@@ -168,7 +169,7 @@ typedef struct tide_embed_game {
     uint32_t extra_type_count;
     const tide_layout_type *extra_types;
     // Writes the frame's packet: `world` blended from `previous` by `alpha`, as views see it, with this machine's
-    // `local` state. `world` NULL outside a match.
+    // `local` state. `world` NULL outside a match, where the packet has the local singletons alone.
     void (*view)(const void *world, const void *previous, float alpha, const void *local, uint32_t verified_tick,
                  tide_packet *out);
     // Sends a command from another program, as local code's Send: `type` the schema's, to the entity `target` (birth and

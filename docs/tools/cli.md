@@ -620,11 +620,15 @@ A script writes this machine's state through the same structs:
 `runner.Set(skin)` a local singleton whole (`new Tide.Game.Skin { face =
 myTexture2D }`, a Unity texture Tide's views draw) or a match singleton's local
 fields, every kind of value they hold: text, lists, maps, sets, grids, `T?`,
-structs and Unity's objects. A match field given another value than the match has
-is left as it is and said in the Console, as the match changes through commands,
-and `Set` returns false. Tide's views see a write from the next frame (this
-frame's ran before scripts' `Update`), and `Get` reads it at once. Writing every
-frame makes nothing new for the garbage collector.
+structs and Unity's objects. The match changes through commands, so a value
+one of whose match fields isn't what the match has is refused whole, its local
+fields too: `Set` returns false, and the Console says which field once each Play.
+Tide's views see a write from the next frame (this frame's ran before scripts'
+`Update`), and `Get` reads it at once. A local singleton is read and written
+outside a match too. A `Texture` field takes one of Unity's textures, `default`
+clears it, and one a read gave of Tide's own image keeps it. An enum stored as a
+byte (`enum Voxel : byte`) is a byte in C# too. Reading and writing every frame
+makes nothing new for the garbage collector.
 The rest of the game is C# too: `runner.On` hears the match's events as the
 game's local handlers do, as soon as this machine has them, and
 `runner.OnVerified` once the server confirms them, with an entity's own view

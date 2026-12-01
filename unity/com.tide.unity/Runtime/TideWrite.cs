@@ -248,10 +248,10 @@ namespace Tide.Unity
         }
 
         // One of Unity's textures for a local Texture field of its own, at `offset` in the value: handed to Tide after
-        // the value (tide_embed_local_texture). None leaves the field as it is.
+        // the value (tide_embed_local_texture). None (null) clears the field; a field a write leaves as it is
+        // (a Tide.Texture a read gave of Tide's own) isn't given here at all.
         public void Texture(uint offset, Texture texture)
         {
-            if (ReferenceEquals(texture, null)) return;
             if (TextureCount == Textures.Length)
             {
                 System.Array.Resize(ref Textures, TextureCount * 2);

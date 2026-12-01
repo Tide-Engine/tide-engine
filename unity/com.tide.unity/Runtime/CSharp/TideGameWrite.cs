@@ -12,10 +12,20 @@ namespace Tide.Unity
         public static UnityEngine.Texture UnityTexture(global::Tide.Texture texture) => UnityTextures.At(texture.unity);
 
         // ...and the Texture a local Texture field reads as: the Unity texture the runner handed it (`reference` the
-        // game's C's tide_texture_ref), or none for one of Tide's own
+        // game's C's tide_texture_ref), one that keeps what's there for one of Tide's own (a target's image, a pack's),
+        // or none
         public static global::Tide.Texture Texture(TideRunner runner, byte* reference)
         {
-            return new global::Tide.Texture { unity = UnityTextures.Of(TideRunner.UnityTexture(runner, reference)) };
+            return new global::Tide.Texture { unity = TideLayout.TextureRead(runner, reference) };
+        }
+
+        // A local Texture field at `offset` from a script's value: one of Unity's textures handed over, none clearing it,
+        // and one a read gave of Tide's own leaving it as it is
+        public static void PutTexture(TideLocalWriter writer, uint offset, global::Tide.Texture texture)
+        {
+            if (texture.unity == global::Tide.Texture.Kept) return;
+            var unity = UnityTextures.At(texture.unity);
+            writer.Texture(offset, unity != null ? unity : null);
         }
 
         // A grid's cells for the local state, as the view packet has a grid (TideRead.GridEntry): its header, then each

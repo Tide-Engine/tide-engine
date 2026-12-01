@@ -85,6 +85,7 @@ typedef struct csharp_data_enum {
     const char *const *ids;  // Each member's C# name, NULL for one left out
     const int *values;
     const char *const *docs; // Each member's doc, or NULL for none of any
+    int size;                // Its bytes: 1 (`: byte`), 2 (`: ushort`), else an int's 4
 } csharp_data_enum;
 
 void csharp_data_put_enum(const csharp_out *o, const csharp_data_enum *e);

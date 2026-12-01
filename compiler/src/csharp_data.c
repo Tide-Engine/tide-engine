@@ -465,7 +465,9 @@ void csharp_data_put_enum(const csharp_out *o, const csharp_data_enum *e)
     if (e->ns) putf(o, "namespace Tide.Game.%s\n{\n", e->ns);
     else csharp_put(o, "namespace Tide.Game\n{\n");
     put_declared(o, "enum", e->name, e->doc, e->file);
-    putf(o, "    public enum %s : int\n    {\n", e->cs);
+    // Stored as the game's C stores it: a byte or a ushort where Tide's says so (`enum Voxel : byte`), so a grid's or a
+    // value's cells are the size C# reads and writes
+    putf(o, "    public enum %s : %s\n    {\n", e->cs, e->size == 1 ? "byte" : e->size == 2 ? "ushort" : "int");
     for (int k = 0; k < e->count; k++) {
         if (!e->ids[k]) continue;
         if (e->docs) csharp_data_summary(o, "        ", e->docs[k], NULL);

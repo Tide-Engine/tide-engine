@@ -5,7 +5,7 @@ namespace Tide.Game
     // What this game's C# was made from: a view packet of another build isn't read by it.
     public static class TideGameSchema
     {
-        public const string Hash = "F4E6E4D9568AEDA6";
+        public const string Hash = "608F6F2092508654";
         public const string Game = "Bounce";
         public const int TickRate = 30;
         public static readonly string[] Scenes = {  };
@@ -165,21 +165,37 @@ namespace Tide.Game
 {
     /// <summary>
     /// This machine's alone, which a script writes whole (WriteTests: TideRunner.Set), every kind of value a field holds,
-    /// and Noting copies what Tide's views read of it: the count doubled, the texture's size
+    /// and Noting copies what Tide's views read of it: the count doubled, the texture's size, a voxel of the byte grid
     /// <para>Tide's enum Mood, declared in Assets/Tide/Bounce.tide.</para>
     /// </summary>
     public enum Mood : int
     {
         /// <summary>
         /// This machine's alone, which a script writes whole (WriteTests: TideRunner.Set), every kind of value a field holds,
-        /// and Noting copies what Tide's views read of it: the count doubled, the texture's size
+        /// and Noting copies what Tide's views read of it: the count doubled, the texture's size, a voxel of the byte grid
         /// </summary>
         Calm = 0,
         /// <summary>
         /// This machine's alone, which a script writes whole (WriteTests: TideRunner.Set), every kind of value a field holds,
-        /// and Noting copies what Tide's views read of it: the count doubled, the texture's size
+        /// and Noting copies what Tide's views read of it: the count doubled, the texture's size, a voxel of the byte grid
         /// </summary>
         Keen = 1,
+    }
+}
+namespace Tide.Game
+{
+    /// <summary>
+    /// Stored as a byte, as a grid of a lot of them is (WriteTests: a script's Grid2&lt;Voxel&gt;)
+    /// <para>Tide's enum Voxel, declared in Assets/Tide/Bounce.tide.</para>
+    /// </summary>
+    public enum Voxel : byte
+    {
+        /// <summary>Stored as a byte, as a grid of a lot of them is (WriteTests: a script's Grid2&lt;Voxel&gt;)</summary>
+        Air = 0,
+        /// <summary>Stored as a byte, as a grid of a lot of them is (WriteTests: a script's Grid2&lt;Voxel&gt;)</summary>
+        Stone = 1,
+        /// <summary>Stored as a byte, as a grid of a lot of them is (WriteTests: a script's Grid2&lt;Voxel&gt;)</summary>
+        Water = 2,
     }
 }
 namespace Tide.Authoring
@@ -866,6 +882,15 @@ namespace Tide.Authoring
         public global::Tide.Authoring.Pin pinned;
         public int copied;
         public global::UnityEngine.Vector2Int faceSize;
+        public global::Tide.Game.Voxel block;
+        [global::System.NonSerialized] public global::Tide.Unity.TideGrid2<global::Tide.Game.Voxel> blocks;
+        /// <summary>What Noting reads of blocks[2, 3]</summary>
+        public int stone;
+        public bool lit;
+        public global::UnityEngine.Vector2Int drawnSize;
+        public int keptSum;
+        /// <summary>Set by a script: Noting leaves the match</summary>
+        public bool leave;
 
         public static Notes From(Value v, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, Notes had = default)
         {
@@ -883,6 +908,13 @@ namespace Tide.Authoring
             s.pinned = global::Tide.Authoring.Pin.From(v.pinned, packet, runner, s.pinned);
             s.copied = v.copied;
             s.faceSize = v.faceSize;
+            s.block = v.block;
+            s.blocks = global::Tide.Unity.TideRead.Grid2<global::Tide.Game.Voxel, global::Tide.Game.Voxel>(packet, runner, v.blocks.handle, (e0, p0, r0) => e0, s.blocks);
+            s.stone = v.stone;
+            s.lit = v.lit;
+            s.drawnSize = v.drawnSize;
+            s.keptSum = v.keptSum;
+            s.leave = v.leave;
             return s;
         }
 
@@ -897,12 +929,18 @@ namespace Tide.Authoring
             v.pinned = pinned.Pack(writer);
             v.copied = copied;
             v.faceSize = faceSize;
+            v.block = block;
+            v.stone = stone;
+            v.lit = lit;
+            v.drawnSize = drawnSize;
+            v.keptSum = keptSum;
+            v.leave = leave;
             return v;
         }
 
         // Tide's struct Notes, as the game's C lays it out
         [global::Tide.Unity.TideType("Notes")]
-        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 224)]
+        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 328)]
         public unsafe partial struct Value
         {
             [global::System.Runtime.InteropServices.FieldOffset(0)] public int count;
@@ -920,6 +958,15 @@ namespace Tide.Authoring
             [global::System.Runtime.InteropServices.FieldOffset(160)] public fixed byte face[48]; // Texture: its bytes
             [global::System.Runtime.InteropServices.FieldOffset(208)] public int copied;
             [global::System.Runtime.InteropServices.FieldOffset(212)] public global::UnityEngine.Vector2Int faceSize;
+            [global::System.Runtime.InteropServices.FieldOffset(220)] public global::Tide.Game.Voxel block;
+            [global::System.Runtime.InteropServices.FieldOffset(224)] public global::Tide.Unity.TideGrid blocks;
+            [global::System.Runtime.InteropServices.FieldOffset(232)] public int stone;
+            [global::System.Runtime.InteropServices.FieldOffset(240)] public fixed byte drawn[48]; // Texture: its bytes
+            [global::System.Runtime.InteropServices.FieldOffset(288)] public bool lit;
+            [global::System.Runtime.InteropServices.FieldOffset(292)] public global::UnityEngine.Vector2Int drawnSize;
+            [global::System.Runtime.InteropServices.FieldOffset(300)] public fixed byte kept[16]; // int4: its bytes
+            [global::System.Runtime.InteropServices.FieldOffset(316)] public int keptSum;
+            [global::System.Runtime.InteropServices.FieldOffset(320)] public bool leave;
         }
     }
 }

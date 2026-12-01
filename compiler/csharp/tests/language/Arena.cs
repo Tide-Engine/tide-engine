@@ -70,6 +70,7 @@ namespace Arena
         [Position] public Vector2 position;
         public Vector2 velocity;
         [Local] public float flash;
+        [Local] public Mesh badge; // Unity's own, which a script or the Inspector gives
     }
 
     public struct Fighter : IComponent

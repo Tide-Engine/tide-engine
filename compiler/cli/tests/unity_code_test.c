@@ -139,6 +139,9 @@ TIDE_TEST(unity_code_writes_one_data_struct_a_type)
     const char *plates_writes = strstr(types, "TideTypes.DataWrites<global::Tide.Game.Plates>(global::Tide.Authoring.TideGameData.Put");
     const char *plates_end = plates_writes ? strstr(plates_writes, ", null, null);\n") : NULL;
     TIDE_CHECK(plates_end && plates_end < strchr(plates_writes, '\n'));
+    // An enum stored as a byte (`enum Voxel : byte`) is one in C# too, so a grid's cells are its size; an int's stays one
+    TIDE_CHECK(strstr(types, "    public enum Voxel : byte\n") != NULL);
+    TIDE_CHECK(strstr(types, "    public enum Mood : int\n") != NULL);
     free(types);
     // The data structs: Tide's, never the C#'s
     snprintf(path, sizeof path, "%s/TideGameData.cs", dir);
@@ -179,7 +182,8 @@ TIDE_TEST(unity_code_writes_one_data_struct_a_type)
     // handed over by their places, and what tells the match fields apart; a struct's, whole, and its sameness
     const char *put = strstr(data, " PutLocal");
     TIDE_CHECK(put && strstr(put, "            *(int*)(into + 0) = value.heard;\n"));
-    TIDE_CHECK(put && strstr(put, "            writer.Texture(8u, global::Tide.Unity.TideGameWrite.UnityTexture(value.mark));\n"));
+    // A Texture: one of Unity's handed over, none clearing it, one of Tide's own a read gave left as it is
+    TIDE_CHECK(put && strstr(put, "            global::Tide.Unity.TideGameWrite.PutTexture(writer, 8u, value.mark);\n"));
     TIDE_CHECK(put && strstr(put, "            *(ulong*)(into + 56) = writer.Object(56u, value.badge);\n"));
     const char *changed = strstr(data, " Changed");
     TIDE_CHECK(changed && strstr(changed, "            if (!(value.velocity.Equals(now.velocity))) return \"velocity\";\n"));
@@ -197,6 +201,8 @@ TIDE_TEST(unity_code_writes_one_data_struct_a_type)
     TIDE_CHECK(strstr(data, "    [global::Tide.Local]\n    public partial struct Depths : global::Tide.ISingleton\n") != NULL);
     TIDE_CHECK(strstr(data, "        public global::Tide.RenderTarget image;\n") != NULL);
     TIDE_CHECK(strstr(data, "        public global::Tide.DepthTexture depth;\n") != NULL);
+    // A list of a data struct: each element read into the one read before, so its text and containers are filled
+    TIDE_CHECK(strstr(data, "(e0, p0, r0, h0) => global::Tide.Authoring.TideGameData.Read") != NULL);
     free(data);
     sys_remove_tree(dir);
 }

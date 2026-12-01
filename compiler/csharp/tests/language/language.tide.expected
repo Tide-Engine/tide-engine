@@ -38,6 +38,7 @@ namespace Arena
         [Position] float2 position;
         float2 velocity;
         local float flash;
+        local UnityEngine.Mesh badge;
     }
 
     component Fighter

@@ -384,6 +384,35 @@ static void gen_embed_heard(gen *g)
               "    tide_embed_heard_taken = true;\n}\n\n");
 }
 
+// This machine's local singletons into the view packet, as they are, for the other program to read as any singleton (a
+// SINGLETON section of the local singleton's type). `alone`: outside a match, where the local world's heap is the
+// only one their text is read from, and the local state may be none.
+static void gen_packet_local_singletons(gen *g, const bool alone)
+{
+    const program *prog = g->prog;
+    sb *o = &g->c;
+    const layout_decls types = layout_types(prog);
+    const char *indent = alone ? "            " : "    ";
+    bool any = false;
+    for (int i = 0; i < prog->singletons.count; i++) {
+        const decl *d = prog->singletons.items[i];
+        if (layout_index(&types, d) < 0 || !d->is_local) continue;
+        if (alone && !any) {
+            sb_put(o, "        if (l) {\n");
+            if (world_heap(prog, true)) sb_put(o, "            tide_text_use(NULL, (tide_heaps *)(uintptr_t)&l->heap);\n");
+            sb_put(o, "            const uint64_t mark = tide_scratch_mark();\n");
+        }
+        any = true;
+        const char *name = type_cname(d);
+        sb_printf(o, "%sif (tide_packet_wants(out, %du)) { // %s, this machine's\n%s    %s value = l->%s;\n", indent, layout_index(&types, d),
+                  name, indent, name, name);
+        if (embed_has_fix(d)) sb_printf(o, "%s    tide_embed_fix_%s(&value, out);\n", indent, name);
+        sb_printf(o, "%s    memcpy(tide_packet_section(out, TIDE_PACKET_SINGLETON, %du, 1, (uint32_t)sizeof value, NULL), &value, sizeof value);\n%s}\n",
+                  indent, layout_index(&types, d), indent);
+    }
+    if (alone && any) sb_put(o, "            tide_scratch_reset(mark);\n        }\n");
+}
+
 // The view packet: what views see this frame (tide/embed_game.h says its bytes), as function `fn`. With `heard_wanted`,
 // the events this machine heard since the last one (tidec --embed's taps); a dev build's inspector has none
 static void gen_packet_view(gen *g, const char *fn, const bool heard_wanted)
@@ -403,8 +432,13 @@ static void gen_packet_view(gen *g, const char *fn, const bool heard_wanted)
         sb_put(o, "    tide_embed_heard_wanted = out->wanted;\n    tide_embed_heard_wanted_types = out->wanted_types;\n"
                   "    if (tide_embed_heard_taken && !out->again) tide_embed_heard_drop(); // The last packet's\n");
     }
-    sb_printf(o, "    if (!w) {\n%s        tide_packet_end(out, 0x%016llXull, false, 0, verified_tick, 1.0f, 0);\n        return;\n    }\n",
-              heard ? "        tide_embed_heard_drop(); // Nothing's heard outside a match\n" : "", (unsigned long long)g->game_hash);
+    const bool inspector = strncmp(fn, "tide_inspect", 12) == 0;
+    sb_printf(o, "    if (!w) {\n%s", heard ? "        tide_embed_heard_drop(); // Nothing's heard outside a match\n" : "");
+    // This machine's local singletons outside a match too, as local state is there before one starts and after it
+    // ends (views run on it): the other program reads them, and writes them from what they hold
+    if (!inspector) gen_packet_local_singletons(g, true);
+    sb_printf(o, "        tide_packet_end(out, 0x%016llXull, false, 0, verified_tick, 1.0f, 0);\n        return;\n    }\n",
+              (unsigned long long)g->game_hash);
     sb_put(o, "    if (!(alpha >= 0.0f && alpha <= 1.0f)) alpha = 1.0f;\n");
     if (heard) sb_put(o, "    tide_embed_heard_strings(out); // First, so the heard events' handles are the packet's\n");
     if (world_heap(prog, false) || world_heap(prog, true)) {
@@ -505,19 +539,11 @@ static void gen_packet_view(gen *g, const char *fn, const bool heard_wanted)
     // The match's singletons, blended, and their local fields; and this machine's local singletons, as they are, for
     // the other program to read as any singleton (a SINGLETON section of the local singleton's type). A dev build's
     // inspector has them in its local packet instead (tide_inspect_local).
-    const bool inspector = strncmp(fn, "tide_inspect", 12) == 0;
+    if (!inspector) gen_packet_local_singletons(g, false);
     for (int i = 0; i < prog->singletons.count; i++) {
         const decl *d = prog->singletons.items[i];
-        if (layout_index(&types, d) < 0 || (d->is_local && inspector)) continue;
+        if (layout_index(&types, d) < 0 || d->is_local) continue;
         const char *name = type_cname(d);
-        if (d->is_local) {
-            sb_printf(o, "    if (tide_packet_wants(out, %du)) { // %s, this machine's\n        %s value = l->%s;\n", layout_index(&types, d),
-                      name, name, name);
-            if (embed_has_fix(d)) sb_printf(o, "        tide_embed_fix_%s(&value, out);\n", name);
-            sb_printf(o, "        memcpy(tide_packet_section(out, TIDE_PACKET_SINGLETON, %du, 1, (uint32_t)sizeof value, NULL), &value, sizeof value);\n    }\n",
-                      layout_index(&types, d));
-            continue;
-        }
         sb_printf(o, "    if (tide_packet_wants(out, %du)) { // %s\n        %s value = w->%s;\n", layout_index(&types, d), name, name, name);
         if (decl_blends(d)) {
             if (blend_reads_heap(d)) sb_printf(o, "        tide_blend_owned_%s(&value, previous ? &previous->%s : NULL, alpha, previous, w);\n", name, name);

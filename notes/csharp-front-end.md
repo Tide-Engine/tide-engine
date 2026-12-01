@@ -294,15 +294,33 @@ Tide's views see a write the next frame, `Get` at once. `Tide.Texture` holds one
 game has `Ball`'s `[Local]` shade and drawn, `Thrower`'s `[Local]` glances and the local singleton `Skin`, which
 `Assets/Scripts/Painter.cs` writes and `AScriptWritesLocalStateThroughTheGamesStructs` and the IL2CPP smoke check.
 
+**Refused whole, said once; the gaps closed** (2026-12-01, last; notes/unity.md, top section, has the whole of it):
+the owner decided that a value whose match field isn't the match's is refused whole (its local fields too, `Set`
+false) and that a refusal is said once per field (or per type and reason) each Play. The rest are my picks
+(Provisional):
+
+- **A C#-declared type holds what a `.tide` one does** in scripts' reads and writes: text, `List<T>`, `HashSet<T>`,
+  `Dictionary<K, V>`, its structs holding them and Unity's `Mesh`, `Material` and `AudioClip` (`TideLayout`'s
+  `TideHeld`s over `TideCodec<F>`s, made by reflection once a type and schema, read into the references the value
+  read before had, nothing boxed: 0 objects over 600 writes and reads, and the IL2CPP player runs them). Corrects "Text
+  and lists in a C#-declared type ... `TideLayout` never copies into one" and "Not there for such types" above.
+- **The lowering takes Unity's `Mesh`, `Material` and `AudioClip`** as Tide's `UnityEngine.Mesh`... (a `[Local]` field
+  of one, as a `.tide` file's), where it said TCS0300 (`Lowerer.Unity.cs`'s `UnityTypes`); tide-cs's `language` test
+  has `[Local] public Mesh badge;`.
+- A `Texture` written as `default` clears the field; one a read gave of Tide's own image keeps it (`Texture.Kept`).
+- A byte or ushort enum (`enum Voxel : byte`) is that size in com.tide.game's and Tide.Api's C# (`csharp_data_put_enum`
+  takes its size; the outline says it), so a `Grid2<Voxel>` reads and writes.
+- Local singletons are in the packet outside a match too: read there, and written from what they hold.
+- Reading a map's text keys and a list's structs' text gives back the strings read before where they're the same
+  (`TideRead`'s forms with `had`).
+
 **Gaps**
 
-- Local singletons are read in a match only; a write outside one starts from zeros for the fields C# has no type for
-  (`int4`, `double2`, a LocalEntity...), and the rest are written as given.
+- Local entities and their components aren't reached from scripts (no GameObject shows one, the packet carries none):
+  options for the owner in notes/unity.md, top section.
 - Tide's resources read as zero, a list of one as null (and a write leaves them); `Grid2.ToBytes`/`FromBytes`/`Sample`
   throw outside lowered code.
-- Text and lists of C#-declared types aren't read or written (TideLayout copies plain fields alone).
-- Reading a map's text keys, and the text of a list's structs, makes a string each read (DataTests' types had neither;
-  found measuring writes).
+- A C#-declared type's grids, arrays and `T?` aren't read or written (a warning once).
 - The analyzer asks the compilation for its C# errors (`GetDiagnostics`), which binds the assembly a second time: not measured on a large project.
 
 ## The defaults weaver

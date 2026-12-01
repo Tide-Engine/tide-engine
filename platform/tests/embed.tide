@@ -205,6 +205,12 @@ view Desking(mut Desk desk)
     desk.seen = desk.face.size;
 }
 
+// L leaves the match: local state outside one is still in the packet, and written (embed_local_singletons_outside_a_match)
+view Leaving(Devices devices)
+{
+    if (devices.keyboard.l.down) Session.Leave();
+}
+
 // What the other program plays (tide_embed_audio): a square wave a quarter loud while B is held, and the microphone
 // while M is (tide_embed_microphone)
 local singleton Speaker

@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Balls
@@ -55,22 +56,37 @@ namespace Balls
             var tossed = thrower.tossed == 1 && thrower.last != default;
             var dropped = crate != null && fell < 9.5f && Mathf.Abs(glow - fell) < 0.5f;
             // Local state a script writes: the ball's shade, which DrawBalls keeps as drawn, and one of Unity's textures
-            // for Skin, whose view reads its size, both the next frame
+            // for Skin, whose view reads its size, both the next frame; and Skin's text, lists, map and set, read back at
+            // once and counted by Skinning ("smoke" 5, a word, a tag at 2, a score, an id)
             var look = ball != null ? ball.Get<Ball>() : default;
             look.shade = 0.25f;
             var face = new Texture2D(2, 2);
-            var set = ball != null && ball.Set(look) && runner != null && runner.Set(new Skin { face = face });
+            var skin = new Skin
+            {
+                face = face,
+                title = "smoke",
+                words = new List<string> { "a" },
+                tags = new List<Tag> { new Tag { name = "tag", at = 2 } },
+                scores = new Dictionary<string, int> { { "k", 1 } },
+                ids = new HashSet<int> { 3 },
+            };
+            var set = ball != null && ball.Set(look) && runner != null && runner.Set(skin);
+            var back = runner != null ? runner.Get<Skin>() : default;
+            var held = back.title == "smoke" && back.tags != null && back.tags.Count == 1 && back.tags[0].name == "tag" && back.scores != null &&
+                       back.scores.ContainsKey("k");
             yield return null;
             yield return null;
             ball = Find(false);
             var drawn = ball != null ? ball.Get<Ball>().drawn : 0f;
             var seen = runner != null ? runner.Get<Skin>().seen.x : 0;
-            var wrote = set && Mathf.Approximately(drawn, 0.25f) && seen == 2;
+            var counted = runner != null ? runner.Get<Skin>().counted : 0;
+            var wrote = set && Mathf.Approximately(drawn, 0.25f) && seen == 2 && held && counted == 10;
             var ok = runner != null && runner.Running && moved && Mathf.Approximately(now.radius, 20f) && player != null && player.Mine &&
                      Mathf.Approximately(mine.radius, 16f) && Mathf.Approximately(mine.velocity.x, 250f) && tossed && dropped && told > 0 && wrote;
             UnityEngine.Debug.Log($"Tide C# smoke: running {runner != null && runner.Running}, ball {now.position:F1} radius {now.radius} moved {moved}, " +
                                   $"player mine {player != null && player.Mine} radius {mine.radius} velocity {mine.velocity:F1}, tossed {thrower.tossed}, " +
-                                  $"crate at {fell:F2} glow {glow:F2}, bounces heard verified {told}, written: shade drawn {drawn} texture seen {seen}: " +
+                                  $"crate at {fell:F2} glow {glow:F2}, bounces heard verified {told}, written: shade drawn {drawn} texture seen {seen} " +
+                                  $"text and containers read back {held} counted {counted}: " +
                                   $"{(ok ? "PASS" : "FAIL")}");
             Application.Quit(ok ? 0 : 1);
         }

@@ -19,13 +19,22 @@ namespace Balls
     {
         Entity last;
         int tossed;
+        string name;
         local int glances;
+        local List<int> looks;
     }
 
     local singleton Skin
     {
         Texture face;
         int2 seen;
+        string title;
+        List<string> words;
+        List<Tag> tags;
+        Map<string, int> scores;
+        Set<int> ids;
+        UnityEngine.Mesh shape;
+        int counted;
     }
 
     singleton Bounces
@@ -65,7 +74,7 @@ namespace Balls
 
     event(PlayerJoined joined) AddPlayer()
     {
-        Spawn(Body { radius = 16 }, Owner { player = joined.player }, Thrower);
+        Spawn(Body { radius = 16 }, Owner { player = joined.player }, Thrower { name = "player" });
     }
 
     system Steer(Controls input, mut Body body, with Owner)
@@ -119,12 +128,21 @@ namespace Balls
     {
         skin.seen = skin.face.size;
         if (skin.seen.x > 0) Draw.Sprite(skin.face, float2(0, 0), float2(32, 32));
+        mut var marks = 0;
+        foreach (var tag in skin.tags) marks += tag.at;
+        skin.counted = skin.title.length + skin.words.count + marks + skin.scores.count + skin.ids.count;
     }
 
     view DrawPlayers(Body body, Owner owner, Session session)
     {
         var color = owner.player == session.player ? Color(1, 0.92156863, 0.015686275, 1) : Color(0.5, 0.5, 0.5, 1);
         Draw.Circle(body.position, body.radius, color);
+    }
+
+    struct Tag
+    {
+        string name;
+        int at;
     }
 }
 

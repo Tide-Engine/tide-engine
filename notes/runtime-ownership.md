@@ -1,3 +1,16 @@
+## Local singletons in the view packet outside a match (2026-12-01, last)
+
+Mine, a clear win under the 2026-11-17 rule (additive, inert where nothing reads it, no world, hash, snapshot, wire
+byte, section kind, packet version or embed ABI changed, tested; notes/unity.md, top section). `tidec --embed`'s
+`tide_embed_view` (`embed_codegen.inc`, `gen_packet_local_singletons`) writes each local singleton's SINGLETON section
+outside a match too (`w` none), inside the same `tide_packet_wants` test, its text read from the local world's heap
+(`tide_text_use(NULL, &l->heap)`) under a scratch mark, where it has a local state; the packet still says it isn't in a
+match (no entities, no match sections). Local state is there before a match and after one, as views run on it, so the
+other program reads a local singleton and writes it from what it holds (Unity's `Set` keeps the fields C# has no type
+for). `tide_embed_view_again` writes it again outside a match as in one. The dev inspector's match packet still leaves
+local singletons out. Test: `tide_platform_embed`'s `embed_local_singletons_outside_a_match` (`Leaving` in
+`platform/tests/embed.tide`: L leaves the match).
+
 ## Another program writes local state: embed ABI 31 (2026-12-01, later)
 
 Mine, a clear win under the 2026-11-17 rule (additive, inert where nothing calls it, no world, hash, snapshot or wire

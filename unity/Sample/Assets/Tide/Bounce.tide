@@ -153,8 +153,11 @@ view Noted(mut Ball ball)
 }
 
 // This machine's alone, which a script writes whole (WriteTests: TideRunner.Set), every kind of value a field holds,
-// and Noting copies what Tide's views read of it: the count doubled, the texture's size
+// and Noting copies what Tide's views read of it: the count doubled, the texture's size, a voxel of the byte grid
 enum Mood { Calm, Keen }
+
+// Stored as a byte, as a grid of a lot of them is (WriteTests: a script's Grid2<Voxel>)
+enum Voxel : byte { Air, Stone, Water }
 
 struct Pin
 {
@@ -179,12 +182,34 @@ local singleton Notes
     Texture face;
     int copied;
     int2 faceSize;
+    Voxel block;
+    Grid2<Voxel> blocks;
+    int stone;                     // What Noting reads of blocks[2, 3]
+    Texture drawn;                 // One of Tide's own, which Noting gives it once: Badge's image
+    bool lit;
+    int2 drawnSize;
+    int4 kept = int4(1, 2, 3, 4);  // A value C# has no type for, which a script's write leaves as it is
+    int keptSum;
+    bool leave;                    // Set by a script: Noting leaves the match
 }
 
-view Noting(mut Notes notes)
+view Noting(mut Notes notes, Badge badge)
 {
     notes.copied = notes.count * 2;
     notes.faceSize = notes.face.size;
+    notes.stone = int(notes.blocks[2, 3]);
+    if (!notes.lit && badge.made)
+    {
+        notes.drawn = badge.image.color;
+        notes.lit = true;
+    }
+    notes.drawnSize = notes.drawn.size;
+    notes.keptSum = notes.kept.x + notes.kept.w;
+    if (notes.leave)
+    {
+        notes.leave = false;
+        Session.Leave();
+    }
 }
 
 // A ball hitting the floor: C# hears it as local handlers do (TideRunner.On, OnVerified, the ball's TideEntity.On)

@@ -147,6 +147,7 @@ typedef struct enumeration {
     const char *ns, *cs;  // Its C# namespace (NULL for none) and name
     char *const *ids;     // Its members' C# names, NULL for one left out
     int names_count;      // ...how many
+    uint32_t size;        // Its bytes, as the game's C lays it out: 1 or 2 for `enum Voxel : byte` or `: ushort`, else 4
 } enumeration;
 
 struct ctype;
@@ -221,6 +222,21 @@ static const json *declared_type(const json *outline, const char *name)
     return NULL;
 }
 static const json *declaration(const game *g, const char *name, const char *kind);
+
+// Enum `i`'s bytes as the game's C lays it out: a field's of it in the schema, else what the outline says of its
+// declaration (`enum Voxel : byte`, which a grid alone may hold), else an int's
+static uint32_t enum_size(const game *g, const int i)
+{
+    for (int t = 0; t < g->type_count; t++) {
+        for (int k = 0; k < g->types[t].field_count; k++) {
+            const field *f = &g->types[t].fields[k];
+            if (f->ref == i && strcmp(f->kind, "enum") == 0 && (f->size == 1 || f->size == 2 || f->size == 4)) return f->size;
+        }
+    }
+    const json *declared = g->outline ? declaration(g, g->enums[i].name, "enum") : NULL;
+    const int size = declared ? json_int(json_get(declared, "size"), 4) : 4;
+    return size == 1 || size == 2 ? (uint32_t)size : 4u;
+}
 
 static bool read_game(const json *schema, game *g)
 {
@@ -315,6 +331,7 @@ static bool read_game(const json *schema, game *g)
         out o = {0};
         putf(&o, "global::Tide.Game.%s%s%s", e->ns ? e->ns : "", e->ns ? "." : "", e->cs);
         e->full = o.s;
+        e->size = enum_size(g, i);
     }
     return true;
 }
@@ -508,7 +525,7 @@ static ctype *parse_ctype(game *g, const char *s, size_t n)
             if (strlen(g->enums[i].name) == n && strncmp(g->enums[i].name, s, n) == 0) {
                 t->kind = CK_ENUM;
                 t->ref = i;
-                t->size = 4;
+                t->size = g->enums[i].size;
                 return t;
             }
         }
@@ -532,7 +549,6 @@ static ctype *field_ctype(game *g, const field *f)
     ctype *t = parse_ctype(g, f->type, strlen(f->type));
     if (t->kind == CK_RESOURCE) t->size = f->size;
     if (t->kind == CK_OPTIONAL) t->size = f->size > t->elem->size ? f->size : 0;
-    if (t->kind == CK_ENUM && f->size != 4) t->kind = CK_UNKNOWN;
     if (t->kind != CK_UNKNOWN && t->size != f->size) t->kind = CK_UNKNOWN;
     return t;
 }
@@ -808,7 +824,10 @@ static int32_t int_at(const uint8_t *bytes, const uint32_t at)
 static bool put_default(out *o, game *g, const ctype *t, const uint8_t *d, const uint32_t at)
 {
     if (t->kind == CK_ENUM) {
-        putf(o, "(%s)%d", g->enums[t->ref].full, (int)int_at(d, at));
+        // In its bytes: an int's, or a byte's or a ushort's (`enum Voxel : byte`)
+        const uint32_t size = g->enums[t->ref].size;
+        const int value = size == 1 ? d[at] : size == 2 ? (int)(d[at] | d[at + 1] << 8) : (int)int_at(d, at);
+        putf(o, "(%s)%d", g->enums[t->ref].full, value);
         return true;
     }
     if (t->kind == CK_STRUCT && g->types[t->ref].live) {
@@ -1602,6 +1621,24 @@ static char *data_cs(const game *g, const ctype *t)
     return csharp_data_type(t->tide, strlen(t->tide), data_named, (void *)g, &length);
 }
 
+// Whether a data struct's value of `t` holds what a read fills where the value read before has it (text, a container,
+// a struct of the game's that holds any): a container's elements of it are read with the one read before beside them
+// (TideRead's forms whose conversions take `had`), so reading again makes nothing new where nothing changed
+static bool data_holds(const game *g, const ctype *t)
+{
+    switch (t->kind) {
+    case CK_STRING:
+    case CK_LIST:
+    case CK_SET:
+    case CK_MAP:
+    case CK_GRID:
+    case CK_ARRAY: return true;
+    case CK_STRUCT: return g->types[t->ref].data != NULL;
+    case CK_OPTIONAL: return t->elem->kind == CK_STRING || t->elem->kind == CK_LIST || t->elem->kind == CK_SET || t->elem->kind == CK_MAP;
+    default: return false;
+    }
+}
+
 // Converts `expr`, a value of `t` as laid out, to the data struct's (data_cs), as a C# expression: false for one
 // that isn't read from the match in Unity (a rendering resource of Tide's). `into` as put_conv's.
 static bool put_data_conv(out *o, const game *g, const ctype *t, const char *expr, const char *packet, const char *runner,
@@ -1677,11 +1714,17 @@ static bool put_data_conv(out *o, const game *g, const ctype *t, const char *exp
             free(cs);
             return false;
         }
-        if (t->kind == CK_ARRAY) putf(o, "global::Tide.Unity.TideRead.Array<%s, %s>(%s, %s, %s, %d, (%s, %s, %s) => ", layout, cs, packet,
-                                     runner, expr, t->length, e, p, r);
-        else putf(o, "global::Tide.Unity.TideRead.%s<%s, %s>(%s, %s, %s.handle, (%s, %s, %s) => ", t->kind == CK_LIST ? "List" : "HashSet",
-                  layout, cs, packet, runner, expr, e, p, r);
-        const bool read = put_data_conv(o, g, t->elem, e, p, r, depth + 1, NULL);
+        // Elements that hold text or containers are read into the ones read before (`h`), as a field is
+        const bool held = data_holds(g, t->elem);
+        char h[16], had[24];
+        snprintf(h, sizeof h, "h%d", depth);
+        snprintf(had, sizeof had, ", %s", h);
+        if (!held) had[0] = '\0';
+        if (t->kind == CK_ARRAY) putf(o, "global::Tide.Unity.TideRead.Array<%s, %s>(%s, %s, %s, %d, (%s, %s, %s%s) => ", layout, cs, packet,
+                                     runner, expr, t->length, e, p, r, had);
+        else putf(o, "global::Tide.Unity.TideRead.%s<%s, %s>(%s, %s, %s.handle, (%s, %s, %s%s) => ", t->kind == CK_LIST ? "List" : "HashSet",
+                  layout, cs, packet, runner, expr, e, p, r, had);
+        const bool read = put_data_conv(o, g, t->elem, e, p, r, depth + 1, held ? h : NULL);
         if (!read) puts_(o, "default");
         if (into) putf(o, ", %s", into);
         puts_(o, ")");
@@ -1723,13 +1766,20 @@ static bool put_data_conv(out *o, const game *g, const ctype *t, const char *exp
         char *ck = data_cs(g, t->elem), *cv = data_cs(g, t->value);
         const bool ok = lk && lv && ck && cv;
         if (ok) {
-            char k[16];
+            // Keys and values that hold text or containers are read into the ones read before (`hk`, `h`)
+            const bool held = data_holds(g, t->elem) || data_holds(g, t->value);
+            char k[16], hk[16], h[16], hads[2][24];
             snprintf(k, sizeof k, "k%d", depth);
-            putf(o, "global::Tide.Unity.TideRead.Map<%s, %s, %s, %s>(%s, %s, %s.handle, (%s, %s, %s) => ", lk, lv, ck, cv, packet, runner,
-                 expr, k, p, r);
-            if (!put_data_conv(o, g, t->elem, k, p, r, depth + 1, NULL)) puts_(o, "default");
-            putf(o, ", (%s, %s, %s) => ", e, p, r);
-            if (!put_data_conv(o, g, t->value, e, p, r, depth + 1, NULL)) puts_(o, "default");
+            snprintf(hk, sizeof hk, "hk%d", depth);
+            snprintf(h, sizeof h, "h%d", depth);
+            snprintf(hads[0], sizeof hads[0], ", %s", hk);
+            snprintf(hads[1], sizeof hads[1], ", %s", h);
+            if (!held) hads[0][0] = hads[1][0] = '\0';
+            putf(o, "global::Tide.Unity.TideRead.Map<%s, %s, %s, %s>(%s, %s, %s.handle, (%s, %s, %s%s) => ", lk, lv, ck, cv, packet, runner,
+                 expr, k, p, r, hads[0]);
+            if (!put_data_conv(o, g, t->elem, k, p, r, depth + 1, held && data_holds(g, t->elem) ? hk : NULL)) puts_(o, "default");
+            putf(o, ", (%s, %s, %s%s) => ", e, p, r, hads[1]);
+            if (!put_data_conv(o, g, t->value, e, p, r, depth + 1, held && data_holds(g, t->value) ? h : NULL)) puts_(o, "default");
             if (into) putf(o, ", %s", into);
             puts_(o, ")");
         }
@@ -1867,10 +1917,10 @@ static bool put_data_write(out *o, const game *g, const ctype *t, const char *sr
             else putf(o, "%s*(ulong*)%s = %s.Object(%s);%s", indent, at, w, src, end);
             return true;
         }
-        // A local part's own Texture takes one of Unity's (handed over after the value); Tide's own resources, and a
-        // Texture inside a value, are the game's to make
+        // A local part's own Texture takes one of Unity's (handed over after the value), none clears it, and one a read
+        // gave of Tide's own keeps what's there; Tide's own resources, and a Texture inside a value, are the game's to make
         if (strcmp(t->tide, "Texture") != 0 || offset < 0) return false;
-        putf(o, "%s%s.Texture(%uu, global::Tide.Unity.TideGameWrite.UnityTexture(%s));%s", indent, w, (unsigned)offset, src, end);
+        putf(o, "%sglobal::Tide.Unity.TideGameWrite.PutTexture(%s, %uu, %s);%s", indent, w, (unsigned)offset, src, end);
         return true;
     case CK_OPTIONAL: {
         // Its value and a 1 where it has one; zeros where it hasn't (no text, empty containers)
@@ -2277,6 +2327,7 @@ static char *write_types(game *g, const json *schema)
             .ids = ids,
             .values = values,
             .docs = member_docs,
+            .size = (int)e->size,
         };
         csharp_data_put_enum(&c, &data);
         free(file);

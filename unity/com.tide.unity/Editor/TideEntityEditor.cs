@@ -434,7 +434,9 @@ namespace Tide.Editor
             if (field.kind == "enum" && field.@ref >= 0 && field.@ref < schema.enums.Length)
             {
                 var e = schema.enums[field.@ref];
-                var i = Array.IndexOf(e.values, BitConverter.ToInt32(defaults, at));
+                // An int's bytes, or a byte's or a ushort's (`enum Voxel : byte`)
+                var number = field.size == 1 ? defaults[at] : field.size == 2 ? BitConverter.ToUInt16(defaults, at) : BitConverter.ToInt32(defaults, at);
+                var i = Array.IndexOf(e.values, number);
                 return i >= 0 ? e.name + "." + e.members[i] : null;
             }
             return null;

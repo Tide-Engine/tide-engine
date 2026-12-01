@@ -1,7 +1,7 @@
 // What a script hands Tide's local state of Unity's own (notes/unity.md, Scripts write local state): a data struct's
 // Texture field takes one of Unity's textures, `runner.Set(new Skin { face = myTexture2D })`, as a component's local
 // Texture field takes one from the Inspector. Lowered code never runs this: a Texture there is Tide's (the lowering
-// reads Tide.Builtins.g.cs's members), and a field that holds none of Unity's keeps what Tide's code gave it.
+// reads Tide.Builtins.g.cs's members).
 
 using System.Collections.Generic;
 
@@ -9,12 +9,18 @@ namespace Tide
 {
     public partial struct Texture
     {
-        // The Unity texture it holds: its number among those held (UnityTextures), 0 for none
+        // The Unity texture it holds: its number among those held (UnityTextures), 0 for none, or Kept
         internal int unity;
+
+        // What a read gives a field holding one of Tide's own textures (a render target's image, a pack's): a value a
+        // script can't make, which a write leaves the field as it is with, so reading a value, changing another field
+        // and writing it back keeps the texture Tide made. `default` is none, and clears the field.
+        internal const int Kept = -1;
 
         /// <summary>
         /// One of Unity's textures (a Texture2D or a RenderTexture), for a script to hand a data struct's local Texture
-        /// field: <c>runner.Set(new Skin { face = myTexture2D })</c>. Tide's views draw it as any texture.
+        /// field: <c>runner.Set(new Skin { face = myTexture2D })</c>. Tide's views draw it as any texture. A default
+        /// Texture is none: written, it clears the field.
         /// </summary>
         public static implicit operator Texture(global::UnityEngine.Texture texture) => new Texture { unity = UnityTextures.Of(texture) };
 

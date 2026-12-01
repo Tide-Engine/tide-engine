@@ -357,6 +357,8 @@ void print_outline(const program *prog, sb *out)
             put_names(out, "localHandlers", (const decl *const *)d->listeners.items, d->listeners.count);
             break;
         case DECL_ENUM:
+            // What it's stored as, where that's not an int (`enum Voxel : byte`): its bytes
+            if (d->width == 1 || d->width == 2) sb_printf(out, ", \"size\": %d", d->width);
             if (d->members.count) {
                 sb_put(out, ", \"members\": [");
                 for (int k = 0; k < d->members.count; k++) {

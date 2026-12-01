@@ -2010,6 +2010,60 @@ static bool said(const uint32_t kind, const char *part)
     return found;
 }
 
+// Outside a match a local singleton is in the packet too, as the local state is there before a match and after one:
+// the other program reads it, and writes it from what it holds. L leaves the match (Leaving).
+TIDE_TEST(embed_local_singletons_outside_a_match)
+{
+    char *argv[] = {program};
+    tide_embed *e = start(1, argv);
+    TIDE_REQUIRE(e != NULL);
+    frames(e, 10, NULL);
+    tide_embed_input input;
+    memset(&input, 0, sizeof input);
+    hold_key(&input, 11, true); // l
+    frames(e, 1, &input);
+    hold_key(&input, 11, false);
+    frames(e, 5, &input);
+    const int32_t glance = type_named("Glance"), desk_type = type_named("Desk");
+    TIDE_REQUIRE(glance >= 0 && desk_type >= 0);
+    uint32_t size = 0, count = 0;
+    const uint8_t *p = tide_embed_view(e, &size);
+    TIDE_REQUIRE(p != NULL && size >= 24u);
+    TIDE_CHECK((u32_at(p, 20) & 1u) == 0u); // Not in a match
+    const uint8_t *value = section(p, size, TIDE_PACKET_SINGLETON, glance, &count, NULL);
+    TIDE_REQUIRE(value != NULL && count == 1u);
+    Glance glanced;
+    memcpy(&glanced, value, sizeof glanced);
+    TIDE_CHECK(glanced.frames >= 16); // Glancing ran in and out of the match
+    uint32_t length = 0;
+    const uint8_t *first = strings_entry(p, size, glanced.first.at, &length);
+    TIDE_CHECK(first != NULL && length == 3u * sizeof(int32_t));
+
+    // Written there, its text left as it is: read back at once, and Desking sees it the next frame
+    given_value g = {0};
+    Desk d;
+    memset(&d, 0, sizeof d);
+    d.count = 5;
+    d.title.at = 0xFFFFFFFFu;
+    static uint8_t bytes[4096];
+    const uint32_t n = given_bytes(&g, &d, sizeof d, bytes);
+    TIDE_CHECK(tide_embed_local_value(e, (uint32_t)desk_type, 0, 0, bytes, n));
+    TIDE_CHECK(tide_embed_view_again(e));
+    p = tide_embed_view(e, &size);
+    value = section(p, size, TIDE_PACKET_SINGLETON, desk_type, &count, NULL);
+    TIDE_REQUIRE(value != NULL && count == 1u);
+    Desk read;
+    memcpy(&read, value, sizeof read);
+    TIDE_CHECK(read.count == 5 && packet_text(p, size, read.title.at, "desk"));
+    frames(e, 1, &input);
+    p = tide_embed_view(e, &size);
+    value = section(p, size, TIDE_PACKET_SINGLETON, desk_type, &count, NULL);
+    TIDE_REQUIRE(value != NULL);
+    memcpy(&read, value, sizeof read);
+    TIDE_CHECK(read.copied == 10);
+    tide_embed_destroy(e);
+}
+
 // What the game logs and what the host can't do are the other program's to show: Debug.Log as it's said, a bad
 // argument and a folder with no build as problems, asked for with or without an embed, each once.
 TIDE_TEST(embed_log_is_the_other_programs)

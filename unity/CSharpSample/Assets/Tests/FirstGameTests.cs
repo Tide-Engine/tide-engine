@@ -213,12 +213,28 @@ public sealed class FirstGameTests
         Assert.AreEqual(written + 1, Time.frameCount, "in the frame after the write");
 
         var player = Find(true);
-        LogAssert.Expect(LogType.Error, new Regex(@"Thrower\.tossed is the match's, which a script changes through a command"));
+        LogAssert.Expect(LogType.Error, new Regex(@"Thrower\.tossed is the match's, which a script changes through a command, so Set<Thrower> wrote none of the value, its local fields included"));
         painter.SendMessage("Overreach", player);
-        Assert.IsFalse((bool)Field(painter, "overreached"), "not all of it written");
+        Assert.IsFalse((bool)Field(painter, "overreached"), "refused");
         painter.SendMessage("ReadBack", player);
-        Assert.AreEqual(3, (int)Field(painter, "glances"), "the local field written");
+        Assert.AreEqual(0, (int)Field(painter, "glances"), "the local field not written either");
         Assert.AreEqual(0, (int)Field(painter, "tossed"), "the match's left as it was");
+        // Said once a field this Play: again, nothing more in the Console, and refused all the same
+        painter.SendMessage("Overreach", player);
+        Assert.IsFalse((bool)Field(painter, "overreached"));
+        LogAssert.NoUnexpectedReceived();
+        // A text field of the match's, compared by what it holds
+        LogAssert.Expect(LogType.Error, new Regex(@"Thrower\.name is the match's"));
+        painter.SendMessage("Rename", player);
+        Assert.IsFalse((bool)Field(painter, "renamed"));
+        painter.SendMessage("ReadBack", player);
+        Assert.AreEqual("player", (string)Field(painter, "playerName"), "text of the match's read into the game's own struct");
+        Assert.AreEqual(0, (int)Field(painter, "glances"));
+        painter.SendMessage("Look", player);
+        Assert.IsTrue((bool)Field(painter, "looked"), "the local fields alone, a list among them");
+        painter.SendMessage("ReadBack", player);
+        Assert.AreEqual(3, (int)Field(painter, "glances"));
+        Assert.AreEqual(3, (int)Field(painter, "looks"), "the list written and read back");
 
         var face = new Texture2D(4, 2);
         painter.SendMessage("Skin", face);
@@ -232,6 +248,40 @@ public sealed class FirstGameTests
         Assert.IsTrue((bool)Field(painter, "sameTexture"), "and the field reads back as that texture");
         Object.Destroy(painter.gameObject);
         Object.Destroy(face);
+    }
+
+    // The game's own struct holding text, lists (of text, of a struct holding text), a map, a set and one of Unity's
+    // meshes: written by a script (Painter.Fill), read back at once as given, and seen by the lowered Skinning view the
+    // next frame; then written and read every frame without making anything new once it has (Painter.Churn)
+    [UnityTest]
+    public IEnumerator TheGamesOwnStructsCarryTextAndContainers()
+    {
+        yield return Started();
+        var painter = new GameObject("Painter").AddComponent(Script("Balls.Painter"));
+        var shape = new Mesh();
+        painter.SendMessage("Fill", shape);
+        Assert.IsTrue((bool)Field(painter, "filled"), "written");
+        Assert.AreEqual("skin", (string)Field(painter, "title"), "text, read back at once");
+        Assert.AreEqual(2, (int)Field(painter, "words"), "a list of text");
+        Assert.AreEqual("first", (string)Field(painter, "tagName"), "a list of the game's struct, its text");
+        Assert.AreEqual(3, (int)Field(painter, "tagAt"));
+        Assert.AreEqual(2, (int)Field(painter, "scoreYy"), "a map of text keys");
+        Assert.AreEqual(2, (int)Field(painter, "ids"), "a set");
+        Assert.IsTrue((bool)Field(painter, "sameShape"), "Unity's mesh, read back as itself");
+        // "skin" 4, two words, the tag at 3, two scores, two ids
+        yield return Until(() =>
+        {
+            painter.SendMessage("ReadCounted");
+            return (int)Field(painter, "counted") == 13;
+        }, 2f);
+        Assert.AreEqual(13, (int)Field(painter, "counted"), "Skinning read all of it");
+
+        painter.SendMessage("StartChurn", Find(true));
+        yield return Until(() => (bool)Field(painter, "churned"), 10f);
+        Assert.IsTrue((bool)Field(painter, "churned"));
+        Assert.AreEqual(0, (int)Field(painter, "made"), "objects made by 600 writes and 600 reads over 30 frames");
+        Object.Destroy(painter.gameObject);
+        Object.Destroy(shape);
     }
 
     // This machine's player joins the match (AddPlayer, on PlayerJoined) with its own entity, which Steer moves by the

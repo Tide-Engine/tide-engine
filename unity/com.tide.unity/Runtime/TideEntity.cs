@@ -83,15 +83,18 @@ namespace Tide.Unity
         }
 
         // Writes the entity's component `T` as local code would: its local fields ([Local]) from `value`, this machine's,
-        // which Tide's views see from the next frame and Get reads from now on. Its match fields are the match's: one
-        // that differs from what the match has is left as it is and said in the Console, as the match changes through
-        // commands. `T` is a data struct of com.tide.game's (Tide.Game.Ball) or a struct of the game's own C# with
-        // [Local] fields. False, saying why, where not all of it was written.
+        // which Tide's views see from the next frame and Get reads from now on. Its match fields are the match's, which
+        // change through commands: a value one of whose match fields isn't what the match has is refused whole, its
+        // local fields too. `T` is a data struct of com.tide.game's (Tide.Game.Ball) or a struct of the game's own C#
+        // with [Local] fields. False where nothing was written, saying why in the Console the first time this Play.
         public bool Set<T>(T value)
         {
             if (Runner == null || Row < 0)
             {
-                Debug.LogError($"Tide: {name} shows no entity this frame, so Set<{typeof(T).Name}> wrote nothing", this);
+                if (TideRunner.FirstRefusal(typeof(T), TideRunner.NoEntity))
+                {
+                    Debug.LogError($"Tide: {name} shows no entity this frame, so Set<{typeof(T).Name}> wrote nothing", this);
+                }
                 return false;
             }
             return Runner.SetComponent(this, Row, Entity.Id, value);
