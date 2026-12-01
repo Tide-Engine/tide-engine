@@ -1,3 +1,16 @@
+## Local singletons in the view packet (2026-12-01)
+
+Mine, a clear win under the 2026-11-17 rule (additive, inert where nothing asks, tested; notes/unity.md, top
+section): the embed's view packet (`tidec --embed`'s `tide_embed_view`, `embed_codegen.inc`) writes each local
+singleton the layout has as a `TIDE_PACKET_SINGLETON` section of its own layout type, inside the same
+`tide_packet_wants` test as a match singleton's, its text and containers made the packet's by its
+`tide_embed_fix_<type>`, so the other program reads a wholly local singleton as any singleton (Unity's data structs:
+`runner.Get<Tide.Game.Plates>()`). In a match only, as everything the packet has. The dev inspector's match packet
+(`tide_inspect_match`) leaves them out: its local packet has them already. No section kind, packet version, embed ABI,
+`tide_embed_game` member, layout, hash or world byte changed; a host that never says what it wants (a NULL `wanted`)
+gets the local singletons' bytes too. `embed_game.h`'s format comment says so. Test: `tide_platform_embed`'s
+`embed_view_carries_local_singletons` (`Glance` in `platform/tests/embed.tide`).
+
 ## Cached primitive meshes for generated shaders (2026-11-27)
 
 Generated C calls `tide_draw_primitive_mesh` to obtain the current draw list's cached raw Vertex3 mesh slot.

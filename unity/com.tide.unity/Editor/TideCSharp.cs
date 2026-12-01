@@ -27,6 +27,14 @@ namespace Tide.Editor
             CompilationPipeline.compilationFinished += _ => EditorApplication.delayCall += Check;
         }
 
+        // com.tide.unity's assemblies and com.tide.game's, which hold no game code: the analyzer skips them by these names
+        // (TideAnalyzer.PackageAssemblies), and a game's own assembly may be named Tide.Anything else
+        internal static readonly string[] PackageAssemblies =
+        {
+            "Tide.Api", "Tide.Game", "Tide.Runtime", "Tide.Runtime.CSharp", "Tide.Runtime.URP", "Tide.Editor", "Tide.Editor.Android",
+            "Tide.Editor.iOS", "Unity.Tide.CodeGen",
+        };
+
         // The assemblies that reference Tide.Api whose compile wrote nothing in Library/Tide/csharp (or `folder`)
         internal static string[] Unlowered(string folder = null)
         {
@@ -34,8 +42,7 @@ namespace Tide.Editor
             var missing = new List<string>();
             foreach (var assembly in CompilationPipeline.GetAssemblies())
             {
-                // The package's own (Tide.Api, Tide.Runtime.CSharp) are no game's code
-                if (assembly.name.StartsWith("Tide.") || !assembly.assemblyReferences.Any(r => r.name == "Tide.Api")) continue;
+                if (PackageAssemblies.Contains(assembly.name) || !assembly.assemblyReferences.Any(r => r.name == "Tide.Api")) continue;
                 var lowered = Path.Combine(folder, assembly.name);
                 if (!File.Exists(lowered + ".tide") && !File.Exists(lowered + ".none")) missing.Add(assembly.name);
             }

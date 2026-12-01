@@ -113,9 +113,9 @@ namespace Balls
 }
 ```
 
-`runner.Get<Score>()` reads a singleton as views see it this frame, and `runner.On<Hit>(hit => ...)` hears an event as the game's local handlers do. Add Component > Tide offers a component for each of your component structs, as for a `.tide` file's, to put on a prefab or in a scene and set in the inspector.
+`runner.Get<Score>()` reads a singleton as views see it this frame, and `runner.On<Hit>(hit => ...)` hears an event as the game's local handlers do; `runner.On<Hit>((hit, heard) => ...)` also has its tick, whether it's verified and the GameObject it was sent to. Reading a struct every frame makes nothing new for the garbage collector: its lists are the ones the last read filled, so copy what should outlast the frame. Add Component > Tide offers a component for each of your component structs, as for a `.tide` file's, to put on a prefab or in a scene and set in the inspector.
 
-What a `.tide` file or a package declares is a struct of `Tide.Game` in C#, with Tide's fields: `ref Tide.Game.Glow glow` in a system, `Spawn(new Tide.Game.Box3D.Body { position = new float3(0, 10, 0) }, new Tide.Game.Box3D.Sphere())`, and `entity.Get<Tide.Game.Box3D.Body>()` in a script. `using Box3D = Tide.Game.Box3D;` makes it `Box3D.Body`, as Tide writes it.
+What a `.tide` file or a package declares is a struct of `Tide.Game` in C#, with Tide's fields: `ref Tide.Game.Glow glow` in a system, `Spawn(new Tide.Game.Box3D.Body { position = new float3(0, 10, 0) }, new Tide.Game.Box3D.Sphere())`, and `entity.Get<Tide.Game.Box3D.Body>()` in a script. `using Box3D = Tide.Game.Box3D;` makes it `Box3D.Body`, as Tide writes it. A script reads its local fields, its grids' cells and a local singleton the same way. Unity's own side of each type (the component Add Component offers, and the classes `runner.Send` takes) is in `Tide.Authoring`.
 
 ## What's different
 

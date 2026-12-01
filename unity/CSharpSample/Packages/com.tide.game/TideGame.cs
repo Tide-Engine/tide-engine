@@ -18,85 +18,85 @@ namespace Tide.Game
         [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Register()
         {
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Owner", typeof(global::Tide.Game.Authoring.Owner));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.Body", typeof(global::Tide.Game.Authoring.Box3D.Body));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.Box", typeof(global::Tide.Game.Authoring.Box3D.Box));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.Sphere", typeof(global::Tide.Game.Authoring.Box3D.Sphere));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.Capsule", typeof(global::Tide.Game.Authoring.Box3D.Capsule));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.BodySettings", typeof(global::Tide.Game.Authoring.Box3D.BodySettings));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.CollisionFilter", typeof(global::Tide.Game.Authoring.Box3D.CollisionFilter));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.MeshCollider", typeof(global::Tide.Game.Authoring.Box3D.MeshCollider));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.HullCollider", typeof(global::Tide.Game.Authoring.Box3D.HullCollider));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.HeightFieldCollider", typeof(global::Tide.Game.Authoring.Box3D.HeightFieldCollider));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.Part", typeof(global::Tide.Game.Authoring.Box3D.Part));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.Joint", typeof(global::Tide.Game.Authoring.Box3D.Joint));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.DistanceJoint", typeof(global::Tide.Game.Authoring.Box3D.DistanceJoint));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.MotorJoint", typeof(global::Tide.Game.Authoring.Box3D.MotorJoint));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.FilterJoint", typeof(global::Tide.Game.Authoring.Box3D.FilterJoint));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.ParallelJoint", typeof(global::Tide.Game.Authoring.Box3D.ParallelJoint));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.PrismaticJoint", typeof(global::Tide.Game.Authoring.Box3D.PrismaticJoint));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.RevoluteJoint", typeof(global::Tide.Game.Authoring.Box3D.RevoluteJoint));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.SphericalJoint", typeof(global::Tide.Game.Authoring.Box3D.SphericalJoint));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.WeldJoint", typeof(global::Tide.Game.Authoring.Box3D.WeldJoint));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.WheelJoint", typeof(global::Tide.Game.Authoring.Box3D.WheelJoint));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Glow", typeof(global::Tide.Game.Authoring.Glow));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Balls.Body", typeof(global::Tide.Game.Authoring.Balls.Body));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Balls.Ball", typeof(global::Tide.Game.Authoring.Balls.Ball));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Balls.Thrower", typeof(global::Tide.Game.Authoring.Balls.Thrower));
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Time", typeof(global::Tide.Game.Authoring.Time), () => new global::Tide.Game.Authoring.Time());
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.Physics", typeof(global::Tide.Game.Authoring.Box3D.Physics), () => new global::Tide.Game.Authoring.Box3D.Physics());
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "UnityEngine.LoadedScenes", typeof(global::Tide.Game.Authoring.UnityEngine.LoadedScenes), () => new global::Tide.Game.Authoring.UnityEngine.LoadedScenes());
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Balls.Bounces", typeof(global::Tide.Game.Authoring.Balls.Bounces), () => new global::Tide.Game.Authoring.Balls.Bounces());
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.Touched", typeof(global::Tide.Game.Authoring.Box3D.Touched), () => new global::Tide.Game.Authoring.Box3D.Touched());
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.Parted", typeof(global::Tide.Game.Authoring.Box3D.Parted), () => new global::Tide.Game.Authoring.Box3D.Parted());
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.Hit", typeof(global::Tide.Game.Authoring.Box3D.Hit), () => new global::Tide.Game.Authoring.Box3D.Hit());
-            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Balls.Bounced", typeof(global::Tide.Game.Authoring.Balls.Bounced), () => new global::Tide.Game.Authoring.Balls.Bounced());
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.QueryFilter>("Box3D.QueryFilter", global::Tide.Game.Authoring.TideGameData.Read6);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.RayHit>("Box3D.RayHit", global::Tide.Game.Authoring.TideGameData.Read7);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.ShapeRecord>("Box3D.ShapeRecord", global::Tide.Game.Authoring.TideGameData.Read8);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.ShapeSlots>("Box3D.ShapeSlots", global::Tide.Game.Authoring.TideGameData.Read9);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.ShapeChange>("Box3D.ShapeChange", global::Tide.Game.Authoring.TideGameData.Read10);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Contact>("Box3D.Contact", global::Tide.Game.Authoring.TideGameData.Read11);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Strike>("Box3D.Strike", global::Tide.Game.Authoring.TideGameData.Read12);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Found>("Box3D.Found", global::Tide.Game.Authoring.TideGameData.Read13);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Sensors>("Box3D.Sensors", global::Tide.Game.Authoring.TideGameData.Read14);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Copy>("Box3D.Copy", global::Tide.Game.Authoring.TideGameData.Read15);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.CopyPart>("Box3D.CopyPart", global::Tide.Game.Authoring.TideGameData.Read16);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Span>("Box3D.Span", global::Tide.Game.Authoring.TideGameData.Read17);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Collider>("Box3D.Collider", global::Tide.Game.Authoring.TideGameData.Read18);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.HullGeometry>("Box3D.HullGeometry", global::Tide.Game.Authoring.TideGameData.Read19);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.HistoryFrame>("Box3D.HistoryFrame", global::Tide.Game.Authoring.TideGameData.Read20);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.SceneBounds>("Box3D.SceneBounds", global::Tide.Game.Authoring.TideGameData.Read21);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.SceneNode>("Box3D.SceneNode", global::Tide.Game.Authoring.TideGameData.Read22);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Query>("Box3D.Query", global::Tide.Game.Authoring.TideGameData.Read23);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.SceneHit>("Box3D.SceneHit", global::Tide.Game.Authoring.TideGameData.Read24);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.SceneLeaf>("Box3D.SceneLeaf", global::Tide.Game.Authoring.TideGameData.Read25);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.SceneBranch>("Box3D.SceneBranch", global::Tide.Game.Authoring.TideGameData.Read26);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Body>("Box3D.Body", global::Tide.Game.Authoring.TideGameData.Read29);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Box>("Box3D.Box", global::Tide.Game.Authoring.TideGameData.Read30);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Sphere>("Box3D.Sphere", global::Tide.Game.Authoring.TideGameData.Read31);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Capsule>("Box3D.Capsule", global::Tide.Game.Authoring.TideGameData.Read32);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.BodySettings>("Box3D.BodySettings", global::Tide.Game.Authoring.TideGameData.Read33);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.CollisionFilter>("Box3D.CollisionFilter", global::Tide.Game.Authoring.TideGameData.Read34);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.MeshCollider>("Box3D.MeshCollider", global::Tide.Game.Authoring.TideGameData.Read35);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.HullCollider>("Box3D.HullCollider", global::Tide.Game.Authoring.TideGameData.Read36);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.HeightFieldCollider>("Box3D.HeightFieldCollider", global::Tide.Game.Authoring.TideGameData.Read37);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Part>("Box3D.Part", global::Tide.Game.Authoring.TideGameData.Read38);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Joint>("Box3D.Joint", global::Tide.Game.Authoring.TideGameData.Read39);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.DistanceJoint>("Box3D.DistanceJoint", global::Tide.Game.Authoring.TideGameData.Read40);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.MotorJoint>("Box3D.MotorJoint", global::Tide.Game.Authoring.TideGameData.Read41);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.FilterJoint>("Box3D.FilterJoint", global::Tide.Game.Authoring.TideGameData.Read42);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.ParallelJoint>("Box3D.ParallelJoint", global::Tide.Game.Authoring.TideGameData.Read43);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.PrismaticJoint>("Box3D.PrismaticJoint", global::Tide.Game.Authoring.TideGameData.Read44);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.RevoluteJoint>("Box3D.RevoluteJoint", global::Tide.Game.Authoring.TideGameData.Read45);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.SphericalJoint>("Box3D.SphericalJoint", global::Tide.Game.Authoring.TideGameData.Read46);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.WeldJoint>("Box3D.WeldJoint", global::Tide.Game.Authoring.TideGameData.Read47);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.WheelJoint>("Box3D.WheelJoint", global::Tide.Game.Authoring.TideGameData.Read48);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Glow>("Glow", global::Tide.Game.Authoring.TideGameData.Read49);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Physics>("Box3D.Physics", global::Tide.Game.Authoring.TideGameData.Read60);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Touched>("Box3D.Touched", global::Tide.Game.Authoring.TideGameData.Read69);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Parted>("Box3D.Parted", global::Tide.Game.Authoring.TideGameData.Read70);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Hit>("Box3D.Hit", global::Tide.Game.Authoring.TideGameData.Read71);
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Owner", typeof(global::Tide.Authoring.Owner));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.Body", typeof(global::Tide.Authoring.Box3D.Body));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.Box", typeof(global::Tide.Authoring.Box3D.Box));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.Sphere", typeof(global::Tide.Authoring.Box3D.Sphere));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.Capsule", typeof(global::Tide.Authoring.Box3D.Capsule));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.BodySettings", typeof(global::Tide.Authoring.Box3D.BodySettings));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.CollisionFilter", typeof(global::Tide.Authoring.Box3D.CollisionFilter));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.MeshCollider", typeof(global::Tide.Authoring.Box3D.MeshCollider));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.HullCollider", typeof(global::Tide.Authoring.Box3D.HullCollider));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.HeightFieldCollider", typeof(global::Tide.Authoring.Box3D.HeightFieldCollider));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.Part", typeof(global::Tide.Authoring.Box3D.Part));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.Joint", typeof(global::Tide.Authoring.Box3D.Joint));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.DistanceJoint", typeof(global::Tide.Authoring.Box3D.DistanceJoint));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.MotorJoint", typeof(global::Tide.Authoring.Box3D.MotorJoint));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.FilterJoint", typeof(global::Tide.Authoring.Box3D.FilterJoint));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.ParallelJoint", typeof(global::Tide.Authoring.Box3D.ParallelJoint));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.PrismaticJoint", typeof(global::Tide.Authoring.Box3D.PrismaticJoint));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.RevoluteJoint", typeof(global::Tide.Authoring.Box3D.RevoluteJoint));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.SphericalJoint", typeof(global::Tide.Authoring.Box3D.SphericalJoint));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.WeldJoint", typeof(global::Tide.Authoring.Box3D.WeldJoint));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.WheelJoint", typeof(global::Tide.Authoring.Box3D.WheelJoint));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Glow", typeof(global::Tide.Authoring.Glow));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Balls.Body", typeof(global::Tide.Authoring.Balls.Body));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Balls.Ball", typeof(global::Tide.Authoring.Balls.Ball));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Balls.Thrower", typeof(global::Tide.Authoring.Balls.Thrower));
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Time", typeof(global::Tide.Authoring.Time), () => new global::Tide.Authoring.Time());
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.Physics", typeof(global::Tide.Authoring.Box3D.Physics), () => new global::Tide.Authoring.Box3D.Physics());
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "UnityEngine.LoadedScenes", typeof(global::Tide.Authoring.UnityEngine.LoadedScenes), () => new global::Tide.Authoring.UnityEngine.LoadedScenes());
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Balls.Bounces", typeof(global::Tide.Authoring.Balls.Bounces), () => new global::Tide.Authoring.Balls.Bounces());
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.Touched", typeof(global::Tide.Authoring.Box3D.Touched), () => new global::Tide.Authoring.Box3D.Touched());
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.Parted", typeof(global::Tide.Authoring.Box3D.Parted), () => new global::Tide.Authoring.Box3D.Parted());
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Box3D.Hit", typeof(global::Tide.Authoring.Box3D.Hit), () => new global::Tide.Authoring.Box3D.Hit());
+            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Balls.Bounced", typeof(global::Tide.Authoring.Balls.Bounced), () => new global::Tide.Authoring.Balls.Bounced());
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.QueryFilter>("Box3D.QueryFilter", global::Tide.Authoring.TideGameData.Read6);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.RayHit>("Box3D.RayHit", global::Tide.Authoring.TideGameData.Read7);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.ShapeRecord>("Box3D.ShapeRecord", global::Tide.Authoring.TideGameData.Read8);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.ShapeSlots>("Box3D.ShapeSlots", global::Tide.Authoring.TideGameData.Read9);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.ShapeChange>("Box3D.ShapeChange", global::Tide.Authoring.TideGameData.Read10);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Contact>("Box3D.Contact", global::Tide.Authoring.TideGameData.Read11);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Strike>("Box3D.Strike", global::Tide.Authoring.TideGameData.Read12);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Found>("Box3D.Found", global::Tide.Authoring.TideGameData.Read13);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Sensors>("Box3D.Sensors", global::Tide.Authoring.TideGameData.Read14);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Copy>("Box3D.Copy", global::Tide.Authoring.TideGameData.Read15);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.CopyPart>("Box3D.CopyPart", global::Tide.Authoring.TideGameData.Read16);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Span>("Box3D.Span", global::Tide.Authoring.TideGameData.Read17);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Collider>("Box3D.Collider", global::Tide.Authoring.TideGameData.Read18);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.HullGeometry>("Box3D.HullGeometry", global::Tide.Authoring.TideGameData.Read19);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.HistoryFrame>("Box3D.HistoryFrame", global::Tide.Authoring.TideGameData.Read20);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.SceneBounds>("Box3D.SceneBounds", global::Tide.Authoring.TideGameData.Read21);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.SceneNode>("Box3D.SceneNode", global::Tide.Authoring.TideGameData.Read22);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Query>("Box3D.Query", global::Tide.Authoring.TideGameData.Read23);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.SceneHit>("Box3D.SceneHit", global::Tide.Authoring.TideGameData.Read24);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.SceneLeaf>("Box3D.SceneLeaf", global::Tide.Authoring.TideGameData.Read25);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.SceneBranch>("Box3D.SceneBranch", global::Tide.Authoring.TideGameData.Read26);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Body>("Box3D.Body", global::Tide.Authoring.TideGameData.Read29);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Box>("Box3D.Box", global::Tide.Authoring.TideGameData.Read30);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Sphere>("Box3D.Sphere", global::Tide.Authoring.TideGameData.Read31);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Capsule>("Box3D.Capsule", global::Tide.Authoring.TideGameData.Read32);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.BodySettings>("Box3D.BodySettings", global::Tide.Authoring.TideGameData.Read33);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.CollisionFilter>("Box3D.CollisionFilter", global::Tide.Authoring.TideGameData.Read34);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.MeshCollider>("Box3D.MeshCollider", global::Tide.Authoring.TideGameData.Read35);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.HullCollider>("Box3D.HullCollider", global::Tide.Authoring.TideGameData.Read36);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.HeightFieldCollider>("Box3D.HeightFieldCollider", global::Tide.Authoring.TideGameData.Read37);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Part>("Box3D.Part", global::Tide.Authoring.TideGameData.Read38);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Joint>("Box3D.Joint", global::Tide.Authoring.TideGameData.Read39);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.DistanceJoint>("Box3D.DistanceJoint", global::Tide.Authoring.TideGameData.Read40);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.MotorJoint>("Box3D.MotorJoint", global::Tide.Authoring.TideGameData.Read41);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.FilterJoint>("Box3D.FilterJoint", global::Tide.Authoring.TideGameData.Read42);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.ParallelJoint>("Box3D.ParallelJoint", global::Tide.Authoring.TideGameData.Read43);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.PrismaticJoint>("Box3D.PrismaticJoint", global::Tide.Authoring.TideGameData.Read44);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.RevoluteJoint>("Box3D.RevoluteJoint", global::Tide.Authoring.TideGameData.Read45);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.SphericalJoint>("Box3D.SphericalJoint", global::Tide.Authoring.TideGameData.Read46);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.WeldJoint>("Box3D.WeldJoint", global::Tide.Authoring.TideGameData.Read47);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.WheelJoint>("Box3D.WheelJoint", global::Tide.Authoring.TideGameData.Read48);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Glow>("Glow", global::Tide.Authoring.TideGameData.Read49);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Physics>("Box3D.Physics", global::Tide.Authoring.TideGameData.Read60);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Touched>("Box3D.Touched", global::Tide.Authoring.TideGameData.Read69);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Parted>("Box3D.Parted", global::Tide.Authoring.TideGameData.Read70);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Hit>("Box3D.Hit", global::Tide.Authoring.TideGameData.Read71);
         }
     }
 }
@@ -212,7 +212,7 @@ namespace Tide.Game.Box3D
         Dynamic = 2,
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's struct ViewTime, as Unity code has it
     [global::System.Serializable]
@@ -251,7 +251,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's struct Vertex, as Unity code has it
     [global::System.Serializable]
@@ -290,7 +290,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's struct Vertex3, as Unity code has it
     [global::System.Serializable]
@@ -329,7 +329,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's struct Shape, as Unity code has it
     [global::System.Serializable]
@@ -396,7 +396,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's struct GUITheme, as Unity code has it
     [global::System.Serializable]
@@ -496,7 +496,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's struct GUIControl, as Unity code has it
     [global::System.Serializable]
@@ -567,7 +567,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's struct Box3D.QueryFilter, as Unity code has it
     /// <summary>
@@ -608,7 +608,7 @@ namespace Tide.Game.Authoring.Box3D
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's struct Box3D.RayHit, as Unity code has it
     /// <summary>
@@ -658,7 +658,7 @@ namespace Tide.Game.Authoring.Box3D
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's struct Box3D.ShapeRecord, as Unity code has it
     /// <summary>
@@ -708,7 +708,7 @@ namespace Tide.Game.Authoring.Box3D
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's struct Box3D.ShapeSlots, as Unity code has it
     /// <summary>
@@ -762,7 +762,7 @@ namespace Tide.Game.Authoring.Box3D
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's struct Box3D.ShapeChange, as Unity code has it
     /// <summary>
@@ -816,7 +816,7 @@ namespace Tide.Game.Authoring.Box3D
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's struct Box3D.Contact, as Unity code has it
     /// <summary>
@@ -867,7 +867,7 @@ namespace Tide.Game.Authoring.Box3D
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's struct Box3D.Strike, as Unity code has it
     /// <summary>
@@ -917,7 +917,7 @@ namespace Tide.Game.Authoring.Box3D
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's struct Box3D.Found, as Unity code has it
     /// <summary>
@@ -967,7 +967,7 @@ namespace Tide.Game.Authoring.Box3D
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's struct Box3D.Sensors, as Unity code has it
     /// <summary>
@@ -1014,7 +1014,7 @@ namespace Tide.Game.Authoring.Box3D
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's struct Box3D.Copy, as Unity code has it
     /// <summary>
@@ -1053,7 +1053,7 @@ namespace Tide.Game.Authoring.Box3D
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's struct Box3D.CopyPart, as Unity code has it
     /// <summary>
@@ -1096,7 +1096,7 @@ namespace Tide.Game.Authoring.Box3D
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's struct Box3D.Span, as Unity code has it
     /// <summary>
@@ -1135,7 +1135,7 @@ namespace Tide.Game.Authoring.Box3D
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's struct Box3D.Collider, as Unity code has it
     /// <summary>
@@ -1222,7 +1222,7 @@ namespace Tide.Game.Authoring.Box3D
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's struct Box3D.HullGeometry, as Unity code has it
     /// <summary>
@@ -1266,7 +1266,7 @@ namespace Tide.Game.Authoring.Box3D
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's struct Box3D.HistoryFrame, as Unity code has it
     /// <summary>
@@ -1276,15 +1276,15 @@ namespace Tide.Game.Authoring.Box3D
     public unsafe partial struct HistoryFrame
     {
         public int tick;
-        public global::System.Collections.Generic.List<global::Tide.Game.Authoring.Box3D.Collider> colliders;
-        public global::System.Collections.Generic.List<global::Tide.Game.Authoring.Box3D.HullGeometry> hulls;
+        public global::System.Collections.Generic.List<global::Tide.Authoring.Box3D.Collider> colliders;
+        public global::System.Collections.Generic.List<global::Tide.Authoring.Box3D.HullGeometry> hulls;
 
         public static HistoryFrame From(Value v, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, HistoryFrame had = default)
         {
             var s = had;
             s.tick = v.tick;
-            s.colliders = global::Tide.Unity.TideRead.List<global::Tide.Game.Authoring.Box3D.Collider.Value, global::Tide.Game.Authoring.Box3D.Collider>(packet, runner, v.colliders.handle, (e0, p0, r0) => global::Tide.Game.Authoring.Box3D.Collider.From(e0, p0, r0), s.colliders);
-            s.hulls = global::Tide.Unity.TideRead.List<global::Tide.Game.Authoring.Box3D.HullGeometry.Value, global::Tide.Game.Authoring.Box3D.HullGeometry>(packet, runner, v.hulls.handle, (e0, p0, r0) => global::Tide.Game.Authoring.Box3D.HullGeometry.From(e0, p0, r0), s.hulls);
+            s.colliders = global::Tide.Unity.TideRead.List<global::Tide.Authoring.Box3D.Collider.Value, global::Tide.Authoring.Box3D.Collider>(packet, runner, v.colliders.handle, (e0, p0, r0) => global::Tide.Authoring.Box3D.Collider.From(e0, p0, r0), s.colliders);
+            s.hulls = global::Tide.Unity.TideRead.List<global::Tide.Authoring.Box3D.HullGeometry.Value, global::Tide.Authoring.Box3D.HullGeometry>(packet, runner, v.hulls.handle, (e0, p0, r0) => global::Tide.Authoring.Box3D.HullGeometry.From(e0, p0, r0), s.hulls);
             return s;
         }
 
@@ -1306,7 +1306,7 @@ namespace Tide.Game.Authoring.Box3D
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's struct Box3D.SceneBounds, as Unity code has it
     /// <summary>
@@ -1348,7 +1348,7 @@ namespace Tide.Game.Authoring.Box3D
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's struct Box3D.SceneNode, as Unity code has it
     /// <summary>
@@ -1394,7 +1394,7 @@ namespace Tide.Game.Authoring.Box3D
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's struct Box3D.Query, as Unity code has it
     /// <summary>
@@ -1404,16 +1404,16 @@ namespace Tide.Game.Authoring.Box3D
     [global::System.Serializable]
     public unsafe partial struct Query
     {
-        public global::System.Collections.Generic.List<global::Tide.Game.Authoring.Box3D.Collider> colliders;
-        public global::System.Collections.Generic.List<global::Tide.Game.Authoring.Box3D.SceneNode> nodes;
-        public global::System.Collections.Generic.List<global::Tide.Game.Authoring.Box3D.HullGeometry> hulls;
+        public global::System.Collections.Generic.List<global::Tide.Authoring.Box3D.Collider> colliders;
+        public global::System.Collections.Generic.List<global::Tide.Authoring.Box3D.SceneNode> nodes;
+        public global::System.Collections.Generic.List<global::Tide.Authoring.Box3D.HullGeometry> hulls;
 
         public static Query From(Value v, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, Query had = default)
         {
             var s = had;
-            s.colliders = global::Tide.Unity.TideRead.List<global::Tide.Game.Authoring.Box3D.Collider.Value, global::Tide.Game.Authoring.Box3D.Collider>(packet, runner, v.colliders.handle, (e0, p0, r0) => global::Tide.Game.Authoring.Box3D.Collider.From(e0, p0, r0), s.colliders);
-            s.nodes = global::Tide.Unity.TideRead.List<global::Tide.Game.Authoring.Box3D.SceneNode.Value, global::Tide.Game.Authoring.Box3D.SceneNode>(packet, runner, v.nodes.handle, (e0, p0, r0) => global::Tide.Game.Authoring.Box3D.SceneNode.From(e0, p0, r0), s.nodes);
-            s.hulls = global::Tide.Unity.TideRead.List<global::Tide.Game.Authoring.Box3D.HullGeometry.Value, global::Tide.Game.Authoring.Box3D.HullGeometry>(packet, runner, v.hulls.handle, (e0, p0, r0) => global::Tide.Game.Authoring.Box3D.HullGeometry.From(e0, p0, r0), s.hulls);
+            s.colliders = global::Tide.Unity.TideRead.List<global::Tide.Authoring.Box3D.Collider.Value, global::Tide.Authoring.Box3D.Collider>(packet, runner, v.colliders.handle, (e0, p0, r0) => global::Tide.Authoring.Box3D.Collider.From(e0, p0, r0), s.colliders);
+            s.nodes = global::Tide.Unity.TideRead.List<global::Tide.Authoring.Box3D.SceneNode.Value, global::Tide.Authoring.Box3D.SceneNode>(packet, runner, v.nodes.handle, (e0, p0, r0) => global::Tide.Authoring.Box3D.SceneNode.From(e0, p0, r0), s.nodes);
+            s.hulls = global::Tide.Unity.TideRead.List<global::Tide.Authoring.Box3D.HullGeometry.Value, global::Tide.Authoring.Box3D.HullGeometry>(packet, runner, v.hulls.handle, (e0, p0, r0) => global::Tide.Authoring.Box3D.HullGeometry.From(e0, p0, r0), s.hulls);
             return s;
         }
 
@@ -1434,7 +1434,7 @@ namespace Tide.Game.Authoring.Box3D
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's struct Box3D.SceneHit, as Unity code has it
     /// <summary>
@@ -1454,13 +1454,13 @@ namespace Tide.Game.Authoring.Box3D
         /// Temporary query results retain the collider key while sorting. Adjacent
         /// candidates of a mesh share that key, so only its nearest triangle is kept.
         /// </summary>
-        public global::Tide.Game.Authoring.Box3D.RayHit hit;
+        public global::Tide.Authoring.Box3D.RayHit hit;
 
         public static SceneHit From(Value v, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, SceneHit had = default)
         {
             var s = had;
             s.shape = v.shape;
-            s.hit = global::Tide.Game.Authoring.Box3D.RayHit.From(v.hit, packet, runner, s.hit);
+            s.hit = global::Tide.Authoring.Box3D.RayHit.From(v.hit, packet, runner, s.hit);
             return s;
         }
 
@@ -1478,11 +1478,11 @@ namespace Tide.Game.Authoring.Box3D
         public unsafe partial struct Value
         {
             [global::System.Runtime.InteropServices.FieldOffset(0)] public long shape;
-            [global::System.Runtime.InteropServices.FieldOffset(8)] public global::Tide.Game.Authoring.Box3D.RayHit.Value hit;
+            [global::System.Runtime.InteropServices.FieldOffset(8)] public global::Tide.Authoring.Box3D.RayHit.Value hit;
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's struct Box3D.SceneLeaf, as Unity code has it
     /// <summary>
@@ -1491,14 +1491,14 @@ namespace Tide.Game.Authoring.Box3D
     [global::System.Serializable]
     public unsafe partial struct SceneLeaf
     {
-        public global::Tide.Game.Authoring.Box3D.SceneBounds bounds;
+        public global::Tide.Authoring.Box3D.SceneBounds bounds;
         public int collider;
         public float key;
 
         public static SceneLeaf From(Value v, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, SceneLeaf had = default)
         {
             var s = had;
-            s.bounds = global::Tide.Game.Authoring.Box3D.SceneBounds.From(v.bounds, packet, runner, s.bounds);
+            s.bounds = global::Tide.Authoring.Box3D.SceneBounds.From(v.bounds, packet, runner, s.bounds);
             s.collider = v.collider;
             s.key = v.key;
             return s;
@@ -1518,13 +1518,13 @@ namespace Tide.Game.Authoring.Box3D
         [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 36)]
         public unsafe partial struct Value
         {
-            [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Tide.Game.Authoring.Box3D.SceneBounds.Value bounds;
+            [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Tide.Authoring.Box3D.SceneBounds.Value bounds;
             [global::System.Runtime.InteropServices.FieldOffset(28)] public int collider;
             [global::System.Runtime.InteropServices.FieldOffset(32)] public float key;
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's struct Box3D.SceneBranch, as Unity code has it
     /// <summary>
@@ -1562,7 +1562,7 @@ namespace Tide.Game.Authoring.Box3D
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's struct tide_hierarchy_node
     [global::Tide.Unity.TideType("tide_hierarchy_node")]
@@ -1575,7 +1575,7 @@ namespace Tide.Game.Authoring
         [global::System.Runtime.InteropServices.FieldOffset(48)] public global::Tide.Unity.TideEntityId previous;
     }
 }
-namespace Tide.Game.Authoring.UnityEngine
+namespace Tide.Authoring.UnityEngine
 {
     // Tide's component UnityEngine.Source
     [global::Tide.Unity.TideType("UnityEngine.Source")]
@@ -1586,7 +1586,7 @@ namespace Tide.Game.Authoring.UnityEngine
         [global::System.Runtime.InteropServices.FieldOffset(4)] public int node;
     }
 }
-namespace Tide.Game.Authoring.UnityEngine.Scenes
+namespace Tide.Authoring.UnityEngine.Scenes
 {
     // Tide's component UnityEngine.Scenes.Game
     [global::Tide.Unity.TideType("UnityEngine.Scenes.Game")]
@@ -1595,7 +1595,7 @@ namespace Tide.Game.Authoring.UnityEngine.Scenes
     {
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's component Main
     [global::Tide.Unity.TideType("Main")]
@@ -1604,7 +1604,7 @@ namespace Tide.Game.Authoring
     {
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's component Transform
     [global::Tide.Unity.TideType("Transform")]
@@ -1616,7 +1616,7 @@ namespace Tide.Game.Authoring
         [global::System.Runtime.InteropServices.FieldOffset(28)] public global::UnityEngine.Vector3 localScale;
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's struct tide_far
     [global::Tide.Unity.TideType("tide_far")]
@@ -1625,7 +1625,7 @@ namespace Tide.Game.Authoring
     {
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's singleton Time, as Tide's views see it this frame: TideRunner.Get (TideSingleton)
     public sealed partial class Time : global::Tide.Unity.TideSingleton
@@ -1661,7 +1661,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's struct Session, as Unity code has it
     [global::System.Serializable]
@@ -1708,7 +1708,7 @@ namespace Tide.Game.Authoring
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's singleton Box3D.Physics, as Tide's views see it this frame: TideRunner.Get (TideSingleton)
     /// <summary>
@@ -1795,7 +1795,7 @@ namespace Tide.Game.Authoring.Box3D
         }
     }
 }
-namespace Tide.Game.Authoring.UnityEngine
+namespace Tide.Authoring.UnityEngine
 {
     // Tide's singleton UnityEngine.LoadedScenes, as Tide's views see it this frame: TideRunner.Get (TideSingleton)
     public sealed partial class LoadedScenes : global::Tide.Unity.TideSingleton
@@ -1828,7 +1828,7 @@ namespace Tide.Game.Authoring.UnityEngine
         }
     }
 }
-namespace Tide.Game.Authoring.Balls
+namespace Tide.Authoring.Balls
 {
     // Tide's singleton Balls.Bounces, as Tide's views see it this frame: TideRunner.Get (TideSingleton)
     public sealed partial class Bounces : global::Tide.Unity.TideSingleton
@@ -1852,7 +1852,7 @@ namespace Tide.Game.Authoring.Balls
         }
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's singleton tide_hierarchy
     [global::Tide.Unity.TideType("tide_hierarchy")]
@@ -1862,7 +1862,7 @@ namespace Tide.Game.Authoring
         [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Tide.Unity.TideMap nodes;
     }
 }
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's singleton tide_command_state
     [global::Tide.Unity.TideType("tide_command_state")]
@@ -1887,7 +1887,7 @@ namespace Tide.Game.Authoring
         [global::System.Runtime.InteropServices.FieldOffset(60)] public int seq15;
     }
 }
-namespace Tide.Game.Authoring.Balls
+namespace Tide.Authoring.Balls
 {
     // Tide's struct Balls.Controls, as Unity code has it
     [global::System.Serializable]
@@ -1918,7 +1918,7 @@ namespace Tide.Game.Authoring.Balls
         }
     }
 }
-namespace Tide.Game.Authoring.UnityEngine
+namespace Tide.Authoring.UnityEngine
 {
     // Tide's command UnityEngine.OpenScene: TideRunner.Send sends it, as local code's Send does (TideCommand)
     public sealed partial class OpenScene : global::Tide.Unity.TideCommand
@@ -1946,7 +1946,7 @@ namespace Tide.Game.Authoring.UnityEngine
         }
     }
 }
-namespace Tide.Game.Authoring.Balls
+namespace Tide.Authoring.Balls
 {
     // Tide's command Balls.Toss: TideRunner.Send sends it, as local code's Send does (TideCommand)
     public sealed partial class Toss : global::Tide.Unity.TideCommand
@@ -1971,7 +1971,7 @@ namespace Tide.Game.Authoring.Balls
         }
     }
 }
-namespace Tide.Game.Authoring.Balls
+namespace Tide.Authoring.Balls
 {
     // Tide's command Balls.Push: TideRunner.Send sends it, as local code's Send does (TideCommand)
     public sealed partial class Push : global::Tide.Unity.TideCommand
@@ -1996,7 +1996,7 @@ namespace Tide.Game.Authoring.Balls
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's event Box3D.Touched, as this machine's local handlers hear it: TideRunner.On, OnVerified (TideEvent)
     /// <summary>
@@ -2039,7 +2039,7 @@ namespace Tide.Game.Authoring.Box3D
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's event Box3D.Parted, as this machine's local handlers hear it: TideRunner.On, OnVerified (TideEvent)
     /// <summary>
@@ -2072,7 +2072,7 @@ namespace Tide.Game.Authoring.Box3D
         }
     }
 }
-namespace Tide.Game.Authoring.Box3D
+namespace Tide.Authoring.Box3D
 {
     // Tide's event Box3D.Hit, as this machine's local handlers hear it: TideRunner.On, OnVerified (TideEvent)
     /// <summary>
@@ -2112,7 +2112,7 @@ namespace Tide.Game.Authoring.Box3D
         }
     }
 }
-namespace Tide.Game.Authoring.Balls
+namespace Tide.Authoring.Balls
 {
     // Tide's event Balls.Bounced, as this machine's local handlers hear it: TideRunner.On, OnVerified (TideEvent)
     public sealed partial class Bounced : global::Tide.Unity.TideEvent

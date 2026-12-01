@@ -140,6 +140,36 @@ namespace Tide.Unity
             grid.End(count);
         }
 
+        // A grid's entry of the packet, its header checked, for a reader of its own (Tide.Runtime.CSharp's, into game
+        // C#'s Tide.Grid2): false for none or one that isn't what it says; else its chunks from `at` + 48, `count` of
+        // them of `cells` cells, `each` bytes apart, each 1 << `shift` cells along each axis, and the grid's size
+        // (0 on an open axis). A chunk is its place (3 ints) and its cells after 16 bytes.
+        public static bool GridEntry(TidePacket packet, uint handle, uint cellSize, out byte* at, out int count, out int cells, out int each,
+            out Vector3Int shift, out Vector3Int size)
+        {
+            count = cells = each = 0;
+            shift = size = default;
+            uint length = 0;
+            at = packet != null ? packet.Bytes(handle, out length) : null;
+            var head = (int*)at;
+            if (at == null || length < 48 || head[1] != cellSize || head[2] < 0 || head[2] > 12 || head[3] < 0 || head[3] > 12
+                || head[4] < 0 || head[4] > 12 || head[2] + head[3] + head[4] > 24)
+            {
+                return false;
+            }
+            cells = 1 << (head[2] + head[3] + head[4]);
+            each = 16 + (int)(((long)cells * cellSize + 7) & ~7L);
+            count = head[8];
+            if (count < 0 || 48 + (long)count * each > length)
+            {
+                count = 0;
+                return false;
+            }
+            shift = new Vector3Int(head[2], head[3], head[4]);
+            size = new Vector3Int(head[5], head[6], head[7]);
+            return true;
+        }
+
         // A fixed-length array, `length` elements at `at` (its Value's bytes)
         public static C[] Array<L, C>(TidePacket packet, TideRunner runner, byte* at, int length, Func<L, TidePacket, TideRunner, C> conv,
             C[] into = null) where L : unmanaged
@@ -215,29 +245,16 @@ namespace Tide.Unity
         // that isn't what it says; else its chunks from `at` + 48, `count` of them of `cells` cells, `each` bytes apart.
         internal bool Begin(TidePacket packet, uint handle, uint cellSize, out byte* at, out int count, out int cells, out int each)
         {
-            count = cells = each = 0;
-            uint length = 0;
-            at = packet != null ? packet.Bytes(handle, out length) : null;
-            var head = (int*)at;
-            if (at == null || length < 48 || head[1] != cellSize || head[2] < 0 || head[2] > 12 || head[3] < 0 || head[3] > 12
-                || head[4] < 0 || head[4] > 12 || head[2] + head[3] + head[4] > 24)
+            if (!TideRead.GridEntry(packet, handle, cellSize, out at, out count, out cells, out each, out var shift, out var size))
             {
                 chunks.Clear();
                 return false;
             }
-            cells = 1 << (head[2] + head[3] + head[4]);
-            each = 16 + (int)(((long)cells * cellSize + 7) & ~7L);
-            count = head[8];
-            if (count < 0 || 48 + (long)count * each > length)
-            {
-                chunks.Clear();
-                return false;
-            }
-            if (shiftX != head[2] || shiftY != head[3] || shiftZ != head[4]) chunks.Clear(); // Chunks of another size
-            shiftX = head[2];
-            shiftY = head[3];
-            shiftZ = head[4];
-            Size = new Vector3Int(head[5], head[6], head[7]);
+            if (shiftX != shift.x || shiftY != shift.y || shiftZ != shift.z) chunks.Clear(); // Chunks of another size
+            shiftX = shift.x;
+            shiftY = shift.y;
+            shiftZ = shift.z;
+            Size = size;
             reads++;
             return true;
         }

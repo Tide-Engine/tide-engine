@@ -30,7 +30,7 @@ public sealed unsafe class TravelTests
     {
         foreach (var view in Object.FindObjectsByType<TideEntity>())
         {
-            if (view.Showing && view.Mine && view.GetComponent<Tide.Game.Authoring.Ball>() != null) return view;
+            if (view.Showing && view.Mine && view.GetComponent<Tide.Authoring.Ball>() != null) return view;
         }
         return null;
     }
@@ -39,7 +39,7 @@ public sealed unsafe class TravelTests
     {
         foreach (var view in Object.FindObjectsByType<TideEntity>())
         {
-            if (view.Showing && view.TryGetComponent(out Tide.Game.Authoring.Ball ball) && ball.seat == -1) return view;
+            if (view.Showing && view.TryGetComponent(out Tide.Authoring.Ball ball) && ball.seat == -1) return view;
         }
         return null;
     }
@@ -111,7 +111,7 @@ public sealed unsafe class TravelTests
         {
             var t = runner.Travel.last;
             positions[t] = ball.transform.position;
-            velocities[t] = ball.GetComponent<Tide.Game.Authoring.Ball>().velocity;
+            velocities[t] = ball.GetComponent<Tide.Authoring.Ball>().velocity;
             hashes[t] = runner.Travel.hash;
         }
         Note();
@@ -121,7 +121,7 @@ public sealed unsafe class TravelTests
             Note();
         }
         var before = runner.Travel.last;
-        Assert.IsTrue(runner.Send(new Tide.Game.Authoring.Toss { on = true }), "a command while paused waits for the next tick");
+        Assert.IsTrue(runner.Send(new Tide.Authoring.Toss { on = true }), "a command while paused waits for the next tick");
         yield return Step(runner);
         var tossed = runner.Travel.last;
         Assert.IsNotNull(Tossed(), "the tossed ball shows, at the tick the step ran");
@@ -134,7 +134,7 @@ public sealed unsafe class TravelTests
         Assert.IsNull(Tossed(), "the tick before the toss has no tossed ball");
         Assert.AreEqual(hashes[before], runner.Travel.hash, "its world, as it was");
         Assert.Less(Vector3.Distance(positions[before], ball.transform.position), 1e-4f, "the ball where it was");
-        Assert.AreEqual(velocities[before], ball.GetComponent<Tide.Game.Authoring.Ball>().velocity, "its component's live values the tick's");
+        Assert.AreEqual(velocities[before], ball.GetComponent<Tide.Authoring.Ball>().velocity, "its component's live values the tick's");
         var earlier = before - 6;
         Assert.IsTrue(runner.ShowTick(earlier));
         yield return null;
@@ -165,8 +165,8 @@ public sealed unsafe class TravelTests
         var runner = Object.FindAnyObjectByType<TideRunner>();
         var heard = new List<uint>();
         var confirmed = new List<uint>();
-        System.Action<Tide.Game.Authoring.Bounced> hear = e => heard.Add(e.Tick);
-        System.Action<Tide.Game.Authoring.Bounced> confirm = e => confirmed.Add(e.Tick);
+        System.Action<Tide.Authoring.Bounced> hear = e => heard.Add(e.Tick);
+        System.Action<Tide.Authoring.Bounced> confirm = e => confirmed.Add(e.Tick);
         runner.On(hear);
         runner.OnVerified(confirm);
         TideEntity ball = null;
@@ -179,7 +179,7 @@ public sealed unsafe class TravelTests
         yield return null;
         var live = new List<uint>(heard);
         Assert.AreEqual(live, confirmed, "the match this machine runs confirms what it hears");
-        var counted = ball.GetComponent<Tide.Game.Authoring.Ball>().heard;
+        var counted = ball.GetComponent<Tide.Authoring.Ball>().heard;
         Assert.AreEqual(live.Count, counted, "the ball's local handler counted them");
         var bounce = live[live.Count - 1];
         Assert.Greater(bounce, runner.Travel.first, "the last bounce is in the ticks recorded");
@@ -191,7 +191,7 @@ public sealed unsafe class TravelTests
         yield return null;
         Assert.AreEqual(new List<uint> { bounce }, heard, "the tick shown is heard, with its tick");
         Assert.AreEqual(new List<uint> { bounce }, confirmed, "and as confirmed");
-        Assert.AreEqual(1, MyBall().GetComponent<Tide.Game.Authoring.Ball>().heard, "counted in the shown ticks' own local state");
+        Assert.AreEqual(1, MyBall().GetComponent<Tide.Authoring.Ball>().heard, "counted in the shown ticks' own local state");
         yield return null;
         yield return null;
         Assert.AreEqual(1, heard.Count, "a tick shown again says nothing again");
@@ -202,7 +202,7 @@ public sealed unsafe class TravelTests
         Assert.IsTrue(runner.Step());
         yield return null;
         Assert.AreEqual(new List<uint> { bounce, bounce }, heard, "a step to it hears it");
-        Assert.AreEqual(2, MyBall().GetComponent<Tide.Game.Authoring.Ball>().heard);
+        Assert.AreEqual(2, MyBall().GetComponent<Tide.Authoring.Ball>().heard);
 
         // A recording of the match, played: every bounce of its ticks, in order
         var first = runner.Travel.first;
@@ -224,7 +224,7 @@ public sealed unsafe class TravelTests
         yield return null;
         yield return null;
         // Back at the match's latest tick, its own frame: a GameObject a tick shown had no entity for was made again
-        Assert.AreEqual(counted, MyBall().GetComponent<Tide.Game.Authoring.Ball>().heard, "the match's own local state heard none of it");
+        Assert.AreEqual(counted, MyBall().GetComponent<Tide.Authoring.Ball>().heard, "the match's own local state heard none of it");
         runner.Off(hear);
         runner.OffVerified(confirm);
     }
@@ -240,7 +240,7 @@ public sealed unsafe class TravelTests
         var held = true;
         TideRunner.InputEdit right = (ref TideEmbedInput input) => { if (held) input.Hold("d"); };
         runner.EditInput += right;
-        Assert.IsTrue(runner.Send(new Tide.Game.Authoring.Say { text = "recorded" }));
+        Assert.IsTrue(runner.Send(new Tide.Authoring.Say { text = "recorded" }));
         yield return Until(() => false, 1f);
         held = false;
         runner.EditInput -= right;
@@ -283,7 +283,7 @@ public sealed unsafe class TravelTests
         var replayed = MyBall();
         Assert.IsNotNull(replayed, "the recording's player's ball shows as this machine's");
         Assert.Less(Vector3.Distance(there, replayed.transform.position), 1e-4f, "where the match had it");
-        Assert.AreEqual("recorded", runner.Get<Tide.Game.Authoring.Extras>()?.said, "with what the recording's command said");
+        Assert.AreEqual("recorded", runner.Get<Tide.Authoring.Extras>()?.said, "with what the recording's command said");
         runner.EndReplay();
         yield return null;
         Assert.AreEqual(TideTravelState.Paused, runner.Travel.state, "back to the match, paused");
@@ -321,7 +321,7 @@ public sealed unsafe class TravelTests
         yield return null;
         yield return Step(runner);
         var back = runner.Travel.last;
-        Assert.IsTrue(runner.Send(new Tide.Game.Authoring.Toss { on = true }));
+        Assert.IsTrue(runner.Send(new Tide.Authoring.Toss { on = true }));
         for (var i = 0; i < 5; i++) yield return Step(runner);
         Assert.IsNotNull(Tossed());
         Assert.IsTrue(runner.ShowTick(back));
@@ -331,7 +331,7 @@ public sealed unsafe class TravelTests
         yield return Until(() => false, 1f);
         Assert.IsNull(Tossed(), "the toss went with the ticks after it");
         Assert.Greater(runner.Travel.last, back + 10, "and the match goes on from there");
-        Assert.IsTrue(runner.Send(new Tide.Game.Authoring.Toss { on = true }));
+        Assert.IsTrue(runner.Send(new Tide.Authoring.Toss { on = true }));
         yield return Until(() => Tossed() != null, 5f);
         Assert.IsNotNull(Tossed(), "a command after it goes in");
     }

@@ -9,7 +9,8 @@
 // (compiler/cli/unity_code.c) from the game's schema: shared with tidels, whose renames reach the project's C# by
 // them, so both name every type, field and enum member alike.
 //
-// - A type is in `Tide.Game`, its Tide namespace's parts after it (`Combat.Health` is `Tide.Game.Combat.Health`), its
+// - Unity's class of a type is in `Tide.Authoring`, its Tide namespace's parts after it (`Combat.Health` is
+//   `Tide.Authoring.Combat.Health`; its data struct, by Tide's names, `Tide.Game.Combat.Health`; an enum `Tide.Game`'s), its
 //   name an identifier C# takes (what C# can't hold as `_`, `?` as `Optional`, a C# keyword with `@`). A local part
 //   (`Ball local`) is its component's name with `Local` after. Two of one C# name in one namespace: the later one in
 //   the schema has `_` after, as many times as it takes.

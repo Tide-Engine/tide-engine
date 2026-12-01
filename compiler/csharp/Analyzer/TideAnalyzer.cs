@@ -48,6 +48,14 @@ namespace Tide.CSharp
             context.RegisterCompilationAction(Analyze);
         }
 
+        // com.tide.unity's assemblies and com.tide.game's, which hold no game code (TideCSharp.PackageAssemblies in the
+        // package says the same)
+        internal static readonly string[] PackageAssemblies =
+        {
+            "Tide.Api", "Tide.Game", "Tide.Runtime", "Tide.Runtime.CSharp", "Tide.Runtime.URP", "Tide.Editor", "Tide.Editor.Android",
+            "Tide.Editor.iOS", "Unity.Tide.CodeGen",
+        };
+
         static void Analyze(CompilationAnalysisContext context)
         {
             var compilation = context.Compilation;
@@ -55,9 +63,10 @@ namespace Tide.CSharp
             // what game code compiles against, not game code
             var marker = compilation.GetTypeByMetadataName("Tide.IComponent");
             if (marker == null || SymbolEqualityComparer.Default.Equals(marker.ContainingAssembly, compilation.Assembly)) return;
-            // ...nor are the package's and tide's own assemblies: com.tide.game's data structs (Tide.Game) are the Tide
-            // types they're written from, and Tide.Runtime.CSharp is the runtime's
-            if (compilation.AssemblyName != null && compilation.AssemblyName.StartsWith("Tide.", StringComparison.Ordinal)) return;
+            // ...nor are the package's and tide's own assemblies, by name: com.tide.game's data structs (Tide.Game) are
+            // the Tide types they're written from, and Tide.Runtime.CSharp is the runtime's. A game's own assembly may
+            // be named Tide.Anything else.
+            if (compilation.AssemblyName != null && Array.IndexOf(PackageAssemblies, compilation.AssemblyName) >= 0) return;
             // Unity's editor compile alone writes: a player build compiles the scripts again with the player's symbols,
             // and the game's Tide is the editor's, the same on every machine of a match
             var output = Editors(compilation) ? OutputPath(context.Options, compilation.AssemblyName) : null;

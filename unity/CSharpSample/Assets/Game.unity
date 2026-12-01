@@ -306,7 +306,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b20262063a930913073d84ac57eac707, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Tide.Game::Tide.Game.Authoring.Balls.Ball
+  m_EditorClassIdentifier: Tide.Game::Tide.Authoring.Balls.Ball
 --- !u!114 &244799623
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -318,7 +318,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 10544ae8fac1d13a98481fd022916ad5, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Tide.Game::Tide.Game.Authoring.Balls.Body
+  m_EditorClassIdentifier: Tide.Game::Tide.Authoring.Balls.Body
   position: {x: 0, y: 0}
   velocity: {x: 10, y: 0}
   radius: 30

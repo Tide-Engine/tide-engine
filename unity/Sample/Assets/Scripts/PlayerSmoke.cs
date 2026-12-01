@@ -127,7 +127,7 @@ public sealed class PlayerSmoke : MonoBehaviour
         static bool Near(Color a, Color b) => Mathf.Abs(a.r - b.r) < 0.05f && Mathf.Abs(a.g - b.g) < 0.05f && Mathf.Abs(a.b - b.b) < 0.05f;
         var stripe = At(new Vector3(-1.1f, 0.02f, -2.25f));
         var cube = At(ball.transform.position + new Vector3(0, 1.2f, 0));
-        var color = ball.GetComponent<Tide.Game.Authoring.Ball>().color;
+        var color = ball.GetComponent<Tide.Authoring.Ball>().color;
         Destroy(read);
         said(Near(stripe, new Color(1f, 0.5f, 0f)) && Near(cube, color) ? "yes" : $"stripe {stripe}, cube {cube} for {color}");
     }
@@ -136,7 +136,7 @@ public sealed class PlayerSmoke : MonoBehaviour
     {
         foreach (var view in FindObjectsByType<TideEntity>())
         {
-            if (view.Showing && view.GetComponent<Tide.Game.Authoring.Ball>() != null) return view;
+            if (view.Showing && view.GetComponent<Tide.Authoring.Ball>() != null) return view;
         }
         return null;
     }

@@ -163,6 +163,20 @@ view Faces(mut Counter counter, Tally tally)
     Audio.Play(counter.ding, 0.5);
 }
 
+// This machine's alone, which the other program reads as any singleton once it asks for it: a SINGLETON section of its
+// own type, its list in STRINGS (embed_view_carries_local_singletons)
+local singleton Glance
+{
+    int frames;
+    List<int> first;
+}
+
+view Glancing(mut Glance glance)
+{
+    glance.frames += 1;
+    if (glance.first.count < 3) glance.first.Add(glance.frames);
+}
+
 // What the other program plays (tide_embed_audio): a square wave a quarter loud while B is held, and the microphone
 // while M is (tide_embed_microphone)
 local singleton Speaker

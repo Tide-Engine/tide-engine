@@ -1,6 +1,6 @@
 // Written by tide unity from the game's schema. Do not edit: it changes with the game.
 #pragma warning disable
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's component Ball: its fields as authored outside Play, its entity's values in Play (TideComponent)
     /// <summary>
@@ -17,7 +17,7 @@ namespace Tide.Game.Authoring
         public global::UnityEngine.Color color = new global::UnityEngine.Color(0f, 0f, 0f, 0f);
         public int seat = 0;
         public int bounces = 0;
-        public global::Tide.Game.Authoring.Trail trail = new global::Tide.Game.Authoring.Trail { length = 0f, tint = new global::UnityEngine.Color(0f, 0f, 0f, 0f) };
+        public global::Tide.Authoring.Trail trail = new global::Tide.Authoring.Trail { length = 0f, tint = new global::UnityEngine.Color(0f, 0f, 0f, 0f) };
         /// <summary>This machine's, as its local handler counts its bounces (Heard)</summary>
         [global::System.NonSerialized] public int heard;
         /// <summary>
@@ -50,10 +50,10 @@ namespace Tide.Game.Authoring
             color = v.color;
             seat = v.seat;
             bounces = v.bounces;
-            trail = global::Tide.Game.Authoring.Trail.From(v.trail, packet, runner, trail);
+            trail = global::Tide.Authoring.Trail.From(v.trail, packet, runner, trail);
             if (locals != null)
             {
-                var l = *(global::Tide.Game.Authoring.BallLocal*)locals;
+                var l = *(global::Tide.Authoring.BallLocal*)locals;
                 heard = l.heard;
             }
         }
@@ -75,7 +75,7 @@ namespace Tide.Game.Authoring
             [global::System.Runtime.InteropServices.FieldOffset(12)] public global::UnityEngine.Color color;
             [global::System.Runtime.InteropServices.FieldOffset(28)] public int seat;
             [global::System.Runtime.InteropServices.FieldOffset(32)] public int bounces;
-            [global::System.Runtime.InteropServices.FieldOffset(36)] public global::Tide.Game.Authoring.Trail.Value trail;
+            [global::System.Runtime.InteropServices.FieldOffset(36)] public global::Tide.Authoring.Trail.Value trail;
         }
     }
 }

@@ -351,14 +351,38 @@ namespace Tide.Unity
         }
     }
 
+    // What a handler of an event is told beside the event (On<T>((value, heard) => ...)): its tick, whether it was
+    // verified, and what it was sent to. A TideEvent of tide's C# has the same as its own properties; a struct (a data
+    // struct of com.tide.game's, or the game's own C#'s) has them here alone.
+    public readonly struct TideEventInfo
+    {
+        // The tick that sent it
+        public readonly uint Tick;
+        // Heard once the server confirmed its tick (OnVerified); else as predicted, which a correction can turn out not
+        // to have happened
+        public readonly bool Verified;
+        // The entity it was sent to: its GameObject this frame (null for the world, or an entity that isn't shown), and
+        // its handle
+        public readonly GameObject Target;
+        public readonly TideEntityId TargetEntity;
+
+        internal TideEventInfo(uint tick, bool verified, GameObject target, TideEntityId targetEntity)
+        {
+            Tick = tick;
+            Verified = verified;
+            Target = target;
+            TargetEntity = targetEntity;
+        }
+    }
+
     // What hears one kind of the match's events: the handlers of TideRunner.On or a TideEntity's, each called with the
-    // event as its own type, with no reflection. A handler added or taken away while they're told makes a new list, so
-    // the telling goes through the one it started with.
+    // event as its own type (and what was heard of it, for a handler that takes it), with no reflection. A handler
+    // added or taken away while they're told makes a new list, so the telling goes through the one it started with.
     internal abstract class TideHearing
     {
         public abstract bool Empty { get; }
         public abstract int Count { get; }
-        public abstract void Tell(object e, UnityEngine.Object context);
+        public abstract void Tell(object e, in TideEventInfo heard, UnityEngine.Object context);
 
         // What `table` heard goes with its owner (a runner or a TideEntity destroyed with handlers still on it): its
         // events are heard by that much less
@@ -396,6 +420,16 @@ namespace Tide.Unity
         // Adds or takes away `heard` in `table`'s handlers of `T`
         public static void Listen<T>(Dictionary<Type, TideHearing> table, Action<T> heard, bool on)
         {
+            Listen<T>(table, (Delegate)heard, on);
+        }
+
+        public static void Listen<T>(Dictionary<Type, TideHearing> table, Action<T, TideEventInfo> heard, bool on)
+        {
+            Listen<T>(table, (Delegate)heard, on);
+        }
+
+        static void Listen<T>(Dictionary<Type, TideHearing> table, Delegate heard, bool on)
+        {
             if (heard == null) return;
             if (!table.TryGetValue(typeof(T), out var had))
             {
@@ -424,41 +458,42 @@ namespace Tide.Unity
             return table.Count > 0 && table.ContainsKey(kind);
         }
 
-        public static void Tell(Dictionary<Type, TideHearing> table, Type kind, object e, UnityEngine.Object context)
+        public static void Tell(Dictionary<Type, TideHearing> table, Type kind, object e, in TideEventInfo heard, UnityEngine.Object context)
         {
-            if (table.Count > 0 && table.TryGetValue(kind, out var hearing)) hearing.Tell(e, context);
+            if (table.Count > 0 && table.TryGetValue(kind, out var hearing)) hearing.Tell(e, heard, context);
         }
     }
 
-    // T: a TideEvent of tide's C#, or a struct the game's C# declares (TideTypes.ValueEvent)
+    // T: a TideEvent of tide's C#, or a struct (TideTypes.ValueEvent). Each handler an Action<T> or an
+    // Action<T, TideEventInfo>.
     internal sealed class TideHearing<T> : TideHearing
     {
-        Action<T>[] handlers = Array.Empty<Action<T>>();
+        Delegate[] handlers = Array.Empty<Delegate>();
 
         public override bool Empty => handlers.Length == 0;
         public override int Count => handlers.Length;
 
-        public void Add(Action<T> heard)
+        public void Add(Delegate heard)
         {
-            var next = new Action<T>[handlers.Length + 1];
+            var next = new Delegate[handlers.Length + 1];
             Array.Copy(handlers, next, handlers.Length);
             next[handlers.Length] = heard;
             handlers = next;
         }
 
         // False where it wasn't among them
-        public bool Remove(Action<T> heard)
+        public bool Remove(Delegate heard)
         {
             var at = Array.LastIndexOf(handlers, heard); // The last one added, as taking a delegate away does
             if (at < 0) return false;
-            var next = new Action<T>[handlers.Length - 1];
+            var next = new Delegate[handlers.Length - 1];
             Array.Copy(handlers, next, at);
             Array.Copy(handlers, at + 1, next, at, next.Length - at);
             handlers = next;
             return true;
         }
 
-        public override void Tell(object e, UnityEngine.Object context)
+        public override void Tell(object e, in TideEventInfo heard, UnityEngine.Object context)
         {
             var told = handlers;
             var typed = (T)e;
@@ -466,7 +501,8 @@ namespace Tide.Unity
             {
                 try
                 {
-                    told[i](typed);
+                    if (told[i] is Action<T> plain) plain(typed);
+                    else ((Action<T, TideEventInfo>)told[i])(typed, heard);
                 }
                 catch (Exception thrown)
                 {
@@ -520,11 +556,13 @@ namespace Tide.Unity
 
         // A data struct of com.tide.game's (Tide.Game.Ball: the type game C# and scripts share) by its Tide name, with
         // what reads one from the schema's bytes: text, lists, maps, sets and entities as game C# has them. `had`, the
-        // value read before, keeps its containers, filled again.
-        public static void Data<T>(string name, TideDataReader<T> read)
+        // value read before, keeps its containers, filled again. `readLocal` reads its local fields ([Local]) from the
+        // type's local part, for a component or singleton that has one.
+        public static void Data<T>(string name, TideDataReader<T> read, TideDataReader<T> readLocal = null)
         {
             TideData<T>.Name = name;
             TideData<T>.Read = read;
+            TideData<T>.ReadLocal = readLocal;
             Version++;
         }
 

@@ -1,6 +1,6 @@
 // Written by tide unity from the game's schema. Do not edit: it changes with the game.
 #pragma warning disable
-namespace Tide.Game.Authoring
+namespace Tide.Authoring
 {
     // Tide's component Owner: its fields as authored outside Play, its entity's values in Play (TideComponent)
     [global::UnityEngine.AddComponentMenu("Tide/Owner")]

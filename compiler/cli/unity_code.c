@@ -16,9 +16,9 @@
 #include "tide/sha256.h"
 
 // Unity's side of the game's types (components, live singletons, events heard as objects, commands sent as objects,
-// and the layouts the packet has): Tide.Game.Authoring, apart from the data structs game C# and scripts share
-// (Tide.Game, write_data)
-#define AUTHORING "Tide.Game.Authoring"
+// and the layouts the packet has): Tide.Authoring, apart from the data structs game C# and scripts share
+// (Tide.Game, write_data). Outside Tide.Game, so no Tide namespace's data structs (Tide.Game.<namespace>) can meet it.
+#define AUTHORING "Tide.Authoring"
 
 // ---------------------------------------------------------------------------
 // Text
@@ -344,11 +344,12 @@ typedef enum ckind {
     CK_MAP,
     CK_GRID,
     CK_ARRAY,
+    CK_RESOURCE, // A rendering resource or another handle of this machine's (resources): in data structs alone
 } ckind;
 
 typedef struct ctype {
     ckind kind;
-    int prim;                   // CK_PRIM: its place in prims
+    int prim;                   // CK_PRIM: its place in prims; CK_RESOURCE: in resources
     int ref;                    // CK_STRUCT: the type; CK_ENUM: the enum
     struct ctype *elem, *value; // A list's, set's, array's or grid's element, a map's key; a map's value
     int dims;                   // A grid's: 2 or 3
@@ -372,6 +373,29 @@ static const struct prim {
     {"quaternion", "global::UnityEngine.Quaternion", 16, "quaternion"}, {"Color", "global::UnityEngine.Color", 16, "color"},
     {"Rect", "global::UnityEngine.Rect", 16, "literal"}, {"float4x4", "global::UnityEngine.Matrix4x4", 64, "literal"},
 };
+
+// Tide's handles of what this machine has, which no Unity code's class holds (a local field's Texture is handed
+// over by WriteAssets instead) but a data struct does, in Tide.Api's types, so game C# names them: rendering
+// resources, sounds, fonts, C's resident state and Unity's own objects. `generic` takes one type argument.
+static const struct resource {
+    const char *tide, *cs;
+    bool generic;
+} resources[] = {
+    {"Texture", "global::Tide.Texture", false}, {"DepthTexture", "global::Tide.DepthTexture", false},
+    {"Cubemap", "global::Tide.Cubemap", false}, {"DepthCubemap", "global::Tide.DepthCubemap", false},
+    {"TextureArray", "global::Tide.TextureArray", false}, {"DepthTextureArray", "global::Tide.DepthTextureArray", false},
+    {"Texture3D", "global::Tide.Texture3D", false}, {"RenderTarget", "global::Tide.RenderTarget", false},
+    {"Clip", "global::Tide.Clip", false}, {"Font", "global::Tide.Font", false}, {"Resident", "global::Tide.Resident", false},
+    {"UnityEngine.Mesh", "global::UnityEngine.Mesh", false}, {"UnityEngine.Material", "global::UnityEngine.Material", false},
+    {"UnityEngine.AudioClip", "global::UnityEngine.AudioClip", false}, {"Mesh", "global::Tide.Mesh", true},
+    {"SkinnedMesh", "global::Tide.SkinnedMesh", true}, {"GPUList", "global::Tide.GPUList", true},
+};
+
+// Whether resource `r` is one of Unity's objects, which a data struct reads back from the runner's table
+static bool unity_object(const int r)
+{
+    return r >= 0 && strncmp(resources[r].tide, "UnityEngine.", 12) == 0;
+}
 
 static ctype *new_ctype(game *g, const ckind kind, const char *tide, const size_t n)
 {
@@ -421,7 +445,7 @@ static ctype *parse_ctype(game *g, const char *s, size_t n)
         while (open > 0 && s[open] != '[') open--;
         const long length = strtol(s + open + 1, NULL, 10);
         ctype *elem = parse_ctype(g, s, open);
-        if (length > 0 && length <= 1048576 && elem->kind != CK_UNKNOWN) {
+        if (length > 0 && length <= 1048576 && elem->kind != CK_UNKNOWN && elem->kind != CK_RESOURCE) {
             t->kind = CK_ARRAY;
             t->elem = elem;
             t->length = (int)length;
@@ -452,7 +476,13 @@ static ctype *parse_ctype(game *g, const char *s, size_t n)
             t->size = 8;
             t->dims = s[4] - '0';
         } else {
-            return t;
+            for (int r = 0; r < (int)(sizeof resources / sizeof resources[0]); r++) {
+                if (resources[r].generic && count == 1 && strlen(resources[r].tide) == name && strncmp(s, resources[r].tide, name) == 0) {
+                    t->kind = CK_RESOURCE;
+                    t->prim = r;
+                }
+            }
+            if (t->kind != CK_RESOURCE) return t;
         }
         t->elem = args[0];
         return t;
@@ -488,14 +518,21 @@ static ctype *parse_ctype(game *g, const char *s, size_t n)
                 return t;
             }
         }
+        for (int r = 0; r < (int)(sizeof resources / sizeof resources[0]); r++) {
+            if (!resources[r].generic && strlen(resources[r].tide) == n && strncmp(s, resources[r].tide, n) == 0) {
+                t->kind = CK_RESOURCE;
+                t->prim = r;
+            }
+        }
     }
     return t;
 }
 
-// A field's type as a tree: unknown where the schema's size isn't the tree's.
+// A field's type as a tree: unknown where the schema's size isn't the tree's. A resource's size is the schema's.
 static ctype *field_ctype(game *g, const field *f)
 {
     ctype *t = parse_ctype(g, f->type, strlen(f->type));
+    if (t->kind == CK_RESOURCE) t->size = f->size;
     if (t->kind == CK_ENUM && f->size != 4) t->kind = CK_UNKNOWN;
     if (t->kind != CK_UNKNOWN && t->size != f->size) t->kind = CK_UNKNOWN;
     return t;
@@ -1640,6 +1677,14 @@ static char *data_cs(const game *g, const ctype *t)
         putf(&o, "global::System.Collections.Generic.Dictionary<%s, %s>", elem, value);
         result = o.s;
         break;
+    case CK_RESOURCE:
+        if (!resources[t->prim].generic) return copy(resources[t->prim].cs);
+        elem = data_cs(g, t->elem);
+        // Tide.Api's Mesh<V> and SkinnedMesh<V> take a struct
+        if (!elem || (strcmp(resources[t->prim].tide, "GPUList") != 0 && t->elem->kind != CK_STRUCT && t->elem->kind != CK_PRIM)) break;
+        putf(&o, "%s<%s>", resources[t->prim].cs, elem);
+        result = o.s;
+        break;
     default:
         break;
     }
@@ -1650,7 +1695,7 @@ static char *data_cs(const game *g, const ctype *t)
 }
 
 // Converts `expr`, a value of `t` as laid out, to the data struct's (data_cs), as a C# expression: false for one
-// that isn't read from the match in Unity (a grid: Tide.Api's Grid2 holds no cells). `into` as put_conv's.
+// that isn't read from the match in Unity (a rendering resource of Tide's). `into` as put_conv's.
 static bool put_data_conv(out *o, const game *g, const ctype *t, const char *expr, const char *packet, const char *runner,
                           const int depth, const char *into)
 {
@@ -1715,6 +1760,29 @@ static bool put_data_conv(out *o, const game *g, const ctype *t, const char *exp
         free(cs);
         return true;
     }
+    case CK_GRID: {
+        // Into Tide.Api's grid, whose cells the package's runtime fills (TideGameRead): of plain values alone, as a
+        // grid's cells are
+        const ckind kind = t->elem->kind;
+        if (kind != CK_PRIM && kind != CK_ENTITY && kind != CK_ENUM && kind != CK_STRUCT) return false;
+        char *layout = layout_cs(g, t->elem), *cs = data_cs(g, t->elem);
+        const bool ok = layout && cs;
+        if (ok) {
+            putf(o, "global::Tide.Unity.TideGameRead.Grid%d<%s, %s>(%s, %s, %s.handle, (%s, %s, %s) => ", t->dims, layout, cs, packet, runner,
+                 expr, e, p, r);
+            if (!put_data_conv(o, g, t->elem, e, p, r, depth + 1, NULL)) puts_(o, "default");
+            putf(o, ", %s)", into ? into : "default");
+        }
+        free(layout);
+        free(cs);
+        return ok;
+    }
+    case CK_RESOURCE:
+        // Unity's own objects are the runner's to say (the number tide_external_ref holds); Tide's resources are names
+        // inside the game library's renderer and mixer, which nothing in C# reads: left as made
+        if (!unity_object(t->prim)) return false;
+        putf(o, "global::Tide.Unity.TideRunner.UnityObject<%s>(%s, *(ulong*)%s)", resources[t->prim].cs, runner, expr);
+        return true;
     case CK_MAP: {
         char *lk = layout_cs(g, t->elem), *lv = layout_cs(g, t->value);
         char *ck = data_cs(g, t->elem), *cv = data_cs(g, t->value);
@@ -1769,7 +1837,7 @@ static void put_data_default(out *o, const type *t, const field *f, const ctype 
 }
 
 // The fields a data struct has of `t` (its local part's with [Local]), each with what reads it; `reader` NULL for
-// the struct's declaration
+// the struct's declaration. A reader reads `part`'s layout, the match's or the local part's.
 static void put_data_fields(out *o, out *reader, game *g, const type *t, const type *part, const bool local)
 {
     for (int i = 0; i < part->field_count; i++) {
@@ -1787,8 +1855,8 @@ static void put_data_fields(out *o, out *reader, game *g, const type *t, const t
             if (ct->kind == CK_ARRAY) putf(o, "[global::Tide.Length(%d)] ", ct->length);
             put_data_default(o, part, f, ct);
             putf(o, "public %s %s;\n", cs, name.s);
-        } else if (!local) {
-            // The layout's field, by its C# name there
+        } else {
+            // The layout's field, by its C# name there (the local part's for a local field: its own reader)
             out expr = {0}, into = {0};
             putf(&expr, "v->%s", part->ids[i]);
             putf(&into, "into.%s", name.s);
@@ -1855,6 +1923,15 @@ static char *write_data(game *g)
                        "        {\n            var v = (%s*)bytes;\n            var into = had;\n", data, i, data, layout);
         put_data_fields(&o, &readers, g, t, t, false);
         puts_(&readers, "            return into;\n        }\n\n");
+        // ...and its local fields, from the local part's value: this machine's, beside the match's
+        if (t->local >= 0) {
+            char *local_layout = full_name(&g->types[t->local]);
+            putf(&readers, "        internal static %s ReadLocal%d(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, %s had)\n"
+                           "        {\n            var v = (%s*)bytes;\n            var into = had;\n", data, i, data, local_layout);
+            put_data_fields(&o, &readers, g, t, &g->types[t->local], true);
+            puts_(&readers, "            return into;\n        }\n\n");
+            free(local_layout);
+        }
         free(data);
         free(layout);
     }
@@ -1906,7 +1983,9 @@ static char *write_types(game *g, const json *schema)
         char *data = data_full(t);
         putf(&o, "            global::Tide.Unity.TideTypes.Data<%s>(\"", data);
         put_escaped(&o, t->bare);
-        putf(&o, "\", global::" AUTHORING ".TideGameData.Read%d);\n", i);
+        putf(&o, "\", global::" AUTHORING ".TideGameData.Read%d", i);
+        if (t->local >= 0) putf(&o, ", global::" AUTHORING ".TideGameData.ReadLocal%d", i);
+        puts_(&o, ");\n");
         free(data);
     }
     puts_(&o, "        }\n    }\n}\n");

@@ -68,7 +68,7 @@ public sealed class LoweringTests
     // tide built the lowered C# with the project's .tide file (Glow) and the Box3D package: the game's schema has its
     // types. com.tide.game has one data struct of each type the game's C# doesn't declare (Tide.Game.Glow,
     // Tide.Game.Box3D.Body), its fields in Tide.Api's types, and none of the C#'s own (Balls.Body is the project's
-    // struct); and Unity's side of every component (Tide.Game.Authoring.Balls.Body as much as Glow's), so both kinds
+    // struct); and Unity's side of every component (Tide.Authoring.Balls.Body as much as Glow's), so both kinds
     // are authored and shown alike
     [Test]
     public void TideBuildsTheLoweredCSharpWithOneStructAType()
@@ -155,6 +155,37 @@ public sealed class LoweringTests
             Assert.IsFalse(said.Any(m => m.type == CompilerMessageType.Error), string.Join("\n", said.Select(m => m.message)));
             Assert.AreEqual("component Score\n{\n    int points;\n}\n\nsystem Count(mut Score score)\n{\n    score.points += 1;\n}\n",
                 File.ReadAllText(written), "Unity's compile writes the assembly's Tide where tide unity reads it");
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    // The package's and com.tide.game's assemblies are skipped by their names alone: a game's own assembly may be named
+    // Tide.Anything, and is lowered as any
+    [Test]
+    public void AGamesAssemblyNamedTideIsLowered()
+    {
+        const string folder = "Temp/TideLoweringProbe";
+        var project = Path.GetFullPath(Path.Combine(folder, "Project"));
+        Directory.CreateDirectory(project);
+        try
+        {
+            var probe = Path.Combine(folder, "Probe.cs");
+            File.WriteAllText(probe, "using Tide;\n\npublic struct Score : IComponent { public int points; }\n");
+            foreach (var name in new[] { "Tide.Shooter", "Tide.Game" })
+            {
+                var unity = Path.Combine(folder, name + ".UnityAdditionalFile.txt");
+                File.WriteAllText(unity, project);
+                var said = Compile(probe, $"{folder}/{name}.dll", unity);
+                Assert.IsFalse(said.Any(m => m.type == CompilerMessageType.Error), string.Join("\n", said.Select(m => m.message)));
+            }
+            var lowered = Path.Combine(project, "Library", "Tide", "csharp");
+            Assert.AreEqual("component Score\n{\n    int points;\n}\n", File.ReadAllText(Path.Combine(lowered, "Tide.Shooter.tide")),
+                "a game's assembly named Tide.Shooter has its Tide");
+            Assert.IsFalse(File.Exists(Path.Combine(lowered, "Tide.Game.tide")) || File.Exists(Path.Combine(lowered, "Tide.Game.none")),
+                "com.tide.game's, by its name, is no game's");
         }
         finally
         {

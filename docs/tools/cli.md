@@ -594,11 +594,11 @@ one; the editor's first scene that was never saved is
 `Library/Tide/unsaved/Untitled.unity`, the scene `UnityEngine.Scenes.Untitled`. A TideEntity is
 an entity of that prefab, Unity's Transform and parent are its own, and its
 Tide components are the game's components the GameObject has: each match
-component is a Unity component (Add Component > Tide; `Tide.Game.Authoring.Health`),
+component is a Unity component (Add Component > Tide; `Tide.Authoring.Health`),
 its fields set in the inspector as any component's, and a prefab instance's
 changes go over its prefab's as Unity's do. In Play each one holds its entity's
 values in the match, so a script reads them as fields
-(`GetComponent<Tide.Game.Authoring.Health>().hp`), and the match's writes come
+(`GetComponent<Tide.Authoring.Health>().hp`), and the match's writes come
 through each frame; a script's changes to it don't reach the match, which a
 command's do. A component or field the game no longer has is left out with
 nothing said, as Unity leaves out a removed C# field's value.
@@ -607,14 +607,22 @@ Each type of the game's and its packages' also has one plain C# struct,
 in the types of Tide's C# API (`float3`, `Color`, `string`, `List<T>`,
 `Tide.Entity`): what game code written in C# takes and spawns, and what a script
 reads, `entity.Get<Tide.Game.Health>()`, `runner.Get<Tide.Game.Score>()` (a
-singleton as views see it this frame), `runner.On<Tide.Game.Hit>(hit => ...)`.
+singleton as views see it this frame, a local singleton too),
+`runner.On<Tide.Game.Hit>(hit => ...)`. A data struct has the type's local
+fields as well as its match fields, a grid's size and cells
+(`extras.board[3, 4]`), and Unity's own meshes, materials and clips a local
+field holds; Tide's textures, render targets, fonts and sounds are fields of it
+that game C# names, which a script reads as nothing. Reading one every frame
+makes nothing new once its lists are there, as below.
 The rest of the game is C# too: `runner.On` hears the match's events as the
 game's local handlers do, as soon as this machine has them, and
 `runner.OnVerified` once the server confirms them, with an entity's own view
-hearing those sent to it (`GetComponent<TideEntity>().On`); hearing the
-Unity side's class (`runner.On<Tide.Game.Authoring.Hit>`) gives its tick,
-whether it's verified and the GameObject it was sent to too. And
-`runner.Send(new Tide.Game.Authoring.Buy { item = "sword" }, target)` sends a
+hearing those sent to it (`GetComponent<TideEntity>().On`); a handler that
+takes a second parameter, `(hit, heard) => ...`, has the event's tick, whether
+it's verified and the GameObject it was sent to (`heard.Tick`,
+`heard.Verified`, `heard.Target`), as hearing the Unity side's class
+(`runner.On<Tide.Authoring.Hit>`) has them on the event. And
+`runner.Send(new Tide.Authoring.Buy { item = "sword" }, target)` sends a
 command, its text included, to the match or to the entity a GameObject shows.
 The package's runtime (`TideRunner`, `TideEntity`...) is in `Tide.Unity`, so a
 script's `using Tide;` brings Tide's game-facing C# alone. Local fields are on
@@ -653,7 +661,7 @@ A message about a prefab gives lines of the Tide text tide made of it, which it
 writes to `<path>/prefabs`. With `--assets`, tide also keeps the project's
 `Packages/com.tide.game` up to date: the game's schema and the C# tide writes of
 it, a Unity component for each match component and a class or struct for each
-other type (`Tide.Game.Authoring`), and the data struct of each type
+other type (`Tide.Authoring`), and the data struct of each type
 (`Tide.Game`, `TideGameData.cs`), each written only when it changes. Keep that folder in source control, so a
 fresh clone compiles before tide has built anything. Renaming a component or a
 field in your editor (tidels) renames it in the project's prefabs and scenes
@@ -698,7 +706,7 @@ every local field, so the match and other machines have nothing of it, and it
 has no texture until Unity shows the entity's GameObject, a frame after the
 entity appears: `if (card.face.size.x == 0) return;` skips the draw until
 then. A script sets it in Play, and a singleton's from
-`runner.Get<Tide.Game.Authoring.Hud>().logo`. Such a value exists in a Unity project
+`runner.Get<Tide.Authoring.Hud>().logo`. Such a value exists in a Unity project
 alone; `asset Texture logo = "logo.png";` in a `.tide` file is Tide's own
 import of the file, which every host draws. Unity's meshes, materials and
 sounds are local fields of types of their own, `UnityEngine.Mesh`,

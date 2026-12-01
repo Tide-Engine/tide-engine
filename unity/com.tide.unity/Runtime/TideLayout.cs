@@ -156,6 +156,14 @@ namespace Tide.Unity
         }
     }
 
+    // The last value of `T` read by something that reads it again (an entity's Get<T>, the runner's Get<T>), whose
+    // lists, maps, sets, grids and text the next read fills where they are: held in a class, so keeping it boxes
+    // nothing
+    internal sealed class TideKept<T>
+    {
+        internal T Value;
+    }
+
     // What reads a data struct of com.tide.game's (Tide.Game.Ball) from the schema's bytes, as tide writes it
     public unsafe delegate T TideDataReader<T>(byte* bytes, TidePacket packet, TideRunner runner, T had);
 
@@ -163,6 +171,7 @@ namespace Tide.Unity
     {
         internal static string Name;
         internal static TideDataReader<T> Read;
+        internal static TideDataReader<T> ReadLocal; // Its local fields, from its type's local part
     }
 
     // What com.tide.game's readers call
@@ -194,10 +203,14 @@ namespace Tide.Unity
         internal static readonly string Name, Qualified;
         static readonly int Size;
         static readonly bool Unmanaged;
+        // Whether a value of it holds references (text, lists, maps, sets, grids, Unity's objects), which a read fills
+        // where the value read before has them: what reads one again keeps that value (TideKept)
+        internal static readonly bool Holds;
 
         static TideValue()
         {
             Unmanaged = typeof(T).IsValueType && UnsafeUtility.IsUnmanaged(typeof(T));
+            Holds = typeof(T).IsValueType && !Unmanaged;
             var attribute = (TideTypeAttribute)Attribute.GetCustomAttribute(typeof(T), typeof(TideTypeAttribute));
             Name = attribute?.Name ?? typeof(T).Name;
             Local = attribute?.Local ?? false;
@@ -222,11 +235,26 @@ namespace Tide.Unity
                 if (i < 0 && Own && registered == null) i = schema.TypeIndex(Qualified);
                 index = Local && i >= 0 ? schema.types[i].local : i;
                 copies = Own && registered == null && index >= 0 ? TideLayout.Plan(typeof(T), schema, index) : null;
+                local = !Local && index >= 0 && TideData<T>.ReadLocal != null ? schema.types[index].local : -1;
             }
             return index;
         }
 
         static TideDataReader<T> registered;
+        static int local = -1;
+
+        // The schema's type of `T`'s local fields, for a data struct of com.tide.game's with any; else -1
+        internal static int LocalIndex(TideSchema schema)
+        {
+            return Index(schema) >= 0 ? local : -1;
+        }
+
+        // `had` with its local fields read from the local part's value at `bytes`
+        internal static T ReadLocal(byte* bytes, TidePacket packet, TideRunner runner, T had)
+        {
+            var read = TideData<T>.ReadLocal;
+            return bytes != null && read != null ? read(bytes, packet, runner, had) : had;
+        }
 
         // The schema's value of `T`, `stride` bytes; zero for none, or a Value of another size. A data struct of
         // com.tide.game's reads its text and containers from `packet`, filling `had`'s.

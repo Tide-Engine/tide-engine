@@ -8,7 +8,8 @@
 // command, a singleton, a struct, an enum or an enum's member renames their references there too.
 //
 // References are found conservatively, with no C# compiler: a type or a namespace by its name where the file's usings
-// or namespace make it the game's (Tide.Game...), and not where a type, a variable or a member of the project's C# has
+// or namespace make it the game's (Unity's class, Tide.Authoring...; the data struct, Tide.Game..., whose fields are
+// Tide's names, its local fields among them), and not where a type, a variable or a member of the project's C# has
 // its name and the place could be either; a member where what it's a member of is known to be the game's type: a
 // variable, parameter, field or lambda parameter declared as it, a pattern's variable, a generic call naming it
 // (GetComponent<Health>()), `new`, an object initializer, a cast, `as`, an enum member after its enum, a field,

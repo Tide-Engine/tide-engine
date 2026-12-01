@@ -3075,32 +3075,32 @@ namespace Tide
         /// <summary>
         /// A grid of that size, in cells: 0 leaves an axis open.
         /// </summary>
-        public Grid2(int width, int height) => throw null;
+        public Grid2(int width, int height) => this = Made(width, height);
 
         /// <summary>
         /// Its cells' places, in a foreach: <c>foreach (var at in grid)</c>.
         /// </summary>
-        public global::System.Collections.Generic.IEnumerator<global::Unity.Mathematics.int2> GetEnumerator() => throw null;
+        public global::System.Collections.Generic.IEnumerator<global::Unity.Mathematics.int2> GetEnumerator() => Places();
 
         /// <summary>
         /// The cell at (x, y).
         /// </summary>
-        public T this[int x, int y] { get => throw null; set => throw null; }
+        public T this[int x, int y] { get => Cell(x, y); set => SetCell(x, y, value); }
 
         /// <summary>
         /// The cell at <c>at</c>.
         /// </summary>
-        public T this[global::Unity.Mathematics.int2 at] { get => throw null; set => throw null; }
+        public T this[global::Unity.Mathematics.int2 at] { get => Cell(at.x, at.y); set => SetCell(at.x, at.y, value); }
 
         /// <summary>
         /// The grid's size, 0 on the axes where it's open.
         /// </summary>
-        public global::Unity.Mathematics.int2 size => throw null;
+        public global::Unity.Mathematics.int2 size => Size();
 
         /// <summary>
         /// Sets every cell back to zero, keeping the size.
         /// </summary>
-        public void Clear() => throw null;
+        public void Clear() => ClearCells();
 
         /// <summary>
         /// The grid as bytes, its size and its cells, which <c>FromBytes</c> reads back.
@@ -3127,27 +3127,27 @@ namespace Tide
         /// <summary>
         /// A grid of that size, in cells: 0 leaves an axis open.
         /// </summary>
-        public Grid3(int width, int height, int depth) => throw null;
+        public Grid3(int width, int height, int depth) => this = Made(width, height, depth);
 
         /// <summary>
         /// The cell at (x, y, z).
         /// </summary>
-        public T this[int x, int y, int z] { get => throw null; set => throw null; }
+        public T this[int x, int y, int z] { get => Cell(x, y, z); set => SetCell(x, y, z, value); }
 
         /// <summary>
         /// The cell at <c>at</c>.
         /// </summary>
-        public T this[global::Unity.Mathematics.int3 at] { get => throw null; set => throw null; }
+        public T this[global::Unity.Mathematics.int3 at] { get => Cell(at.x, at.y, at.z); set => SetCell(at.x, at.y, at.z, value); }
 
         /// <summary>
         /// The grid's size, 0 on the axes where it's open.
         /// </summary>
-        public global::Unity.Mathematics.int3 size => throw null;
+        public global::Unity.Mathematics.int3 size => Size();
 
         /// <summary>
         /// Sets every cell back to zero, keeping the size.
         /// </summary>
-        public void Clear() => throw null;
+        public void Clear() => ClearCells();
 
         /// <summary>
         /// The grid as bytes, its size and its cells, which <c>FromBytes</c> reads back.
