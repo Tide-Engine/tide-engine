@@ -1,12 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- What game C# compiles against: Tide's declarations, attributes and built-ins as C#. Only their signatures matter. -->
+  <!-- What game C# compiles against: the same files Unity compiles as the package's Tide.Api assembly. Outside Unity
+       they compile against the stand-ins in ../UnityStubs. -->
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
     <LangVersion>9.0</LangVersion>
-    <AssemblyName>Tide</AssemblyName>
+    <AssemblyName>Tide.Api</AssemblyName>
     <RootNamespace>Tide</RootNamespace>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../unity/com.tide.unity/Runtime/Api/**/*.cs" Link="Api/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../UnityStubs/UnityStubs.csproj" />
   </ItemGroup>

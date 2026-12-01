@@ -137,7 +137,7 @@ static class Program
         foreach (var path in platform)
             yield return MetadataReference.CreateFromFile(path);
         var here = AppContext.BaseDirectory;
-        yield return MetadataReference.CreateFromFile(Path.Combine(here, "Tide.dll"));
+        yield return MetadataReference.CreateFromFile(Path.Combine(here, "Tide.Api.dll"));
         yield return MetadataReference.CreateFromFile(Path.Combine(here, "UnityEngine.CoreModule.dll"));
     }
 }

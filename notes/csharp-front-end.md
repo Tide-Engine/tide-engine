@@ -9,7 +9,10 @@ Earlier context: compiling Tide *to* C# (the simulation running in .NET) was rej
 ## Decided (owner, 2026-12-01)
 
 - **Burst-style.** Game C# is ordinary C# that Unity compiles. Marked entry points, and every method they reach, are lowered to Tide; the rest stays plain C#. Errors appear only on lowered paths, with the call chain ("`Damage.Apply` → `Util.Log` → `Console.WriteLine` isn't available in match code").
-- **Data types are structs with marker interfaces**, plain names in the `Tide` namespace, no prefix: `IComponent`, `ISingleton`, `IEvent`, `IInput`, `ICommand`. Where a name meets another (`System.ComponentModel.IComponent`, `System.Windows.Input.ICommand`), C#'s ambiguity error makes the script write `Tide.IComponent`: the owner's rule for names Tide and Unity share (`notes/unity.md`). A class implementing one is an error with a "make it a struct" fix (a class shares on copy, which no Tide value does); boxing one to its interface in lowered code is an error.
+- **Scope of the final version** (2026-12-01, later): "Language + Unity": all reasonable Tide in the C# front end, and usable in Unity (the analyzer and quick fixes in `com.tide.unity`, the defaults weaver, `tide unity` building the lowered C#).
+- **A query is a row struct** (owner's pick over named tuples): `struct FighterRow : IRow { public Entity entity; public Body body; }`, taken as `Query<FighterRow> fighters`. See the Spelling reference.
+- **Failable functions return `Result<T, E>`**; `T?` is C#'s own nullable. See the Spelling reference.
+- **Data types are structs with marker interfaces**, plain names in the `Tide` namespace, no prefix: `IComponent`, `ISingleton`, `IEvent`, `IInput`, `IScene`, `IRow`. Where a name meets another (`System.ComponentModel.IComponent`), C#'s ambiguity error makes the script write `Tide.IComponent`: the owner's rule for names Tide and Unity share (`notes/unity.md`). A class implementing one is an error with a "make it a struct" fix (a class shares on copy, which no Tide value does); boxing one to its interface in lowered code is an error.
 - **Everything that runs is a static method with an attribute**: `[System]`, `[On]` (event handlers), `[View]`, `[Command]`, `[Vert]`, `[Frag]`, `[Compute]`. The owner rejected a struct per system (`struct Move : ISystem { void Execute(...) }`): "i dont like having to create a struct every time, i prefer the attributes". Helpers stay plain static methods, lowered when reached. Attributes that make no sense together (`[System]` with `[On]`, a filter on a method that runs for no entity, a handler without an event parameter) are errors.
 - **`[Local]`** marks local state, on a struct (a local singleton or component) or on a field (a local field of a match component or singleton).
 - **Collections mean what C# says, or don't compile.** Lists can't be shared references in the match (each lives in its owner's heap; the schedule and freeing rely on one owner), so:
@@ -51,15 +54,82 @@ Earlier context: compiling Tide *to* C# (the simulation running in .NET) was rej
   - Unity's serializer and `JsonUtility` skip constructors: a serialized field of such a type gets an initializer from the analyzer's fix; `JsonUtility` of a struct with an explicit constructor (C# 10+ mode only) is flagged, as it throws.
 - **Ordering** (the owner raised it; nothing asked yet). Tide's attributes, as C# attributes: `[Stage(Stages.Physics, 10)]`; `[Before(nameof(Move))]`, `[After(nameof(Physics.Step))]` for declarations, where `nameof` makes the C# compiler check the name exists and IDE renames follow it; `[Before(Render2D.Stages.Prepare)]` for a phase, an enum member. The analyzer resolves names to declarations and reports one that names several.
 
+## Spelling reference (2026-12-01)
+
+The whole mapping, Tide on the left. Rows marked (owner) are decided; the rest are Claude's picks, awaiting the owner, built so the final version covers reasonable Tide. Where Tide already follows C# (enums, `switch` statements and expressions, `for`/`foreach`/`while`, `break`/`continue`, interpolation and its formats, `out`, named and default arguments, overloads, `?:`, `??` on `T?`), the C# is the Tide and lowers unchanged.
+
+**Files and declarations**
+
+| Tide | C# |
+|---|---|
+| `namespace Combat { ... }` | `namespace Combat { ... }`. Classes are containers only: their members lower into the namespace (two with one name are an error that names both). |
+| `component`, `singleton`, `event`, `input`, `scene` (owner) | `struct X : IComponent` / `ISingleton` / `IEvent` / `IInput` / `IScene` |
+| `struct` | a plain struct, lowered when lowered code reaches it |
+| `local singleton`, a local component, `local event` (owner) | `[Local]` on the struct |
+| `local` field (owner) | `[Local]` on the field |
+| a field's default | `[Default(20f)]` (owner); on C# 10+ also `= 20` with a constructor |
+| `[Position]`, `[Clamp(-1, 1)]`, `[Min(0)]`, `[Channel(...)]`, `[Unordered]`, `[NativeName(...)]`, `[Linear]`, any Tide attribute | the same attribute, from `Tide` |
+| `enum Voxel : byte { ... }` | the same |
+| `const int MAX = 100;` | `public const int MAX = 100;` in a static class; `static readonly` for values C# can't make `const` (vectors, lists) |
+| `settings { title = "Asteroids"; tickRate = 30; }` | `[assembly: Settings(title = "Asteroids", tickRate = 30)]` |
+| `asset Grid2<Color> hero = "art/hero.png";` | `[Asset("art/hero.png")] public static readonly Grid2<Color> hero;` |
+| `extern float Noise(...)` with `[NativeName("stb_noise")]` | `[DllImport("__Internal", EntryPoint = "stb_noise")] static extern float Noise(...)` (the library name is unused: tide links the game's C) |
+| `int[8] lanes` | `[Length(8)] public int[] lanes` |
+| `Grid2<int>`, `Grid3<T>` | `Grid2<int>`, `Grid3<T>` from `Tide` |
+| `List<T>`, `Map<K, V>`, `Set<K>` | `List<T>`, `Dictionary<K, V>`, `HashSet<K>` (collections rules above) |
+| `T?` (owner) | C#'s `T?` |
+
+**Code**
+
+| Tide | C# |
+|---|---|
+| `system`, `event(...)`, `view` (owner) | `[System]`, `[On]`, `[View]` static methods |
+| `local event(Hit hit) Show(...)` | `[On, Local]` |
+| `local event(verified Died died)` | `[On, Local] static void Show([Verified] Died died, ...)` |
+| `async event(...)`, `async int F()` | `[On] static async TideTask F(...)`, `static async TideTask<int> F()`; `await Wait.Seconds(1)` |
+| `command(string name) Rename(mut Name mine, PlayerID sender)` | `[Command] static void Rename(string name, ref Name mine, [Sender] PlayerID sender)`: the payload is the parameters that aren't components, singletons, rows, `World` or `[Sender]` |
+| calling a command, `Rename("Ada")`, `entity.Rename("Ada")` | a source generator writes `TideCommands.Rename(string name)` and `entity.Rename(...)`; with `using static TideCommands;` it's `Rename("Ada")`. In Unity's plain C# the same call submits it. |
+| `mut T x` / `T x` | `ref T x` / `in T x` or `T x` |
+| `this` (the entity) | an `Entity entity` parameter (`LocalEntity` for local code) |
+| `with X`, `without X` | `[With(typeof(X))]`, `[Without(typeof(X))]` on the method |
+| `with ownership`, `without ownership` | `[WithOwnership]`, `[WithoutOwnership]` |
+| `mut local Spark spark` | `[Local] ref Spark spark` |
+| `[Stage(Stages.Physics, 10)]`, `[Before(X)]`, `[After(X)]` | the same attributes; a declaration is named with `nameof(X)`, a phase with its enum member |
+| `query (Body body, with Fighter) fighters` (owner) | `[With(typeof(Fighter))] public struct FighterRow : IRow { public Entity entity; public Body body; }` and `Query<FighterRow> fighters`. Fields are the bindings (`entity` is the row's handle, optional); filters go on the row struct; `[Previous]` and `[Verified]` go on a field; a helper borrows with the same parameter type. |
+| `foreach (var f in fighters)` | the same; `f.body`, `f.entity` |
+| `parallel (var f in fighters)` | `Parallel.ForEach(fighters, f => { ... })` |
+| `parallel (var i in items by 2 offset o)` | `Parallel.For(items, i => { ... }, by: 2, offset: o)`, a list's index or a grid's place |
+| `indexed foreach`, `indexed parallel` | `foreach (var o in others.Indexed())`, `Parallel.ForEach(others.Indexed(), ...)` |
+| `World world`, `mut World world` | `World world`, `ref World world`; `Get<T>`, `Has<T>`, `TryGet<T>(e, out var h)`, `Set<T>`, `GetPrevious<T>`... as Tide |
+| `world.Edit<Health>(target, health) { ... }` | `world.Edit(target, (ref Health health) => { ... })` |
+| `Spawn(...)`, `e.Add(X { })`, `e.Remove(X)`, `e.Destroy()`, `Send(...)`, `e.Send(...)` | `Spawn(...)` (`using static Tide.Match;`), `e.Add(new X { })`, `e.Remove<X>()`, `e.Destroy()`, `Send(...)`, `e.Send(...)` |
+| `local Spawn(...)` | `Local.Spawn(...)` |
+| `Scene.Load(...)`, `Session.Open()`, `Debug.Log(...)` and the rest of Tide's built-ins | the same names, from `Tide` (generated from tidec's own tables) |
+| a function, a method, `mut` method | a static method; an instance method of the struct, `mut` when it writes the struct's fields |
+| a property | a C# property with `get`/`set` |
+| `Money operator +(Money a, Money b)` | `public static Money operator +(Money a, Money b)` |
+| `T Max<T>(T a, T b) where T : comparable` | `static T Max<T>(T a, T b) where T : IComparable<T>` (`comparable`); Tide's `has` constraints are Open |
+| `Func<int, int>`, a lambda | `Func<int, int>`, a lambda |
+| a call that takes a block, `Section("Audio") { ... }`, `GUILayout.Area(anchor) { ... }` | the last argument a lambda: `Section("Audio", () => { ... })` |
+| `items.Sort(a, b) { return a.x < b.x; }` | `items.Sort((a, b) => a.x.CompareTo(b.x))` (before when negative) |
+| `int(x)`, `Phase(n)` | `(int)x`, `(Phase)n` |
+| `int Parse(string s) fails ParseError`, `fail e;` (owner) | `static Result<int, ParseError> Parse(string s)`, `return Fail(e);`; with no value, `Result<ParseError>` |
+| `try F()`, `F() ?? 0`, `F()!`, `is int v`, `is ParseError why`, `is ParseError.Empty` (owner) | `F().Try()`, `F().Or(0)`, `F().OrDefault()`, `F().TryGet(out var v)`, `F().Failed(out var why)`, `F().Is(ParseError.Empty)` |
+| `[Vert]`, `[Frag]`, `[Compute]` (owner) | as in Proposed, with `TideShaders.X` handles from the source generator on C# 9 |
+| `#if TIDE_0_3_OR_NEWER` | the same: C#'s preprocessor, with Tide's symbols defined |
+
+**Types and Unity's own**
+
+- Tide's C# API uses Unity.Mathematics' types where Tide has the same (`float2..4`, `int2..4`, `bool2..4`, `quaternion`, `float2x2..float4x4`), whose names and formulas Tide follows already. `UnityEngine.Vector2/3/4`, `Vector2Int/3Int`, `Quaternion` and `Matrix4x4` convert to them implicitly, as Unity.Mathematics does. `Color` and `Rect` are `UnityEngine`'s.
+- A game can compute with either. Unity.Mathematics' `math` lowers to Tide's `Math`, one to one. `Mathf` and `Vector*` members lower with Unity's behavior (the helpers listed under Prototype). Each one is mapped or refused with a reason; the coverage test enforces that.
+- Where Unity's behavior and Tide's forgiving math differ on bad values (`math.normalize` of zero is NaN in Unity.Mathematics, zero in Tide), Tide's wins. NaN in the simulation is a bug (AGENTS.md, Determinism).
+- Refused, each with its fix: `class` data, statics that change, `try`/`catch`/`throw`, `lock`, `goto`, `do ... while` (Tide has none yet), local functions, LINQ, reflection, `System.Math` (double math through .NET: use `math` or `Mathf`), `UnityEngine.Random`, `UnityEngine.Time` in match code (`Time.dt` is the tick's), `this` as a whole struct value.
+
 ## Open
 
-- **Parallel loops.** A first idea: `Parallel.ForEach(fighters, f => { ... })` and `Parallel.ForEach(items, by: 2, offset: o, i => { ... })` from `Tide`, the lambda lowered inline into a `parallel` loop with its step rules (no closure is ever made). Unity developers know the name from `System.Threading.Tasks`; both imported is the ambiguity error. The other idea is `foreach (var f in fighters.Parallel())`.
-- **Async.** A first idea: `[On] static async TideTask Countdown(RoundStarted e, ref Round round)` with `await Wait.Seconds(1)`, where `TideTask` is a task-like type (C# 7's `AsyncMethodBuilder`, so C# 9 is enough): the C# compiler checks `async`/`await` as it does for any task, and the method is lowered to Tide's `async event`. Plain C# never runs it.
-- **Queries**: the parameter's type and filters (`Query<(Body body, Fighter fighter)>` with `[With(typeof(...))]` on the parameter is one idea), rows and `entity`, borrowing by helpers, `previous` and `verified` bindings.
-- **The World**: `World`/`ref World` parameters, and `Edit<T>(target, ...)`'s block (a lambda with a `ref` parameter).
-- **Commands**: the call. Tide's is a function call; the attribute spelling `[Command] static void Rename(string name, ref Name mine, PlayerID sender)` makes `Game.Rename(entity, "Ada")` a call from C#, which the IL rewrite turns into a submit.
-- Errors as values (`fails`, `T?`, `try`), local handlers (`[On, Local]`?), `with ownership`, GUI, generics, `extern` C, inputs' `Sanitize`/`Predict`, assets, prefabs.
-- **Where lowering runs**: inside Unity's compile (an analyzer, which sees exactly what Unity compiles and reports into the IDE and Console) or tide running a .NET tool. Outside Unity, a C# game would need .NET for Roslyn.
+- **Where lowering runs in Unity**, picked for the build: the analyzer, inside Unity's compile, both reports (the IDE and the Console see the same errors) and, only there (Unity's compile passes its own additional file; an IDE's doesn't), writes each assembly's Tide into `Library/Tide/csharp/`, which `tide unity` builds with the project's `.tide` files. The alternative is an editor script after compilation with Roslyn shipped in the package.
+- **C# and `.tide` together**: a project can have both. C# reaches Tide declarations through the C# `tide unity` already generates for them, and the lowering names them as they are.
+- Not in the final version, each still written in `.tide` beside the C#: generics' Tide-only constraints (`V has float3 normal`, `V { }` of a type parameter), `mut` query bindings of local fields, audio declarations, build code, JSON, the server's store, local workers, shards, mods (`virtual`/`override`), dev tools.
 - Godot: its C# could use the same front end; GDScript's dynamic typing doesn't fit a language that specializes everything at compile time (typed GDScript only, not planned).
 
 ## Experiments (2026-12-01, Unity 6000.6.0f1)
