@@ -1,5 +1,6 @@
 // docs/examples/render2d.tide, written in C#. Render2D's types come from tide.txt (`tide-cs --tide`); with
-// `using Render2D = Tide.Game.Render2D;` they're named as Tide names them, `Render2D.Material`.
+// `using Render2D = Tide.Game.Render2D;` they're named as Tide names them, `Render2D.Material`. Its generated C is the
+// original's but for a float written `0.1f` where the original writes `0.10f`.
 
 using Tide;
 using Unity.Mathematics;
@@ -109,7 +110,7 @@ public static class LanternGarden
         gi.distance = 6;
     }
 
-    [View, Before(Render2D.Stages.Prepare), With(typeof(MovingLight))]
+    [View, Before(Render2D.Stages.Prepare), With(typeof(MovingLight), Local = true)]
     static void MoveLamp([Local] ref Transform transform, in Controls controls)
     {
         transform.localPosition = new float3(-1.8f + Math.Sin(controls.phase) * 1.7f, Math.Cos(controls.phase) * 2.0f, 4.5f);

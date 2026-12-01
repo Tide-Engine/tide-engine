@@ -1,5 +1,7 @@
 // docs/examples/render3d.tide, written in C#. Render3D's types come from tide.txt (`tide-cs --tide`); with
-// `using Render3D = Tide.Game.Render3D;` they're named as Tide names them.
+// `using Render3D = Tide.Game.Render3D;` they're named as Tide names them. Its generated C is the original's but for
+// one spawn's fields in another order: Tide numbers components in the order they're declared, which the lowering
+// writes after the code. `material.shader = new Render3D.Lit { surface = Striped }` is a configured stage's struct.
 
 using Tide;
 using Unity.Mathematics;
@@ -103,7 +105,7 @@ public static class Showcase
         bands.configured = true;
     }
 
-    [View, Before(Render3D.Stages.Prepare), With(typeof(Sun))]
+    [View, Before(Render3D.Stages.Prepare), With(typeof(Sun), Local = true)]
     static void ConfigureSun([Local] ref Render3D.DirectionalLight light, in Controls controls)
     {
         light.radiance = new float3(controls.sunlight);

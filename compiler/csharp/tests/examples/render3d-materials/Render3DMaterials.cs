@@ -1,5 +1,7 @@
 // docs/examples/render3d-materials.tide, written in C#. Render3D's types come from tide.txt (`tide-cs --tide`); with
-// `using Render3D = Tide.Game.Render3D;` they're named as Tide names them.
+// `using Render3D = Tide.Game.Render3D;` they're named as Tide names them. Its generated C is the original's but for
+// its lambdas' identities, which Tide hashes from where they're written (with them numbered instead, the same), and a
+// float written `0.3f` for `0.30f`.
 
 using Tide;
 using Unity.Mathematics;

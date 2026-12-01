@@ -1,6 +1,7 @@
 // docs/examples/render3d-effects.tide, written in C#. Render3D's types come from tide.txt (`tide-cs --tide`); with
 // `using Render3D = Tide.Game.Render3D;` they're named as Tide names them. The ribbon's clip is named by a contract
-// (RibbonParts), as C# can't read the model's file.
+// (RibbonParts), as C# can't read the model's file. Its generated C is the original's but for that contract and its
+// lambdas' identities, which Tide hashes from where they're written (with them numbered instead, the same).
 
 using Tide;
 using Unity.Mathematics;
@@ -131,8 +132,7 @@ public static class Effects3D
     static void Tint(in Vertex vertex, out Color color, Texture source, in TintSettings settings)
     {
         Color sample = source.Sample(vertex.uv);
-        float3 tinted = new float3(sample.r, sample.g, sample.b) * settings.multiplier;
-        color = new Color(tinted.x, tinted.y, tinted.z, 1);
+        color = Colors.Of(new float3(sample.r, sample.g, sample.b) * settings.multiplier, 1);
     }
 
     static bool ApplyTint(Texture source, RenderTarget destination, float3 multiplier)
