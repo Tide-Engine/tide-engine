@@ -38,6 +38,11 @@ const generic_form *generic_form_named(str name);
 extern const generic_form generic_optional;
 extern const generic_form generic_fails;
 
+// The built-in types' names in their table's order, for tidec --csharp-api: the one at `index`, or NULL past the
+// last; and the forms that take types in <>, the same way.
+const char *builtin_type_at(int index, type_kind *kind);
+const generic_form *generic_form_at(int index);
+
 // Offers every built-in type name to a "did you mean" suggestion.
 void suggest_builtin_types(suggestion *s);
 

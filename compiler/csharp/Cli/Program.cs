@@ -1,7 +1,8 @@
 // tide-cs: lowers a game's C# to Tide.
 //   tide-cs <file.cs or folder>... [-o <out.tide>] [--expect <expected.tide>]
-// The C# compiles as Unity compiles it (C# 9) against Tide's API (and stand-ins for UnityEngine). C#'s own errors
-// come first; then the lowering's. With --expect, the Tide written is compared with a file and the difference shown.
+// The C# compiles as Unity compiles it (C# 9) against Tide's API (and stand-ins for UnityEngine and Unity.Mathematics).
+// C#'s own errors come first; then the lowering's. With --expect, the Tide written is compared with a file and the
+// difference shown.
 
 using System;
 using System.Collections.Generic;
@@ -130,7 +131,7 @@ static class Program
         return ok ? 0 : 1;
     }
 
-    // The runtime's own assemblies, and Tide's API and the UnityEngine stand-ins beside this program.
+    // The runtime's own assemblies, and Tide's API and the UnityEngine and Unity.Mathematics stand-ins beside this program.
     static IEnumerable<MetadataReference> References()
     {
         var platform = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")).Split(Path.PathSeparator);
@@ -139,5 +140,6 @@ static class Program
         var here = AppContext.BaseDirectory;
         yield return MetadataReference.CreateFromFile(Path.Combine(here, "Tide.Api.dll"));
         yield return MetadataReference.CreateFromFile(Path.Combine(here, "UnityEngine.CoreModule.dll"));
+        yield return MetadataReference.CreateFromFile(Path.Combine(here, "Unity.Mathematics.dll"));
     }
 }

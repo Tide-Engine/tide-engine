@@ -550,6 +550,12 @@ add_test(NAME tidec_command_schema
     COMMAND "${CMAKE_COMMAND}" "-DTIDEC=${TIDEC_PATH}"
         "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/command_schema"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/command_schema.cmake")
+# The C# front end's API of Tide's built-ins, checked in, is what tidec writes now
+add_test(NAME tidec_csharp_api
+    COMMAND "${CMAKE_COMMAND}" "-DTIDEC=${TIDEC_PATH}"
+        "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/csharp_api/Tide.Builtins.g.cs"
+        "-DCHECKED_IN=${PROJECT_SOURCE_DIR}/unity/com.tide.unity/Runtime/Api/Tide.Builtins.g.cs"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/csharp_api.cmake")
 add_test(NAME tidec_map_layout
     COMMAND "${CMAKE_COMMAND}" "-DTIDEC=${TIDEC_PATH}"
         "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/map_layout"

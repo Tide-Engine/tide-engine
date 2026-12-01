@@ -96,6 +96,19 @@ bool builtin_type_named(const str name, type *out)
     return false;
 }
 
+const char *builtin_type_at(const int index, type_kind *kind)
+{
+    if (index < 0 || (size_t)index >= BUILTIN_COUNT) return NULL;
+    *kind = builtins[index].kind;
+    return builtins[index].name;
+}
+
+const generic_form *generic_form_at(const int index)
+{
+    if (index < 0 || (size_t)index >= sizeof generic_forms / sizeof generic_forms[0]) return NULL;
+    return &generic_forms[index];
+}
+
 void suggest_builtin_types(suggestion *s)
 {
     for (size_t i = 0; i < BUILTIN_COUNT; i++) suggest_consider_c(s, builtins[i].name);
