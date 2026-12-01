@@ -197,6 +197,15 @@ namespace Tide
     public struct FragShader<TVertex> { }
     public struct ComputeShader { }
 
+    // ---- Blocks as scopes ----
+
+    // A call that takes a block, written as a C# scope: `using (GUILayout.Area(Anchor.UpperLeft)) { ... }` is Tide's
+    // `GUILayout.Area(Anchor.UpperLeft) { ... }`. A lambda can't use a `ref` parameter; a scope's body can.
+    public readonly struct Scope : IDisposable
+    {
+        public void Dispose() { }
+    }
+
     // ---- Results: `fails`, `try`, `??`, `is`, `!` ----
 
     public readonly struct Failure<E>

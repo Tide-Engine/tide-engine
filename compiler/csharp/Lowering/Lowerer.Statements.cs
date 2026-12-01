@@ -100,8 +100,20 @@ namespace Tide.CSharp
                 case LocalFunctionStatementSyntax lf:
                     Report(lf.Identifier, "TCS0112", $"`{lf.Identifier.Text}` is a local function, which Tide doesn't have: make it a static method of the class");
                     break;
+                case UsingStatementSyntax u when u.Expression is InvocationExpressionSyntax scope && model.GetTypeInfo(scope).Type is INamedTypeSymbol t && IsTide(t, "Scope"):
+                    // using (GUILayout.Area(Anchor.UpperLeft)) { ... } is GUILayout.Area(Anchor.UpperLeft) { ... }
+                    Line(depth, Expression(scope));
+                    if (u.Statement is BlockSyntax body)
+                        Statement(body, depth);
+                    else
+                    {
+                        Line(depth, "{");
+                        Statement(u.Statement, depth + 1);
+                        Line(depth, "}");
+                    }
+                    break;
                 case UsingStatementSyntax u:
-                    Report(u.UsingKeyword, "TCS0113", "`using` disposes .NET objects, which Tide code has none of");
+                    Report(u.UsingKeyword, "TCS0113", "`using` disposes .NET objects, which Tide code has none of; a call that takes a block is written `using (GUILayout.Area(...)) { ... }`");
                     break;
                 case LockStatementSyntax l:
                     Report(l.LockKeyword, "TCS0114", "`lock` guards .NET threads; Tide decides what runs at once from what code reads and writes, so nothing is locked");
