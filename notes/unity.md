@@ -1,3 +1,23 @@
+## The defaults weaver and newer C# (2026-12-01)
+
+For the C# front end (notes/csharp-front-end.md, The defaults weaver, which has the rest): the package gives plain C#
+values Tide's defaults at compile time. Picks mine (Provisional).
+
+- **A dependency:** `com.unity.nuget.mono-cecil` 1.11.6 in `package.json`, for `Editor/CodeGen/`, the Editor-only
+  assembly `Unity.Tide.CodeGen` (its name is what gets an `ILPostProcessor` Unity's compilation pipeline types). It
+  weaves only assemblies that reach `Tide.Api`; the package's own (`Tide.Runtime`, `Tide.Editor`, `Tide.Game`) don't,
+  and come out untouched. The Sample's lock has the dependency (mono-cecil at depth 1, where it was 3 through Burst),
+  and its manifest Unity.Mathematics 1.4.0 (built in), so its `DefaultsTests` cover Unity.Mathematics' vectors.
+- **Project Settings > Tide > Newer C# (C# 12)** (`TideNewerCSharp`, `TideSettings.newerCSharp`, off by default): adds
+  `-langversion:12` with a comment line to a `csc.rsp` in `Assets` and beside each assembly definition in Assets whose
+  assembly references Tide.Api, and takes those lines away when turned off; a `csc.rsp` setting its own version is
+  left alone. Never added otherwise; assemblies made later are listed on the page with a button. README, Requirements.
+- **Tests:** the Sample's EditMode `DefaultsTests` (5) and the code they run in `Assets/Tests/Defaults/`, under
+  `UNITY_INCLUDE_TESTS`. Run in a scratch copy of the Sample (builds off): 5 of 5; of the whole EditMode run's six
+  failures, five wait for a tide build and one lays out under `-nographics` in an assembly nothing woven touches. A
+  Windows IL2CPP player of the same checks (a scratch project, managed stripping High) passes. Not run: the Sample's PlayMode (no runtime code
+  changed), its own players (their build runs tide, which isn't built here), WebGL, Android, iOS.
+
 ## iOS players (2026-11-19)
 
 The owner asked for a Unity iOS player of a Tide game, proven as far as it can be without a Mac: "i dont have a mac

@@ -1,0 +1,25 @@
+{
+    "name": "Tide.Sample.Defaults",
+    "rootNamespace": "Tide.Sample.Defaults",
+    "references": [
+        "Tide.Api",
+        "Unity.Mathematics"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.mathematics",
+            "expression": "1.0.0",
+            "define": "TIDE_MATHEMATICS"
+        }
+    ],
+    "noEngineReferences": false
+}

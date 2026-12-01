@@ -13,6 +13,9 @@ namespace Tide.Editor
         [Tooltip("Build the game whenever its files change, while the editor is open.")]
         public bool buildWhileEditing = true;
 
+        [Tooltip("The game's C# is compiled as C# 12 (TideNewerCSharp): Unity's supported version is C# 9.")]
+        public bool newerCSharp;
+
         public void Save()
         {
             Save(true);
@@ -34,7 +37,7 @@ namespace Tide.Editor
         [SettingsProvider]
         static SettingsProvider Create()
         {
-            return new TideSettingsProvider { keywords = new[] { "Tide", "netcode", "tide command" } };
+            return new TideSettingsProvider { keywords = new[] { "Tide", "netcode", "tide command", "C#", "language version", "csc.rsp" } };
         }
 
         public override void OnGUI(string searchContext)
@@ -51,6 +54,7 @@ namespace Tide.Editor
             TideShapes.Always = EditorGUILayout.Toggle(new GUIContent("Always Show Tide Shapes",
                 "Draw every Tide physics shape in the Scene view, fainter where nothing of its GameObject is selected. Off, a shape is drawn "
                 + "while its GameObject or one above it is selected, as Unity's colliders are."), TideShapes.Always);
+            TideNewerCSharp.OnGUI(settings);
             EditorGUILayout.Space();
             if (GUILayout.Button("Manage Tide versions...")) TideVersionsWindow.Open();
             var tide = TideToolchain.Find(out var where, false);
