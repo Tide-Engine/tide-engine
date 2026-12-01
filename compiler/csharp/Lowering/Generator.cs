@@ -1,0 +1,121 @@
+// What game C# calls that Tide declares: a command's call (`Rename("Ada")`, `entity.Rename("Ada")`) and a shader's
+// handle for a draw (`TideShaders.Stripes`). Written into the compilation as C#, per namespace, so the C# compiler
+// checks the calls; the lowering turns them into Tide's own. In Unity, a command's call from plain C# submits it.
+
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace Tide.CSharp
+{
+    [Generator(LanguageNames.CSharp)]
+    public sealed class Generator : IIncrementalGenerator
+    {
+        public void Initialize(IncrementalGeneratorInitializationContext context)
+        {
+            var methods = context.SyntaxProvider.CreateSyntaxProvider(
+                    static (node, _) => node is MethodDeclarationSyntax m && m.AttributeLists.Count > 0,
+                    static (ctx, _) => ctx.SemanticModel.GetDeclaredSymbol((MethodDeclarationSyntax)ctx.Node) as IMethodSymbol)
+                .Where(static m => m != null && m.IsStatic && Kind(m) != null);
+            context.RegisterSourceOutput(methods.Collect(), static (output, all) => Write(output, all));
+        }
+
+        static string Kind(IMethodSymbol m)
+        {
+            foreach (var a in m.GetAttributes())
+            {
+                if (a.AttributeClass?.ContainingNamespace?.ToDisplayString() != "Tide")
+                    continue;
+                switch (a.AttributeClass.Name)
+                {
+                    case "CommandAttribute": return "command";
+                    case "VertAttribute": return "vert";
+                    case "FragAttribute": return "frag";
+                    case "ComputeAttribute": return "compute";
+                }
+            }
+            return null;
+        }
+
+        static void Write(SourceProductionContext output, IEnumerable<IMethodSymbol> methods)
+        {
+            foreach (var group in methods.GroupBy(m => m.ContainingNamespace.IsGlobalNamespace ? "" : m.ContainingNamespace.ToDisplayString()))
+            {
+                var text = new StringBuilder();
+                text.Append("// Written by Tide from the game's [Command], [Vert], [Frag] and [Compute] methods. Don't edit.\n");
+                text.Append("#pragma warning disable\n");
+                if (group.Key.Length > 0)
+                    text.Append("namespace ").Append(group.Key).Append("\n{\n");
+
+                var commands = group.Where(m => Kind(m) == "command").ToList();
+                if (commands.Count > 0)
+                {
+                    text.Append("public static partial class TideCommands\n{\n");
+                    foreach (var command in commands)
+                    {
+                        var payload = command.Parameters.Where(IsPayload).ToList();
+                        string parameters = string.Join(", ", payload.Select(p => p.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) + " " + Escape(p.Name) + Default(p)));
+                        string values = payload.Count == 0 ? "new object[0]" : "new object[] { " + string.Join(", ", payload.Select(p => Escape(p.Name))) + " }";
+                        text.Append("    /// <summary>Calls the command `").Append(command.Name).Append("`: from local code it's submitted, from match code queued for the tick's end.</summary>\n");
+                        text.Append("    public static void ").Append(command.Name).Append('(').Append(parameters).Append(") => global::Tide.Commands.Submit(\"")
+                            .Append(command.Name).Append("\", null, ").Append(values).Append(");\n");
+                        text.Append("    public static void ").Append(command.Name).Append("(this global::Tide.Entity entity").Append(parameters.Length > 0 ? ", " + parameters : "")
+                            .Append(") => global::Tide.Commands.Submit(\"").Append(command.Name).Append("\", entity, ").Append(values).Append(");\n");
+                    }
+                    text.Append("}\n");
+                }
+
+                var shaders = group.Where(m => Kind(m) != "command").ToList();
+                if (shaders.Count > 0)
+                {
+                    text.Append("public static partial class TideShaders\n{\n");
+                    foreach (var shader in shaders)
+                    {
+                        string kind = Kind(shader);
+                        string handle = kind == "compute" ? "global::Tide.ComputeShader"
+                            : (kind == "vert" ? "global::Tide.VertShader<" : "global::Tide.FragShader<")
+                              + (shader.Parameters.FirstOrDefault()?.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) ?? "object") + ">";
+                        text.Append("    /// <summary>The ").Append(kind).Append(" `").Append(shader.Name).Append("`, to hand a draw.</summary>\n");
+                        text.Append("    public static ").Append(handle).Append(' ').Append(shader.Name).Append(" => default;\n");
+                    }
+                    text.Append("}\n");
+                }
+
+                if (group.Key.Length > 0)
+                    text.Append("}\n");
+                output.AddSource("Tide." + (group.Key.Length == 0 ? "Global" : group.Key) + ".g.cs", text.ToString());
+            }
+        }
+
+        // What a call passes: everything but what the match hands the command's code.
+        static bool IsPayload(IParameterSymbol p)
+        {
+            if (p.GetAttributes().Any(a => a.AttributeClass?.Name == "SenderAttribute"))
+                return false;
+            var type = p.Type as INamedTypeSymbol;
+            if (type == null)
+                return true;
+            if (type.ContainingNamespace?.ToDisplayString() == "Tide" && (type.Name == "Entity" || type.Name == "World" || type.Name == "Query"))
+                return false;
+            if (type.AllInterfaces.Any(i => i.ContainingNamespace?.ToDisplayString() == "Tide" && (i.Name == "IComponent" || i.Name == "ISingleton" || i.Name == "IInput" || i.Name == "IScene")))
+                return false;
+            // Tide's own singletons and devices (Time, Session, Devices) aren't sent either.
+            if (type.ContainingNamespace?.ToDisplayString() == "Tide" && type.DeclaringSyntaxReferences.Length == 0 && type.IsValueType && type.Name != "PlayerID")
+                return false;
+            return true;
+        }
+
+        static string Default(IParameterSymbol p)
+        {
+            if (!p.HasExplicitDefaultValue)
+                return "";
+            var syntax = p.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() as ParameterSyntax;
+            return syntax?.Default != null ? " " + syntax.Default : "";
+        }
+
+        static string Escape(string name) => SyntaxFacts.GetKeywordKind(name) != SyntaxKind.None ? "@" + name : name;
+    }
+}

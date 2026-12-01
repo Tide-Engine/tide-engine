@@ -1,0 +1,34 @@
+namespace Lobby
+{
+    component Name
+    {
+        string value;
+        PlayerID owner;
+    }
+
+    scene Main { }
+
+    event(Spawned) Setup(with Main)
+    {
+        Spawn(Name { value = "nobody" }, Owner);
+    }
+
+    command(string name) Rename(mut Name mine, PlayerID sender)
+    {
+        if (sender != mine.owner) return;
+        if (name.length == 0 || name.length > 32) return;
+        mine.value = name;
+    }
+
+    command(int loudness = 3) Shout(PlayerID sender)
+    {
+        Debug.Log($"shout {loudness}");
+    }
+
+    view Menu(Name name, with ownership)
+    {
+        if (name.value.length == 0) Rename("Ada");
+        if (name.value == "x") this.Rename("Bo");
+        Shout();
+    }
+}

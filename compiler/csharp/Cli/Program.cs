@@ -15,6 +15,40 @@ static class Program
 {
     static int Main(string[] args)
     {
+        // tide-cs --tests <folder> [--tidec <tidec>]: each folder in it is a test. One with a `<name>.tide.expected`
+        // lowers to exactly that (and compiles with tidec, when given); any other expects the errors its
+        // `// expect: <ID>` comments name.
+        if (args.Length >= 2 && args[0] == "--tests")
+        {
+            string compiler = args.Length >= 4 && args[2] == "--tidec" ? args[3] : null;
+            int failed = 0, run = 0;
+            foreach (var dir in Directory.GetDirectories(args[1]).OrderBy(d => d, StringComparer.Ordinal))
+            {
+                var expected = Directory.GetFiles(dir, "*.tide.expected").FirstOrDefault();
+                var testArgs = new List<string> { dir };
+                if (expected != null)
+                {
+                    testArgs.AddRange(new[] { "--expect", expected });
+                    if (compiler != null)
+                        testArgs.AddRange(new[] { "--tidec", compiler });
+                }
+                else
+                {
+                    testArgs.Add("--expect-errors");
+                }
+                var saved = Console.Out;
+                Console.SetOut(TextWriter.Null);
+                int code = Main(testArgs.ToArray());
+                Console.SetOut(saved);
+                run++;
+                Console.WriteLine((code == 0 ? "ok     " : "FAILED ") + Path.GetFileName(dir));
+                if (code != 0)
+                    failed++;
+            }
+            Console.WriteLine($"{run - failed} of {run} passed");
+            return failed == 0 ? 0 : 1;
+        }
+
         var sources = new List<string>();
         string output = null, expect = null, tidec = null;
         bool expectErrors = false, update = false;
@@ -48,8 +82,12 @@ static class Program
 
         var parse = new CSharpParseOptions(LanguageVersion.CSharp9);
         var trees = sources.Select(path => CSharpSyntaxTree.ParseText(File.ReadAllText(path), parse, path)).ToList();
-        var compilation = CSharpCompilation.Create("Game", trees, References(),
+        Compilation compilation = CSharpCompilation.Create("Game", trees, References(),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Disable));
+
+        // Commands' calls and shaders' handles, as Unity's compile writes them with the same generator.
+        CSharpGeneratorDriver.Create(new Generator().AsSourceGenerator()).WithUpdatedParseOptions(parse)
+            .RunGeneratorsAndUpdateCompilation(compilation, out compilation, out _);
 
         var errors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
         if (errors.Count > 0)

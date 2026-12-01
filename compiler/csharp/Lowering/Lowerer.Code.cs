@@ -231,6 +231,11 @@ namespace Tide.CSharp
         {
             Begin(syntax, "command");
             entityParameter = method.Parameters.FirstOrDefault(p => IsTide(p.Type, "Entity"));
+            if (!method.Parameters.Any(p => Has(p, "Sender")))
+            {
+                Report(syntax.Identifier, "TCS0036", $"`{method.Name}` doesn't take the player who sent it. A command comes from a player, who may not be allowed to do it: add `[Sender] PlayerID sender` and check it before acting");
+                return;
+            }
             var payload = new List<string>();
             var bindings = new List<string>();
             foreach (var p in method.Parameters.Where(p => !Same(p, entityParameter)))

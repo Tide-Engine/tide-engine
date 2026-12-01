@@ -56,6 +56,9 @@ public static class Mistakes
         System.Console.WriteLine(health.value); // expect: TCS0200
     }
 
+    [Command]
+    static void Quiet(int level) { } // expect: TCS0036
+
     [With(typeof(Health))]
     static float Helper(float x) => x; // expect: TCS0009
 }

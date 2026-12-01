@@ -176,6 +176,27 @@ namespace Tide
         public static void For<T>(List<T> items, Action<int> step, int by = 1, int offset = 0) { }
     }
 
+    // ---- Commands and shaders: what the generated TideCommands and TideShaders hand out ----
+
+    // Where a command called from plain C# goes. Lowered code never runs this: Tide calls the command itself.
+    // The Unity integration sets `Sink` to submit to the running match.
+    public static class Commands
+    {
+        public static Action<string, Entity?, object[]> Sink;
+
+        public static void Submit(string command, Entity? entity, object[] values)
+        {
+            if (Sink == null)
+                throw new InvalidOperationException($"No match to submit `{command}` to");
+            Sink(command, entity, values);
+        }
+    }
+
+    // A vert, a frag or a compute shader, named for a draw: `TideShaders.Stripes`.
+    public struct VertShader<TVertex> { }
+    public struct FragShader<TVertex> { }
+    public struct ComputeShader { }
+
     // ---- Results: `fails`, `try`, `??`, `is`, `!` ----
 
     public readonly struct Failure<E>
