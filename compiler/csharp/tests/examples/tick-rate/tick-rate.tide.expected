@@ -1,0 +1,40 @@
+settings
+{
+    title = "Tick rate";
+    tickRate = 5;
+    maxPlayers = 1;
+}
+
+component Mover
+{
+    float angle;
+    float2 position;
+    [Snap] float2 stepped;
+}
+
+scene Main { }
+
+event(Spawned) Setup(with Main)
+{
+    Spawn(Mover { position = float2(1.3, 0), stepped = float2(1.3, 0) });
+}
+
+system Orbit(mut Mover mover, Time time)
+{
+    mover.angle += time.dt * 1.6;
+    mover.position = float2(Math.Cos(mover.angle), Math.Sin(mover.angle)) * 1.3;
+    mover.stepped = mover.position;
+}
+
+view Show(Mover mover, Time time)
+{
+    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.SetCamera(float2(0, -0.1), 2.2);
+    Draw.WireCircle(float2(0), 1.3, 0.02, Color(0.24, 0.25, 0.27));
+    Draw.Circle(mover.stepped, 0.2, Color(0.18, 0.83, 0.75));
+    Draw.Circle(mover.position, 0.14, Color(0.98, 0.75, 0.14));
+    Draw.SetScreen();
+    Draw.Text($"tick {time.tick}, at {time.tickRate} ticks a second", float2(16, 14), 18, Color(1, 1, 1, 1));
+    Draw.Text("float2 position: blended", float2(16, Screen.height - 50), 14, Color(0.98, 0.75, 0.14));
+    Draw.Text("[Snap] float2 stepped: as the tick left it", float2(16, Screen.height - 30), 14, Color(0.18, 0.83, 0.75));
+}

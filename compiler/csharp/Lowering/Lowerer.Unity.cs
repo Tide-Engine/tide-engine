@@ -107,6 +107,8 @@ namespace Tide.CSharp
             }
             if (type == "Color" && !symbol.IsStatic && (name == "r" || name == "g" || name == "b" || name == "a"))
                 return receiver() + "." + name;
+            if (type == "Rect" && !symbol.IsStatic && (name is "x" or "y" or "width" or "height" or "position" or "size" or "center"))
+                return receiver() + "." + name;
             if (type == "Quaternion" && name == "identity")
                 return "quaternion.identity";
             if (type == "Mathf")
@@ -207,6 +209,8 @@ namespace Tide.CSharp
                         case "AngleAxis": return "quaternion.AxisAngle(Math.Normalize(" + args[1] + "), " + args[0] + " * 0.017453292)";
                     }
                     break;
+                case "Rect" when name == "Contains" && !method.IsStatic:
+                    return Expression(((MemberAccessExpressionSyntax)call.Expression).Expression) + ".Contains(" + all + ")";
                 case "Debug":
                     if (name == "Log" && args.Count == 1)
                     {

@@ -44,7 +44,7 @@ namespace Tide.CSharp
                 case IdentifierNameSyntax id:
                     return Identifier(id);
                 case GenericNameSyntax g:
-                    return g.Identifier.Text + TypeArguments(g, g);
+                    return g.Identifier.ValueText + TypeArguments(g, g);
                 case MemberAccessExpressionSyntax m:
                     return MemberAccess(m);
                 case InvocationExpressionSyntax call:
@@ -90,7 +90,7 @@ namespace Tide.CSharp
                     Report(a, "TCS0134", "A Tide array is a field with its length in its type (`[Length(8)] public int[] lanes`); for a list of any length, `new List<T> { ... }`");
                     return "default";
                 case DeclarationExpressionSyntax d when d.Designation is SingleVariableDesignationSyntax single:
-                    return (d.Type.IsVar ? "var" : TypeName(model.GetTypeInfo(d.Type).Type, d)) + " " + single.Identifier.Text;
+                    return (d.Type.IsVar ? "var" : TypeName(model.GetTypeInfo(d.Type).Type, d)) + " " + single.Identifier.ValueText;
                 case DeclarationExpressionSyntax d when d.Designation is DiscardDesignationSyntax:
                     return "_";
                 case RangeExpressionSyntax r:
@@ -178,7 +178,7 @@ namespace Tide.CSharp
                     Reach(t);
                     return Reference(t);
             }
-            return id.Identifier.Text;
+            return id.Identifier.ValueText;
         }
 
         string MemberAccess(MemberAccessExpressionSyntax m)
@@ -196,7 +196,7 @@ namespace Tide.CSharp
                 return library;
             // `this.x` in a struct's method is x: Tide's methods see their fields by name.
             if (m.Expression is ThisExpressionSyntax)
-                return m.Name.Identifier.Text;
+                return m.Name.Identifier.ValueText;
             switch (symbol)
             {
                 case IFieldSymbol f when f.ContainingType?.TypeKind == TypeKind.Enum:
@@ -215,14 +215,14 @@ namespace Tide.CSharp
                     Reach(method);
                     return Reference(method);
             }
-            return Expression(m.Expression) + "." + m.Name.Identifier.Text;
+            return Expression(m.Expression) + "." + m.Name.Identifier.ValueText;
         }
 
         // ---- Calls ----
 
         string Invocation(InvocationExpressionSyntax call)
         {
-            if (call.Expression is IdentifierNameSyntax nameof && nameof.Identifier.Text == "nameof" && model.GetSymbolInfo(call).Symbol == null)
+            if (call.Expression is IdentifierNameSyntax nameof && nameof.Identifier.ValueText == "nameof" && model.GetSymbolInfo(call).Symbol == null)
                 return Quote(call.ArgumentList.Arguments[0].Expression.ToString().Split('.').Last());
             if (!(model.GetSymbolInfo(call).Symbol is IMethodSymbol method))
             {
@@ -285,7 +285,7 @@ namespace Tide.CSharp
 
         string Argument(ArgumentSyntax a)
         {
-            string name = a.NameColon != null ? a.NameColon.Name.Identifier.Text + ": " : "";
+            string name = a.NameColon != null ? a.NameColon.Name.Identifier.ValueText + ": " : "";
             if (a.RefKindKeyword.IsKind(SyntaxKind.OutKeyword))
                 return name + "out " + Expression(a.Expression);
             return name + Expression(a.Expression);
@@ -326,7 +326,7 @@ namespace Tide.CSharp
             foreach (var init in inits)
             {
                 if (init is AssignmentExpressionSyntax a && a.Left is IdentifierNameSyntax field)
-                    fields.Add(field.Identifier.Text + " = " + Expression(a.Right));
+                    fields.Add(field.Identifier.ValueText + " = " + Expression(a.Right));
                 else
                     Report(init, "TCS0142", "Set fields by name here: `field = value`");
             }
@@ -442,7 +442,7 @@ namespace Tide.CSharp
                 case ConstantPatternSyntax constant:
                     return value + " == " + Expression(constant.Expression);
                 case DeclarationPatternSyntax declaration when declaration.Designation is SingleVariableDesignationSyntax single:
-                    return value + " is " + TypeName(model.GetTypeInfo(declaration.Type).Type, declaration) + " " + single.Identifier.Text;
+                    return value + " is " + TypeName(model.GetTypeInfo(declaration.Type).Type, declaration) + " " + single.Identifier.ValueText;
                 case TypePatternSyntax type:
                     return value + " is " + TypeName(model.GetTypeInfo(type.Type).Type, type);
             }

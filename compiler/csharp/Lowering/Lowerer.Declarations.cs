@@ -17,7 +17,7 @@ namespace Tide.CSharp
         // Attributes the C# spelling uses to say what something is: they're lowered into Tide's own words, not copied.
         static readonly HashSet<string> Spelling = new HashSet<string>(StringComparer.Ordinal)
         {
-            "SystemAttribute", "OnAttribute", "ViewAttribute", "CommandAttribute", "VertAttribute", "FragAttribute", "ComputeAttribute",
+            "SystemAttribute", "OnAttribute", "ViewAttribute", "CommandAttribute", "VertAttribute", "FragAttribute", "ComputeAttribute", "AudioAttribute",
             "WithAttribute", "WithoutAttribute", "WithOwnershipAttribute", "WithoutOwnershipAttribute", "DefaultAttribute",
             "LocalAttribute", "VerifiedAttribute", "PreviousAttribute", "SenderAttribute", "SettingsAttribute", "AssetAttribute",
             "LengthAttribute",
@@ -175,6 +175,8 @@ namespace Tide.CSharp
                 Report(at, "TCS0007", $"`{member.Name}` is a list: its default lists its elements, [Default(new[] {{ ... }})]");
                 return "[]";
             }
+            if ((IsTide(fieldType, "Grid2") || IsTide(fieldType, "Grid3")) && args.Length == 1 && args[0].Kind == TypedConstantKind.Array)
+                return fieldType.Name + "(" + string.Join(", ", args[0].Values.Select(v => Convert.ToInt32(v.Value, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture))) + ")";
             var values = args.Length == 1 && args[0].Kind == TypedConstantKind.Array
                 ? args[0].Values.Select(v => v.Value).ToList()
                 : args.Select(v => v.Value).ToList();
@@ -312,7 +314,7 @@ namespace Tide.CSharp
             Line(0, "enum " + symbol.Name + backing);
             Line(0, "{");
             foreach (var member in syntax.Members)
-                Line(1, member.Identifier.Text + (member.EqualsValue != null ? " = " + Expression(member.EqualsValue.Value) : "") + ",");
+                Line(1, member.Identifier.ValueText + (member.EqualsValue != null ? " = " + Expression(member.EqualsValue.Value) : "") + ",");
             Line(0, "}");
         }
 

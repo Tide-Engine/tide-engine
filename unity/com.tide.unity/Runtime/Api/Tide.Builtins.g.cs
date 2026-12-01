@@ -1390,7 +1390,7 @@ namespace Tide
     /// <summary>
     /// An entity of the local world, which only local code can hold.
     /// </summary>
-    public struct LocalEntity
+    public partial struct LocalEntity
     {
         /// <summary>
         /// Destroys the entity and its descendants at the end of the frame.
@@ -1406,7 +1406,7 @@ namespace Tide
     /// <summary>
     /// A local reference to pixels: an asset's, a render target's color image, or a grid of colors.
     /// </summary>
-    public struct Texture
+    public partial struct Texture
     {
         /// <summary>
         /// A grid of colors is a texture where one goes.
@@ -1443,7 +1443,7 @@ namespace Tide
     /// <summary>
     /// A local reference to a render target's depth, which a frag or vert reads.
     /// </summary>
-    public struct DepthTexture
+    public partial struct DepthTexture
     {
         /// <summary>
         /// Its width and height in physical pixels.
@@ -1464,7 +1464,7 @@ namespace Tide
     /// <summary>
     /// Six images a frag or vert reads by a direction: an asset's, or one drawn into.
     /// </summary>
-    public struct Cubemap
+    public partial struct Cubemap
     {
         /// <summary>
         /// A cube drawn into, <c>size</c> pixels a side.
@@ -1505,7 +1505,7 @@ namespace Tide
     /// <summary>
     /// Layers of images a frag or vert reads by a uv and a layer.
     /// </summary>
-    public struct TextureArray
+    public partial struct TextureArray
     {
         /// <summary>
         /// Layers drawn into, each <c>width</c> by <c>height</c>.
@@ -1556,7 +1556,7 @@ namespace Tide
     /// <summary>
     /// A volume of this machine's, sampled continuously on all three axes.
     /// </summary>
-    public struct Texture3D
+    public partial struct Texture3D
     {
         /// <summary>
         /// A volume of <c>size</c> cells.
@@ -1587,7 +1587,7 @@ namespace Tide
     /// <summary>
     /// A TextureArray's depth, each layer's, which a frag or vert reads.
     /// </summary>
-    public struct DepthTextureArray
+    public partial struct DepthTextureArray
     {
         /// <summary>
         /// How far the nearest thing drawn at <c>uv</c> is in layer <c>layer</c>, from 0 to 1.
@@ -1604,7 +1604,7 @@ namespace Tide
     /// A local drawing destination: <c>RenderTarget(width, height)</c>, or <c>Draw.window</c> for the window. Every
     /// <c>Draw</c> call is a target's too, drawing into it: <c>target.Circle(...)</c>.
     /// </summary>
-    public struct RenderTarget
+    public partial struct RenderTarget
     {
         /// <summary>
         /// Fills the whole screen, or what the clip leaves of it, and clears depth and stencil. No blend, tint or
@@ -2991,7 +2991,7 @@ namespace Tide
     /// <summary>
     /// A sound of the game's pack, this machine's to play.
     /// </summary>
-    public struct Clip
+    public partial struct Clip
     {
         /// <summary>
         /// No clip, which is a <c>Clip</c>'s default: a <c>Sound</c> with it plays nothing, or, with an <c>effect</c>,
@@ -3011,7 +3011,7 @@ namespace Tide
     /// <summary>
     /// A font text is drawn in, this machine's: <c>Font.Regular</c>, <c>Font.Bold</c>, an asset's, or a decoded one.
     /// </summary>
-    public struct Font
+    public partial struct Font
     {
         /// <summary>
         /// The engine's font, its regular weight: what text is in where nothing says another, a <c>Font</c>'s default.
@@ -3028,14 +3028,14 @@ namespace Tide
     /// <summary>
     /// A C library's state the world keeps as pages: a match singleton's field, which only C reads.
     /// </summary>
-    public struct Resident
+    public partial struct Resident
     {
     }
 
     /// <summary>
     /// A cube of depth's six faces, which a frag or vert reads by a direction.
     /// </summary>
-    public struct DepthCubemap
+    public partial struct DepthCubemap
     {
         /// <summary>
         /// How far the nearest thing drawn towards <c>direction</c> is, from 0 to 1.
@@ -3058,7 +3058,7 @@ namespace Tide
     /// <summary>
     /// A named model asset's identity, resolved without ownership on <c>Value</c>.
     /// </summary>
-    public struct Asset<T>
+    public partial struct Asset<T>
     {
         /// <summary>
         /// The model the asset names.
@@ -3070,7 +3070,7 @@ namespace Tide
     /// A grid of cells in 2D, its size fixed or open on each axis: <c>cells[x, y]</c>, <c>cells.size</c>. A grid of
     /// colors or floats is a texture too.
     /// </summary>
-    public struct Grid2<T> where T : struct
+    public partial struct Grid2<T> where T : struct
     {
         /// <summary>
         /// A grid of that size, in cells: 0 leaves an axis open.
@@ -3122,7 +3122,7 @@ namespace Tide
     /// <summary>
     /// A grid of cells in 3D: <c>cells[x, y, z]</c>, <c>cells.size</c>.
     /// </summary>
-    public struct Grid3<T> where T : struct
+    public partial struct Grid3<T> where T : struct
     {
         /// <summary>
         /// A grid of that size, in cells: 0 leaves an axis open.
@@ -3163,14 +3163,14 @@ namespace Tide
     /// <summary>
     /// A list that lives on the GPU, this machine's.
     /// </summary>
-    public struct GPUList<T>
+    public partial struct GPUList<T>
     {
     }
 
     /// <summary>
     /// A static mesh: its vertices, of a struct with a position, and its triangles.
     /// </summary>
-    public struct Mesh<V> where V : struct
+    public partial struct Mesh<V> where V : struct
     {
         /// <summary>
         /// Reads a static mesh from a file's bytes (a .glb, a .gltf with its buffers inside it, or an .obj), the same
@@ -3182,14 +3182,14 @@ namespace Tide
     /// <summary>
     /// An animated model's mesh, posed by its skeleton.
     /// </summary>
-    public struct SkinnedMesh<V> where V : struct
+    public partial struct SkinnedMesh<V> where V : struct
     {
     }
 
     /// <summary>
     /// An animated model's mesh, with the struct that says which animations and bones it has.
     /// </summary>
-    public struct SkinnedMesh<V, T> where V : struct
+    public partial struct SkinnedMesh<V, T> where V : struct
     {
     }
 
@@ -3267,7 +3267,7 @@ namespace Tide
     /// Tide's math, the same on every machine: component by component on numbers, vectors and colors, and vector,
     /// quaternion and matrix functions.
     /// </summary>
-    public static class Math
+    public static partial class Math
     {
         /// <summary>
         /// Component by component, on numbers, vectors and colors.
@@ -5264,7 +5264,7 @@ namespace Tide
     /// <summary>
     /// Sound, in local code.
     /// </summary>
-    public static class Audio
+    public static partial class Audio
     {
         /// <summary>
         /// Plays a clip once, from its start: a one-shot the mixer owns from then on, with nothing to stop it.
@@ -5315,7 +5315,7 @@ namespace Tide
     /// <summary>
     /// The frame's drawing, in views: shapes, text, meshes and sprites, and the settings the draws after them have.
     /// </summary>
-    public static class Draw
+    public static partial class Draw
     {
         /// <summary>
         /// Fills the whole screen, or what the clip leaves of it, and clears depth and stencil. No blend, tint or
@@ -6618,7 +6618,7 @@ namespace Tide
     /// <summary>
     /// The window, in views: its size in pixels, from the top left, with y down.
     /// </summary>
-    public static class Screen
+    public static partial class Screen
     {
         /// <summary>
         /// The same point counted from the screen's other edge. Devices count pixels from the bottom left, with y up,
@@ -6650,7 +6650,7 @@ namespace Tide
     /// <summary>
     /// What a sharded game's code can ask about the border between shards.
     /// </summary>
-    public static class Shards
+    public static partial class Shards
     {
         /// <summary>
         /// Whether this shard owns the entity now, so code running here can change it at once. Code that changes an
@@ -6714,7 +6714,7 @@ namespace Tide
     /// <summary>
     /// Output for whoever runs the game, which changes nothing in the match.
     /// </summary>
-    public static class Debug
+    public static partial class Debug
     {
         /// <summary>
         /// Prints a line: to the terminal under <c>tide run</c>, the browser's console on the web and the system's log
@@ -6733,7 +6733,7 @@ namespace Tide
     /// <summary>
     /// What Tide's Rect has that Unity's doesn't.
     /// </summary>
-    public static class RectExtensions
+    public static partial class RectExtensions
     {
         /// <summary>
         /// The rect with every edge moved in by <c>amount</c>, or out by one under 0, like a border's inside:
@@ -6751,7 +6751,7 @@ namespace Tide
     /// <summary>
     /// What Tide's Color has that Unity's doesn't.
     /// </summary>
-    public static class ColorExtensions
+    public static partial class ColorExtensions
     {
         /// <summary>
         /// The color with this alpha, its red, green and blue as they are: <c>glow.WithAlpha(0.5 * fade)</c>.
@@ -6762,7 +6762,7 @@ namespace Tide
     /// <summary>
     /// What Tide's text has that C#'s string doesn't.
     /// </summary>
-    public static class StringExtensions
+    public static partial class StringExtensions
     {
         /// <summary>
         /// The text's bytes, as UTF-8: what <c>string.FromBytes</c> reads back.
@@ -6773,7 +6773,7 @@ namespace Tide
     /// <summary>
     /// Widgets at a rect, in views.
     /// </summary>
-    public static class GUI
+    public static partial class GUI
     {
         /// <summary>
         /// Text.
@@ -7101,7 +7101,7 @@ namespace Tide
     /// <summary>
     /// Widgets laid out one after another, in views.
     /// </summary>
-    public static class GUILayout
+    public static partial class GUILayout
     {
         /// <summary>
         /// Text.
@@ -7270,7 +7270,7 @@ namespace Tide
     /// <summary>
     /// The mouse's cursor.
     /// </summary>
-    public static class Cursor
+    public static partial class Cursor
     {
         /// <summary>
         /// Locks the mouse's cursor for a camera that looks around: it's hidden and stays where it is, and
@@ -7293,7 +7293,7 @@ namespace Tide
     /// <summary>
     /// This machine's files, in local code.
     /// </summary>
-    public static class File
+    public static partial class File
     {
         /// <summary>
         /// Whether a file exists on this machine. Returns false for missing or inaccessible paths.
@@ -7349,7 +7349,7 @@ namespace Tide
     /// <summary>
     /// This machine's folders, in local code.
     /// </summary>
-    public static class Directory
+    public static partial class Directory
     {
         /// <summary>
         /// Whether a directory exists on this machine.
@@ -7385,7 +7385,7 @@ namespace Tide
     /// <summary>
     /// Paths, without touching storage.
     /// </summary>
-    public static class Path
+    public static partial class Path
     {
         /// <summary>
         /// Combines two paths without accessing storage.
@@ -7411,7 +7411,7 @@ namespace Tide
     /// <summary>
     /// The server's store, from match code, and this machine's storage from local code.
     /// </summary>
-    public static class Storage
+    public static partial class Storage
     {
         /// <summary>
         /// Await until preceding filesystem changes are committed to persistent storage. Fails with IOError.
@@ -7463,7 +7463,7 @@ namespace Tide
     /// <summary>
     /// HTTP, from local code.
     /// </summary>
-    public static class Web
+    public static partial class Web
     {
         /// <summary>
         /// Await a URL's bytes, fetched over HTTP or HTTPS by this machine: <c>var bytes = await Web.Fetch(url)</c>.
@@ -7482,7 +7482,7 @@ namespace Tide
     /// <summary>
     /// The program itself.
     /// </summary>
-    public static class Application
+    public static partial class Application
     {
         public static readonly string title;
         public static readonly string persistentDataPath;
@@ -7498,7 +7498,7 @@ namespace Tide
     /// <summary>
     /// This machine's frame, in local code.
     /// </summary>
-    public static class Frame
+    public static partial class Frame
     {
         /// <summary>
         /// The seconds since this machine's previous frame started, as its host gave them: what moves things that
@@ -7514,7 +7514,7 @@ namespace Tide
     /// Fills that go from one color to others across a shape: <c>Draw.Rect(rect, radius, Gradient.Vertical(top,
     /// bottom))</c>.
     /// </summary>
-    public static class Gradient
+    public static partial class Gradient
     {
         /// <summary>
         /// From <c>top</c> at the shape's top to <c>bottom</c> at its bottom.
@@ -7554,7 +7554,7 @@ namespace Tide
     /// <summary>
     /// What async code waits for, after <c>await</c>.
     /// </summary>
-    public static class Wait
+    public static partial class Wait
     {
         /// <summary>
         /// Waits for the match's ticks: the task goes on <c>ticks</c> ticks later, in the task pass at the end of the
@@ -7578,7 +7578,7 @@ namespace Tide
     /// <summary>
     /// Loading and unloading scenes, at the end of the tick.
     /// </summary>
-    public static class Scene
+    public static partial class Scene
     {
         /// <summary>
         /// Loads a scene and returns its entity. Optional root components are present before its <c>Spawned</c>
@@ -7619,7 +7619,7 @@ namespace Tide
     /// <summary>
     /// JSON, the same on every machine.
     /// </summary>
-    public static class Json
+    public static partial class Json
     {
         /// <summary>
         /// Reads JSON as a <c>T</c>: nothing when the text isn't JSON, or a value doesn't fit its field. The same on
@@ -7638,7 +7638,7 @@ namespace Tide
     /// <summary>
     /// This machine's clipboard.
     /// </summary>
-    public static class Clipboard
+    public static partial class Clipboard
     {
         /// <summary>
         /// Puts <c>text</c> on this machine's clipboard, after the frame: up to 255 bytes for now.
@@ -7649,7 +7649,7 @@ namespace Tide
     /// <summary>
     /// What Tide's List&lt;T&gt; has that C#'s doesn't.
     /// </summary>
-    public static class ListExtensions
+    public static partial class ListExtensions
     {
         /// <summary>
         /// Makes the list <c>count</c> elements long, in one go: new ones are the element type's zero, and with fewer,

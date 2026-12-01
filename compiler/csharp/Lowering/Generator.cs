@@ -35,6 +35,7 @@ namespace Tide.CSharp
                     case "VertAttribute": return "vert";
                     case "FragAttribute": return "frag";
                     case "ComputeAttribute": return "compute";
+                    case "AudioAttribute": return "audio";
                 }
             }
             return null;
@@ -68,7 +69,23 @@ namespace Tide.CSharp
                     text.Append("}\n");
                 }
 
-                var shaders = group.Where(m => Kind(m) != "command").ToList();
+                var audio = group.Where(m => Kind(m) == "audio").ToList();
+                if (audio.Count > 0)
+                {
+                    text.Append("public static partial class TideAudio\n{\n");
+                    foreach (var a in audio)
+                    {
+                        var knobs = a.Parameters.Where(p => p.RefKind != RefKind.Ref).ToList();
+                        string type = knobs.Count == 1 ? knobs[0].Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) : "global::Tide.Samples";
+                        text.Append("    /// <summary>An effect that runs `").Append(a.Name).Append("` on the audio thread, for a Sound's effect.</summary>\n");
+                        text.Append("    public static global::Tide.AudioEffect<").Append(type).Append("> ").Append(a.Name).Append('(')
+                            .Append(string.Join(", ", knobs.Select(p => p.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) + " " + Escape(p.Name))))
+                            .Append(") => default;\n");
+                    }
+                    text.Append("}\n");
+                }
+
+                var shaders = group.Where(m => Kind(m) != "command" && Kind(m) != "audio").ToList();
                 if (shaders.Count > 0)
                 {
                     text.Append("public static partial class TideShaders\n{\n");

@@ -22,10 +22,14 @@ namespace Tide.CSharp
         // Locals that are another place's list (`var items = bag.items;`): C# shares it, so Tide names the place.
         Dictionary<ISymbol, string> borrows = new Dictionary<ISymbol, string>(SymbolEqualityComparer.Default);
 
-        static readonly string[] Entries = { "System", "On", "View", "Command", "Vert", "Frag", "Compute" };
+        static readonly string[] Entries = { "System", "On", "View", "Command", "Vert", "Frag", "Compute", "Audio" };
+
+        // An async handler's bindings its body writes (C# can't say `ref` there): Tide's `mut`
+        HashSet<ISymbol> asyncWritten = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
 
         void Begin(SyntaxNode node, string kind)
         {
+            asyncWritten = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
             context = kind;
             localCode = false;
             entityParameter = null;
@@ -84,6 +88,7 @@ namespace Tide.CSharp
                     case "Vert":
                     case "Frag":
                     case "Compute":
+                    case "Audio":
                         Shader(method, m, kinds[0].ToLowerInvariant());
                         break;
                     default:
@@ -119,6 +124,8 @@ namespace Tide.CSharp
                 Report(syntax.Identifier, "TCS0026", $"[Local] marks a handler as this machine's (a view is already): `{method.Name}` is a {kind}");
             }
 
+            if (method.IsAsync)
+                asyncWritten = new HashSet<ISymbol>(Writes(syntax).Select(w => model.GetSymbolInfo(Root(w)).Symbol).OfType<IParameterSymbol>(), SymbolEqualityComparer.Default);
             var list = new List<string>();
             foreach (var p in parameters)
             {
@@ -157,7 +164,7 @@ namespace Tide.CSharp
                     return null;
                 }
                 Reach(p.Type);
-                return (p.RefKind == RefKind.Ref ? "mut " : "") + (Has(p, "Local") ? "local " : "") + (Has(p, "Verified") ? "verified " : "")
+                return (p.RefKind == RefKind.Ref || asyncWritten.Contains(p) ? "mut " : "") + (Has(p, "Local") ? "local " : "") + (Has(p, "Verified") ? "verified " : "")
                     + PassedAttributes(p) + TypeName(p.Type, at) + " " + p.Name;
             }
             Report(at, "TCS0017", $"`{p.Name}` is a {p.Type.Name}, which Tide can't hand a {kind}: its parameters are components, singletons, the input, rows of a query, the World and Tide's own (Time, Session, Devices). Keep the value in a component or a singleton and take that");
@@ -269,9 +276,11 @@ namespace Tide.CSharp
         void Shader(MethodDeclarationSyntax syntax, IMethodSymbol method, string kind)
         {
             Begin(syntax, "shader");
+            // A frag's pixel, a vert's placed vertex, a compute shader's invocation: Tide's `this`, taken as a parameter
+            entityParameter = method.Parameters.FirstOrDefault(p => IsTide(p.Type, "Pixel") || IsTide(p.Type, "PlacedVertex") || IsTide(p.Type, "Invocation"));
             Declare(method, syntax, syntax.Identifier);
             Order(method);
-            Line(0, kind + " " + method.Name + "(" + Parameters(method.Parameters, syntax) + ")");
+            Line(0, kind + " " + method.Name + "(" + Parameters(method.Parameters.Where(p => !Same(p, entityParameter)), syntax) + ")");
             Body(syntax, 0);
         }
 
@@ -419,7 +428,7 @@ namespace Tide.CSharp
                 var symbol = model.GetSymbolInfo(Root(target)).Symbol;
                 if (symbol is ILocalSymbol)
                     mutableLocals.Add(symbol);
-                else if (symbol is IParameterSymbol p && p.RefKind == RefKind.None && !Same(p, entityParameter))
+                else if (symbol is IParameterSymbol p && p.RefKind == RefKind.None && !Same(p, entityParameter) && !asyncWritten.Contains(p))
                     Report(target, "TCS0015", $"`{p.Name}` is a parameter, and Tide's parameters don't change: copy it into a local first (`var {p.Name}Copy = {p.Name};`), or take it as `ref` to change the caller's");
             }
             // A local whose struct a call changes is changed too.

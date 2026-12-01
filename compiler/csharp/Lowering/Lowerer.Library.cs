@@ -78,6 +78,8 @@ namespace Tide.CSharp
 
             if (owner?.Name == "TideCommands")
                 return (method.IsExtensionMethod && receiver != null ? target() + "." : "") + name + "(" + Arguments(call) + ")";
+            if (owner?.Name == "TideAudio")
+                return name + "(" + Arguments(call) + ")";
 
             if (IsResultType(owner))
             {
@@ -187,7 +189,7 @@ namespace Tide.CSharp
         }
 
         string OutName(ArgumentSyntax a) =>
-            a.Expression is DeclarationExpressionSyntax d && d.Designation is SingleVariableDesignationSyntax single ? single.Identifier.Text
+            a.Expression is DeclarationExpressionSyntax d && d.Designation is SingleVariableDesignationSyntax single ? single.Identifier.ValueText
                 : Refused(a, "This names the value it gives: `out var value`");
 
         string Refused(SyntaxNode at, string message)

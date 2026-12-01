@@ -483,7 +483,7 @@ static const char *doc_of(const char *name, const char *member)
 static cs_type *static_class(const char *name)
 {
     cs_type *t = find_type(name);
-    return t ? t : declare(name, joined("public static class ", name), doc_of(name, NULL));
+    return t ? t : declare(name, joined("public static partial class ", name), doc_of(name, NULL)); // partial: the C# spelling adds its own forms (Tide.Language.cs)
 }
 
 // ---------------------------------------------------------------------------
@@ -1245,7 +1245,7 @@ bool csharp_api_write(const char *path)
         if (strchr(name, '.') || is_math_type(name, strlen(name)) || kind <= TY_LONG || kind == TY_FLOAT
             || kind == TY_DOUBLE || kind == TY_COLOR || kind == TY_RECT || kind == TY_ENTITY || kind == TY_PLAYER)
             continue;
-        declare(name, joined("public struct ", name), doc_of(name, NULL));
+        declare(name, joined("public partial struct ", name), doc_of(name, NULL));
     }
     declare("DrawList", "public struct DrawList", doc_of("DrawList", NULL));
     for (int i = 0; generic_form_at(i); i++) {
@@ -1265,7 +1265,7 @@ bool csharp_api_write(const char *path)
                 if (g->args[k] == GENERIC_VERTEX || g->args[k] == GENERIC_CELL) sb_printf(&wheres, " where %s : struct", param);
             }
             sb_put(&name, ">");
-            sb_printf(&head, "public struct %s%s", name.data, wheres.len ? wheres.data : "");
+            sb_printf(&head, "public partial struct %s%s", name.data, wheres.len ? wheres.data : "");
             declare(name.data, head.data, doc_of(name.data, NULL));
         }
     }

@@ -59,6 +59,19 @@ namespace Tide.CSharp
                     break;
                 case ForEachStatementSyntax fe:
                     var source = fe.Expression;
+                    string loop = "foreach", by = "", offset = "";
+                    if (source is InvocationExpressionSyntax parallel && parallel.Expression is MemberAccessExpressionSyntax pa && pa.Name.Identifier.ValueText == "Parallel"
+                        && model.GetSymbolInfo(parallel).Symbol is IMethodSymbol pm && IsTideApi(pm))
+                    {
+                        loop = "parallel";
+                        foreach (var a in parallel.ArgumentList.Arguments)
+                        {
+                            var named = a.NameColon?.Name.Identifier.ValueText ?? (pm.ReducedFrom ?? pm).Parameters[parallel.ArgumentList.Arguments.IndexOf(a) + 1].Name;
+                            if (named == "by") by = " by " + Expression(a.Expression);
+                            else if (named == "offset") offset = " offset " + Expression(a.Expression);
+                        }
+                        source = pa.Expression;
+                    }
                     string indexed = "";
                     if (IsIndexed(source, out var indexedSource))
                     {
@@ -66,7 +79,7 @@ namespace Tide.CSharp
                         source = indexedSource;
                     }
                     var variable = fe.Type.IsVar ? "var" : TypeName(model.GetTypeInfo(fe.Type).Type, fe.Type);
-                    Embedded(indexed + "foreach (" + variable + " " + fe.Identifier.Text + " in " + Expression(source) + ")", fe.Statement, depth);
+                    Embedded(indexed + loop + " (" + (loop == "parallel" ? "var" : variable) + " " + fe.Identifier.ValueText + " in " + Expression(source) + by + offset + ")", fe.Statement, depth);
                     break;
                 case ForEachVariableStatementSyntax fv:
                     Report(fv.Variable, "TCS0103", "Tide's foreach names one element: `foreach (var entry in map)`, then `entry.Key` and `entry.Value`");
@@ -98,7 +111,7 @@ namespace Tide.CSharp
                     Report(d.DoKeyword, "TCS0111", "Tide has no `do ... while` yet: write `while (true) { ...; if (!condition) break; }`");
                     break;
                 case LocalFunctionStatementSyntax lf:
-                    Report(lf.Identifier, "TCS0112", $"`{lf.Identifier.Text}` is a local function, which Tide doesn't have: make it a static method of the class");
+                    Report(lf.Identifier, "TCS0112", $"`{lf.Identifier.ValueText}` is a local function, which Tide doesn't have: make it a static method of the class");
                     break;
                 case UsingStatementSyntax u when u.Expression is InvocationExpressionSyntax scope && model.GetTypeInfo(scope).Type is INamedTypeSymbol t && IsTide(t, "Scope"):
                     // using (GUILayout.Area(Anchor.UpperLeft)) { ... } is GUILayout.Area(Anchor.UpperLeft) { ... }
@@ -262,21 +275,28 @@ namespace Tide.CSharp
             {
                 if (Reassigned(local))
                 {
-                    Report(v.Identifier, "TCS0400", $"`{v.Identifier.Text}` is {Describe(v.Initializer.Value)}'s own {CollectionKind(type)} in C#, and it's assigned again later. Tide can't name two lists as one: use {Describe(v.Initializer.Value)} directly, or copy it, `new {type.ToDisplayString().Replace("System.Collections.Generic.", "")}({v.Initializer.Value})`");
+                    Report(v.Identifier, "TCS0400", $"`{v.Identifier.ValueText}` is {Describe(v.Initializer.Value)}'s own {CollectionKind(type)} in C#, and it's assigned again later. Tide can't name two lists as one: use {Describe(v.Initializer.Value)} directly, or copy it, `new {type.ToDisplayString().Replace("System.Collections.Generic.", "")}({v.Initializer.Value})`");
                     return null;
                 }
                 borrows[local] = Expression(v.Initializer.Value);
                 return null;
             }
+            if (v.Initializer?.Value is ImplicitArrayCreationExpressionSyntax || v.Initializer?.Value is ArrayCreationExpressionSyntax)
+            {
+                var elements = (v.Initializer.Value as ImplicitArrayCreationExpressionSyntax)?.Initializer ?? (v.Initializer.Value as ArrayCreationExpressionSyntax)?.Initializer;
+                if (elements != null && type is IArrayTypeSymbol arrayType)
+                    return (allowMut && mutableLocals.Contains(local) ? "mut " : "") + TypeName(arrayType.ElementType, d.Type) + "[" + elements.Expressions.Count + "] "
+                        + v.Identifier.ValueText + " = [" + string.Join(", ", elements.Expressions.Select(Expression)) + "]";
+            }
             CopyChanged(v, local);
             if (type is INamedTypeSymbol func && func.ContainingNamespace?.ToDisplayString() == "System" && (func.Name == "Func" || func.Name == "Action") && IsMatchCode())
-                Report(v.Identifier, "TCS0404", $"`{v.Identifier.Text}` holds a {func.Name}, which is this machine's own: match code can't keep one. Call the function directly here, or move this into a view");
+                Report(v.Identifier, "TCS0404", $"`{v.Identifier.ValueText}` holds a {func.Name}, which is this machine's own: match code can't keep one. Call the function directly here, or move this into a view");
 
             bool mut = allowMut && mutableLocals.Contains(local);
             // Tide's `[]` takes its type from where it goes, so a `var` holding a new list says its type.
             bool newCollection = v.Initializer?.Value is BaseObjectCreationExpressionSyntax && IsShared(type);
             string typeName = d.Type.IsVar && !newCollection ? "var" : TypeName(type, d.Type);
-            string text = (mut ? "mut " : "") + typeName + " " + v.Identifier.Text;
+            string text = (mut ? "mut " : "") + typeName + " " + v.Identifier.ValueText;
             if (v.Initializer != null)
                 text += " = " + Expression(v.Initializer.Value);
             return text;
@@ -305,7 +325,7 @@ namespace Tide.CSharp
                     && model.GetSymbolInfo(call).Symbol is IMethodSymbol m && Changes(m))
                 {
                     var listField = (IFieldSymbol)model.GetSymbolInfo(field).Symbol;
-                    Report(call, "TCS0401", $"`{v.Identifier.Text}` is a copy of {Describe(v.Initializer.Value)}, and in C# its `{field.Name}` is still {Describe(v.Initializer.Value)}'s, so this changes both. In Tide a copy is a copy: change `{v.Initializer.Value}.{field.Name}` directly, or copy the list first, `{v.Identifier.Text}.{field.Name} = new {listField.Type.ToDisplayString().Replace("System.Collections.Generic.", "")}({v.Identifier.Text}.{field.Name});`");
+                    Report(call, "TCS0401", $"`{v.Identifier.ValueText}` is a copy of {Describe(v.Initializer.Value)}, and in C# its `{field.Name}` is still {Describe(v.Initializer.Value)}'s, so this changes both. In Tide a copy is a copy: change `{v.Initializer.Value}.{field.Name}` directly, or copy the list first, `{v.Identifier.ValueText}.{field.Name} = new {listField.Type.ToDisplayString().Replace("System.Collections.Generic.", "")}({v.Identifier.ValueText}.{field.Name});`");
                 }
             }
         }
@@ -377,14 +397,14 @@ namespace Tide.CSharp
                     Report(args[1], "TCS0120", "An Edit's block names the component: `world.Edit(target, (ref Health health) => { ... })`");
                     return true;
                 }
-                Line(depth, Expression(receiver) + ".Edit<" + TypeName(m.TypeArguments[0], call) + ">(" + Expression(args[0].Expression) + ", " + parameter.Identifier.Text + ")");
+                Line(depth, Expression(receiver) + ".Edit<" + TypeName(m.TypeArguments[0], call) + ">(" + Expression(args[0].Expression) + ", " + parameter.Identifier.ValueText + ")");
                 Block(lambda, depth);
                 return true;
             }
             if (IsTide(m.ContainingType, "Parallel"))
             {
                 var lambda = args.Select(a => a.Expression).OfType<LambdaExpressionSyntax>().First();
-                string name = lambda is SimpleLambdaExpressionSyntax simple ? simple.Parameter.Identifier.Text : ((ParenthesizedLambdaExpressionSyntax)lambda).ParameterList.Parameters[0].Identifier.Text;
+                string name = lambda is SimpleLambdaExpressionSyntax simple ? simple.Parameter.Identifier.ValueText : ((ParenthesizedLambdaExpressionSyntax)lambda).ParameterList.Parameters[0].Identifier.ValueText;
                 var source = args[0].Expression;
                 string indexed = "";
                 if (IsIndexed(source, out var inner))
@@ -395,9 +415,9 @@ namespace Tide.CSharp
                 string by = "", offset = "";
                 foreach (var a in args)
                 {
-                    if (a.NameColon?.Name.Identifier.Text == "by")
+                    if (a.NameColon?.Name.Identifier.ValueText == "by")
                         by = " by " + Expression(a.Expression);
-                    else if (a.NameColon?.Name.Identifier.Text == "offset")
+                    else if (a.NameColon?.Name.Identifier.ValueText == "offset")
                         offset = " offset " + Expression(a.Expression);
                 }
                 Line(depth, indexed + "parallel (var " + name + " in " + Expression(source) + by + offset + ")");
@@ -412,7 +432,7 @@ namespace Tide.CSharp
                     Report(args[0], "TCS0121", "A sort's comparison is a lambda of two elements: `items.Sort((a, b) => a.x.CompareTo(b.x))`");
                     return true;
                 }
-                Line(depth, Expression(receiver) + ".Sort(" + lambda.ParameterList.Parameters[0].Identifier.Text + ", " + lambda.ParameterList.Parameters[1].Identifier.Text + ")");
+                Line(depth, Expression(receiver) + ".Sort(" + lambda.ParameterList.Parameters[0].Identifier.ValueText + ", " + lambda.ParameterList.Parameters[1].Identifier.ValueText + ")");
                 Line(depth, "{");
                 bool saved = sortComparison;
                 sortComparison = true;
@@ -452,7 +472,7 @@ namespace Tide.CSharp
         // C#'s comparison is negative when a goes first; Tide's says whether it does.
         string Comparison(ExpressionSyntax e)
         {
-            if (e is InvocationExpressionSyntax call && call.Expression is MemberAccessExpressionSyntax access && access.Name.Identifier.Text == "CompareTo" && call.ArgumentList.Arguments.Count == 1)
+            if (e is InvocationExpressionSyntax call && call.Expression is MemberAccessExpressionSyntax access && access.Name.Identifier.ValueText == "CompareTo" && call.ArgumentList.Arguments.Count == 1)
                 return Expression(access.Expression) + " < " + Expression(call.ArgumentList.Arguments[0].Expression);
             return "(" + Expression(e) + ") < 0";
         }
@@ -461,7 +481,7 @@ namespace Tide.CSharp
         bool IsIndexed(ExpressionSyntax e, out ExpressionSyntax inner)
         {
             inner = null;
-            if (e is InvocationExpressionSyntax call && call.Expression is MemberAccessExpressionSyntax access && access.Name.Identifier.Text == "Indexed"
+            if (e is InvocationExpressionSyntax call && call.Expression is MemberAccessExpressionSyntax access && access.Name.Identifier.ValueText == "Indexed"
                 && model.GetSymbolInfo(call).Symbol is IMethodSymbol m && IsTideApi(m))
             {
                 inner = access.Expression;
