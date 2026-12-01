@@ -2077,6 +2077,16 @@ writes the folder's `restart` file. `--once` builds once. It refuses
 User docs: `docs/tools/cli.md`, Unity. Checked by hand with a scratch install
 (MinGW release plus debug trees) on `unity/Sample`, and by its play mode test.
 
+Since 2026-12-01 `--assets` (next paragraph) also adds the game's C#, as com.tide.unity's
+analyzer lowered each assembly of it to `<project>/Library/Tide/csharp/<assembly>.tide`
+(`UNITY_CSHARP_FOLDER`): `unity_assets_read` appends each, in name order, after the
+assets' and packages' sources, `unity_csharp_stamp` is in `game_stamp` (with
+`--notified` too), `game_inputs` takes Assets with no `.tide` of its own where
+`unity_csharp_any` finds one, and `unity_code.c` writes no C# of the types declared
+there. Tests: `unity_csharp_lowered_is_the_games`,
+`unity_code_writes_no_csharp_of_the_games_csharp`; the whole in
+notes/csharp-front-end.md, In Unity.
+
 `--assets <Assets>` (`build_options.unity_assets`) adds the Unity project's
 prefabs and scenes (`compiler/cli/unity_assets.c`, reading YAML with
 `unity_yaml.c`; the format and rules are in `notes/unity.md`, Authoring as
