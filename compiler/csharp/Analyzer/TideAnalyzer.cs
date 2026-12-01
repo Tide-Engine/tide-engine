@@ -68,6 +68,7 @@ namespace Tide.CSharp
             {
                 if (output == null) return;
                 Remove(output);
+                Remove(output + ".map");
                 Write(none, "");
                 return;
             }
@@ -90,7 +91,25 @@ namespace Tide.CSharp
                 context.ReportDiagnostic(Diagnostic.Create(DescriptorOf(d.Id), Within(compilation, d.Location), d.Message));
             // A file only from code that lowers: until it does, tide builds the last that did, as the editor's game
             // keeps its last build
-            if (output != null && result.Diagnostics.Count == 0) Write(output, result.Tide);
+            if (output != null && result.Diagnostics.Count == 0)
+            {
+                Write(output, result.Tide);
+                Write(output + ".map", Map(result));
+            }
+        }
+
+        // `<assembly>.tide.map`: for each line of the Tide that came from C#, `tide line<TAB>C# path<TAB>line<TAB>column`
+        // (1-based), so what tide says of the lowered file com.tide.unity says at the C# (TideBuildService).
+        static string Map(LoweringResult result)
+        {
+            var text = new StringBuilder();
+            foreach (var entry in result.Sources.OrderBy(e => e.Key))
+            {
+                var span = entry.Value.GetLineSpan();
+                text.Append(entry.Key).Append('\t').Append(span.Path.Replace('\\', '/')).Append('\t')
+                    .Append(span.StartLinePosition.Line + 1).Append('\t').Append(span.StartLinePosition.Character + 1).Append('\n');
+            }
+            return text.ToString();
         }
 
         static DiagnosticDescriptor DescriptorOf(string id)

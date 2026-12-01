@@ -31,6 +31,8 @@ namespace Tide.CSharp
 
             if (owner?.Name == "TideShaders" || owner?.Name == "TideCommands")
                 return name;
+            if (IsTide(owner, "Random") && symbol.IsStatic)
+                return Roll(name, null, m);
             if (owner?.SpecialType == SpecialType.System_String)
             {
                 if (name == "Length")
@@ -90,6 +92,8 @@ namespace Tide.CSharp
                     case "Succeeded": return "!(" + target() + " is " + TypeName(owner.TypeArguments.Last(), call) + ")";
                 }
             }
+            if (IsTide(owner, "Random") && method.IsStatic)
+                return Roll(name, method, call);
             if (IsTideApi(method))
             {
                 switch (owner.Name)
@@ -160,6 +164,23 @@ namespace Tide.CSharp
             if (owner != null && IsDotNet(owner))
                 return Refused(call, $"`{owner.Name}.{name}` is .NET's, which Tide code can't reach (it runs as C, on every machine alike). Write it with Tide's API, `math` or `Mathf`");
             return null;
+        }
+
+        // Rolls on the type, written with Unity's names (Tide's own can't sit beside the generator's on one C# struct):
+        // Range(int, int) leaves its max out as NextInt does, Range(float, float) is NextFloat's.
+        string Roll(string name, IMethodSymbol method, SyntaxNode at)
+        {
+            var args = at is InvocationExpressionSyntax call ? string.Join(", ", call.ArgumentList.Arguments.Select(a => Expression(a.Expression))) : "";
+            switch (name)
+            {
+                case "Range" when method != null:
+                    return (method.Parameters[0].Type.SpecialType == SpecialType.System_Int32 ? "Random.NextInt(" : "Random.NextFloat(") + args + ")";
+                case "value": return "Random.NextFloat()";
+                case "onUnitSphere": return "Random.NextFloat3Direction()";
+                case "rotation":
+                case "rotationUniform": return "Random.NextQuaternionRotation()";
+            }
+            return Refused(at, $"`Random.{name}` has no Tide roll: rolls on the type are Range, value, onUnitSphere and rotation; a generator of the game's (`new Random(seed)`) has NextInt, NextFloat and the rest");
         }
 
         string OutName(ArgumentSyntax a) =>

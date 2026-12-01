@@ -113,6 +113,26 @@ namespace Tide.CSharp.CodeFixes
         {
             if (!(node is IdentifierNameSyntax name) || !(root is CompilationUnitSyntax unit))
                 return;
+            // Inside a namespace, a using written in it is read before the file's: `using Tide;` there makes every
+            // name Tide and UnityEngine share Tide's, with no alias for each
+            var tide = unit.Usings.FirstOrDefault(u => u.Alias == null && u.StaticKeyword.IsKind(SyntaxKind.None) && u.Name.ToString() == "Tide");
+            var space0 = node.FirstAncestorOrSelf<NamespaceDeclarationSyntax>();
+            if (tide != null && space0 != null)
+            {
+                const string prefer = "Prefer Tide's names in this namespace";
+                context.RegisterCodeFix(CodeAction.Create(prefer, _ =>
+                {
+                    var moved = unit.RemoveNode(tide, SyntaxRemoveOptions.KeepNoTrivia);
+                    var target = moved.DescendantNodes().OfType<NamespaceDeclarationSyntax>().First(n => n.Name.ToString() == space0.Name.ToString());
+                    // Indented as the namespace's members are, with a line between it and them
+                    var indent = target.Members.FirstOrDefault()?.GetLeadingTrivia().LastOrDefault(t => t.IsKind(SyntaxKind.WhitespaceTrivia)) ?? SyntaxFactory.Whitespace("    ");
+                    var newline = unit.DescendantTrivia().FirstOrDefault(t => t.IsKind(SyntaxKind.EndOfLineTrivia));
+                    if (newline.IsKind(SyntaxKind.None)) newline = SyntaxFactory.EndOfLine("\n");
+                    var inside = SyntaxFactory.UsingDirective(SyntaxFactory.ParseName("Tide")).NormalizeWhitespace()
+                        .WithLeadingTrivia(indent).WithTrailingTrivia(newline, newline);
+                    return Task.FromResult(context.Document.WithSyntaxRoot(moved.ReplaceNode(target, target.WithUsings(target.Usings.Insert(0, inside)))));
+                }, prefer), diagnostic);
+            }
             foreach (var space in new[] { "Tide", "UnityEngine" })
             {
                 var title = $"Use {space}'s {name.Identifier.Text} in this file";

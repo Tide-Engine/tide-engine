@@ -709,6 +709,26 @@ namespace Tide.Editor
             using (var library = TideLibrary.Open(folder)) return library != null;
         }
 
+        // The C# a line of lowered Tide came from: its own line in the map, or the nearest before it that has one.
+        static bool FromCSharp(string tide, int tideLine, out string path, out int line, out int column)
+        {
+            path = null;
+            line = column = 0;
+            var map = tide + ".map";
+            if (!File.Exists(map)) return false;
+            int best = 0;
+            foreach (var entry in File.ReadAllLines(map))
+            {
+                var parts = entry.Split('\t');
+                if (parts.Length != 4 || !int.TryParse(parts[0], out var at) || at > tideLine || at < best) continue;
+                best = at;
+                path = parts[1];
+                int.TryParse(parts[2], out line);
+                int.TryParse(parts[3], out column);
+            }
+            return path != null;
+        }
+
         static readonly System.Text.RegularExpressions.Regex located =
             new System.Text.RegularExpressions.Regex(@"^(?<path>.+?)(:(?<line>\d+):(?<column>\d+)|:@(?<node>\d+))?: (error|warning|note)");
 
@@ -738,6 +758,19 @@ namespace Tide.Editor
             var path = match.Groups["path"].Value.Replace('\\', '/');
             var project = TideSettings.ProjectFolder.Replace('\\', '/').TrimEnd('/') + "/";
             string asset = null;
+            // Tide lowered from the game's C# (Library/Tide/csharp/<assembly>.tide): said at the C# line that wrote it,
+            // from the map the analyzer writes beside it
+            if (path.Contains("Library/Tide/csharp/") && path.EndsWith(".tide", StringComparison.Ordinal)
+                && FromCSharp(Path.IsPathRooted(path) ? path : Path.Combine(project, path), lineNumber, out var source, out var sourceLine, out var sourceColumn))
+            {
+                line += $" (in {source}({sourceLine},{sourceColumn}), lowered from C#)";
+                if (Path.IsPathRooted(source) && source.Replace('\\', '/').StartsWith(project, StringComparison.OrdinalIgnoreCase))
+                    source = source.Replace('\\', '/').Substring(project.Length);
+                file = source;
+                lineNumber = sourceLine;
+                column = sourceColumn;
+                return AssetDatabase.LoadMainAssetAtPath(source);
+            }
             if (Path.IsPathRooted(path))
             {
                 if (path.StartsWith(project, StringComparison.OrdinalIgnoreCase)) asset = path.Substring(project.Length);

@@ -120,17 +120,7 @@ namespace Tide.CSharp
                 }
             }
             if (type == "Random")
-            {
-                // In Tide code, Unity's rolls are Tide's: a generator of the run's own, the same on every machine.
-                switch (name)
-                {
-                    case "value": return "Random.NextFloat()";
-                    case "onUnitSphere": return "Random.NextFloat3Direction()";
-                    case "rotation":
-                    case "rotationUniform": return "Random.NextQuaternionRotation()";
-                }
-                return Refused(m, $"`Random.{name}` has no Tide roll: Tide's are NextInt, NextFloat, NextBool, NextFloat2/3, NextFloat2Direction, NextFloat3Direction and NextQuaternionRotation");
-            }
+                return Roll(name, null, m); // In Tide code, Unity's rolls are Tide's: the run's own generator, the same on every machine
             if (type == "Time" && (name == "deltaTime" || name == "unscaledDeltaTime"))
             {
                 if (localCode)
@@ -227,9 +217,7 @@ namespace Tide.CSharp
                 case "Random":
                     // Unity's int Range leaves its max out, as Tide's NextInt does; its float Range may give the max,
                     // which Tide's NextFloat doesn't: a difference of one value in four billion.
-                    if (name == "Range" && args.Count == 2)
-                        return (method.Parameters[0].Type.SpecialType == SpecialType.System_Int32 ? "Random.NextInt(" : "Random.NextFloat(") + all + ")";
-                    return Refused(call, $"`Random.{name}` has no Tide roll: in Tide code, Unity's `Random.Range`, `value`, `onUnitSphere` and `rotation` are Tide's rolls");
+                    return Roll(name, method, call);
             }
             return Refused(call, $"`{type}.{name}` isn't mapped to Tide: write it with `math` (Unity.Mathematics), Tide's API, or a helper of your own");
         }

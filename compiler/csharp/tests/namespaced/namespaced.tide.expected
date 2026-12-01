@@ -1,0 +1,27 @@
+namespace Balls
+{
+    component Body
+    {
+        [Position] float2 position;
+        float2 velocity;
+    }
+
+    scene Main { }
+
+    event(Spawned) Setup(with Main)
+    {
+        Spawn(Body { velocity = float2(1, 2) });
+    }
+
+    system Move(mut Body body, Time time)
+    {
+        body.position += body.velocity * time.dt;
+        Debug.Log($"{body.position}");
+        if (Random.NextInt(0, 2) == 0) body.velocity.x = -body.velocity.x;
+    }
+
+    view DrawBody(Body body)
+    {
+        Draw.Circle(body.position, Screen.width / 100.0, Color(1, 0, 0, 1));
+    }
+}

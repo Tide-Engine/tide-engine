@@ -9,44 +9,49 @@ A game's code can be C#. In a Unity project with Tide's package, the structs and
 A game can be all C#, all `.tide`, graphs, or any mix: each uses what the others declare.
 
 ```csharp
-using Tide;
 using UnityEngine;
-using static Tide.Match;
-using Time = Tide.Time;
 
-public struct Body : IComponent
+namespace Balls
 {
-    [Position] public Vector2 position;
-    public Vector2 velocity;
-    [Default(20f)] public float radius;
-}
+    using Tide;
+    using static Tide.Match;
 
-public struct Ball : IComponent { }
-
-public struct Main : IScene { }
-
-public static class Game
-{
-    [On, With(typeof(Main))]
-    static void Setup(Spawned spawned) =>
-        Spawn(new Body { velocity = new Vector2(160, 120) }, new Ball());
-
-    [System]
-    static void Move(ref Body body, in Time time) =>
-        body.position += body.velocity * time.dt;
-
-    [System, With(typeof(Ball))]
-    static void Bounce(ref Body body)
+    public struct Body : IComponent
     {
-        if (Mathf.Abs(body.position.x) > 160) body.velocity.x = -body.velocity.x;
-        if (Mathf.Abs(body.position.y) > 160) body.velocity.y = -body.velocity.y;
+        [Position] public Vector2 position;
+        public Vector2 velocity;
+        [Default(20f)] public float radius;
     }
 
-    [View, With(typeof(Ball))]
-    static void DrawBalls(in Body body) =>
-        Draw.Circle(body.position, body.radius, Color.red);
+    public struct Ball : IComponent { }
+
+    public struct Main : IScene { }
+
+    public static class Game
+    {
+        [On, With(typeof(Main))]
+        static void Setup(Spawned spawned) =>
+            Spawn(new Body { velocity = new Vector2(160, 120) }, new Ball());
+
+        [System]
+        static void Move(ref Body body, in Time time) =>
+            body.position += body.velocity * time.dt;
+
+        [System, With(typeof(Ball))]
+        static void Bounce(ref Body body)
+        {
+            if (Mathf.Abs(body.position.x) > 160) body.velocity.x = -body.velocity.x;
+            if (Mathf.Abs(body.position.y) > 160) body.velocity.y = -body.velocity.y;
+        }
+
+        [View, With(typeof(Ball))]
+        static void DrawBalls(in Body body) =>
+            Draw.Circle(body.position, body.radius, Color.red);
+    }
 }
 ```
+
+`using Tide;` goes inside the game's namespace. C# reads a using there before the file's own, so the names Tide and Unity both have (`Time`, `Debug`, `Random`, `Screen`, `GUI`...) are Tide's in game code, with nothing more to write, while `Vector2`, `Color` and `Mathf` still come from Unity. Unity's one of those is still there by its full name: `UnityEngine.Debug.Log(...)`.
 
 ## What C# is for Tide
 
@@ -87,6 +92,7 @@ Tide's rules keep a match the same on every machine and let it run its systems a
 - **No classes for data, no statics that change.** Match state lives in components and singletons, which snapshots and rollback see.
 - **Lists, maps and sets are values.** `var items = bag.items; items.Add(1);` changes `bag.items`, as in C#. But `a.items = b.items;`, which makes two places share one list in C#, is an error: copy it, `new List<int>(b.items)`.
 - **No exceptions, `null` or `?.`.** A function that can fail returns a `Result`; a value that may be missing is a `T?`.
-- **Only Tide's, Unity's math and your own code.** .NET's APIs and `Time.deltaTime` in a system aren't the match's: use the tick's `in Time time`. `Random.Range(...)` and `Random.value` work, as Tide's rolls, the same on every machine.
+- **Only Tide's, Unity's math and your own code.** .NET's APIs and Unity's `Time.deltaTime` in a system aren't the match's: use the tick's `in Time time`.
 - **A lambda can't use a `ref` or `in` parameter** (C#'s own rule). Read a parameter taken plainly instead, and write a GUI container as `using (...) { }`.
-- **Some names are both Tide's and Unity's**: `Time`, `Debug`, `Random`, `Screen` and `Cursor`. In a file with both `using Tide;` and `using UnityEngine;`, say which, once: `using Time = Tide.Time;` (the quick fix writes it).
+- **Some names are both Tide's and Unity's** (`Time`, `Debug`, `Random`, `Screen`, `Cursor`, `GUI`...). With `using Tide;` inside the namespace, as above, they're Tide's. With both usings at the top of a file, C# can't tell which is meant: the quick fix moves `using Tide;` into the namespace (or, in a file with none, writes `using Time = Tide.Time;`).
+- **`Random.Range(...)`, `Random.value`, `Random.onUnitSphere` and `Random.rotation` are rolls**, the same on every machine; a sequence of the game's own is a value, `new Random(seed)`, with `NextInt`, `NextFloat` and the rest.

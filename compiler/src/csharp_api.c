@@ -624,6 +624,17 @@ static const struct {
     {"LocalEntity", "Destroys the entity and its descendants at the end of the frame.", "public void Destroy() => throw null;"},
     {"LocalEntity", "Sends an event to the entity.", "public void Send<T>(T value) where T : struct, IEvent => throw null;"},
     {"Random", "A generator for a seed: the same seed, the same numbers.", "public Random(int seed) => throw null;"},
+    // Tide's rolls on the type (`Random.NextInt(6)`) can't sit beside the generator's own on one C# struct: C# writes
+    // them with Unity's names, which the lowering makes Tide's rolls
+    {"Random", "Rolls a whole number from `min` up to, not including, `max`: Tide's `Random.NextInt(min, max)`.",
+     "public static int Range(int min, int max) => throw null;"},
+    {"Random", "Rolls a number from `min` to `max`: Tide's `Random.NextFloat(min, max)`.",
+     "public static float Range(float min, float max) => throw null;"},
+    {"Random", "Rolls a number from 0 to 1: Tide's `Random.NextFloat()`.", "public static float value => throw null;"},
+    {"Random", "Rolls a direction, a float3 of length 1: Tide's `Random.NextFloat3Direction()`.",
+     "public static global::Unity.Mathematics.float3 onUnitSphere => throw null;"},
+    {"Random", "Rolls a rotation: Tide's `Random.NextQuaternionRotation()`.",
+     "public static global::Unity.Mathematics.quaternion rotation => throw null;"},
 
     {"World", "Maps the entity's parent space into the world. Identity for an ordinary root.",
      "public global::Unity.Mathematics.float4x4 ParentToWorld(Entity entity) => throw null;"},

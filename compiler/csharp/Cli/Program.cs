@@ -183,7 +183,7 @@ static class Program
         {
             var source = Path.Combine(dir, "game.tide");
             File.WriteAllText(source, result.Tide);
-            var start = new System.Diagnostics.ProcessStartInfo(tidec)
+            var start = new System.Diagnostics.ProcessStartInfo(Path.GetFullPath(tidec))
             {
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,

@@ -450,6 +450,32 @@ namespace Tide
         /// A generator for a seed: the same seed, the same numbers.
         /// </summary>
         public Random(int seed) => throw null;
+
+        /// <summary>
+        /// Rolls a whole number from <c>min</c> up to, not including, <c>max</c>: Tide's <c>Random.NextInt(min,
+        /// max)</c>.
+        /// </summary>
+        public static int Range(int min, int max) => throw null;
+
+        /// <summary>
+        /// Rolls a number from <c>min</c> to <c>max</c>: Tide's <c>Random.NextFloat(min, max)</c>.
+        /// </summary>
+        public static float Range(float min, float max) => throw null;
+
+        /// <summary>
+        /// Rolls a number from 0 to 1: Tide's <c>Random.NextFloat()</c>.
+        /// </summary>
+        public static float value => throw null;
+
+        /// <summary>
+        /// Rolls a direction, a float3 of length 1: Tide's <c>Random.NextFloat3Direction()</c>.
+        /// </summary>
+        public static global::Unity.Mathematics.float3 onUnitSphere => throw null;
+
+        /// <summary>
+        /// Rolls a rotation: Tide's <c>Random.NextQuaternionRotation()</c>.
+        /// </summary>
+        public static global::Unity.Mathematics.quaternion rotation => throw null;
     }
 
     /// <summary>
