@@ -66,16 +66,16 @@ The whole mapping, Tide on the left. Rows marked (owner) are decided; the rest a
 | (a game file's shape; owner, 2026-12-01: "I want something less noisy" than an alias per shared name) | `using UnityEngine;` at the top, `using Tide;` inside the game's namespace: C# reads a using in a namespace before the file's, so the names both have (`Time`, `Debug`, `Random`, `Screen`, `Cursor`, `GUI`, `Texture`, `Transform`...) are Tide's with no alias and no ambiguity, and Unity's stay reachable by full name. The CS0104 quick fix moves `using Tide;` in (or writes an alias in a file with no namespace). Claude's pick, built for that ask. |
 | `component`, `singleton`, `event`, `input`, `scene` (owner) | `struct X : IComponent` / `ISingleton` / `IEvent` / `IInput` / `IScene` |
 | `struct` | a plain struct, lowered when lowered code reaches it |
-| `local singleton`, a local component, `local event` (owner) | `[Local]` on the struct |
+| `local singleton`, a local component, `local event` (owner), `local scene` | `[Local]` on the struct |
 | `local` field (owner) | `[Local]` on the field |
-| a field's default | `[Default(20f)]` (owner); on C# 10+ also `= 20` with a constructor |
-| `[Position]`, `[Clamp(-1, 1)]`, `[Min(0)]`, `[Channel(...)]`, `[Unordered]`, `[NativeName(...)]`, `[Linear]`, any Tide attribute | the same attribute, from `Tide` |
+| a field's default | `[Default(20f)]` (owner); `[Default("Player")]`, `[Default(Wrap.Repeat)]`, `[Default(new[] { 0, 1, 2 })]` for a list, `[Default(16, 16)]` for a grid's size, `[Default(0f, 1f)]` for a vector or a color; on C# 10+ also `= 20` with a constructor |
+| `[Position]`, `[Clamp(-1, 1)]`, `[Min(0)]`, `[Absolute]`, `[Snap]`, `[Channel(...)]`, `[Unordered]`, `[NativeName(...)]`, `[Linear]`, any Tide attribute | the same attribute, from `Tide` |
 | `enum Voxel : byte { ... }` | the same |
 | `const int MAX = 100;` | `public const int MAX = 100;` in a static class; `static readonly` for values C# can't make `const` (vectors, lists) |
 | `settings { title = "Asteroids"; tickRate = 30; }` | `[assembly: Settings(title = "Asteroids", tickRate = 30)]` |
 | `asset Grid2<Color> hero = "art/hero.png";` | `[Asset("art/hero.png")] public static readonly Grid2<Color> hero;` |
 | `extern float Noise(...)` with `[NativeName("stb_noise")]` | `[DllImport("__Internal", EntryPoint = "stb_noise")] static extern float Noise(...)` (the library name is unused: tide links the game's C) |
-| `int[8] lanes` | `[Length(8)] public int[] lanes` |
+| `int[8] lanes` | `[Length(8)] public int[] lanes`; a local `Color[3] lights = [a, b, c];` is `var lights = new[] { a, b, c };` |
 | `Grid2<int>`, `Grid3<T>` | `Grid2<int>`, `Grid3<T>` from `Tide` |
 | `List<T>`, `Map<K, V>`, `Set<K>` | `List<T>`, `Dictionary<K, V>`, `HashSet<K>` (collections rules above) |
 | `T?` (owner) | C#'s `T?` |
@@ -87,7 +87,7 @@ The whole mapping, Tide on the left. Rows marked (owner) are decided; the rest a
 | `system`, `event(...)`, `view` (owner) | `[System]`, `[On]`, `[View]` static methods |
 | `local event(Hit hit) Show(...)` | `[On, Local]` |
 | `local event(verified Died died)` | `[On, Local] static void Show([Verified] Died died, ...)` |
-| `async event(...)`, `async int F()` | `[On] static async TideTask F(...)`, `static async TideTask<int> F()`; `await Wait.Seconds(1)` |
+| `async event(...)`, `async int F()` | `[On] static async TideTask F(...)`, `static async TideTask<int> F()`; `await Wait.Seconds(1)`. C# allows no `ref` on an async method, so a binding an async handler's body writes is taken plainly and lowered `mut` |
 | `command(string name) Rename(mut Name mine, PlayerID sender)` | `[Command] static void Rename(string name, ref Name mine, [Sender] PlayerID sender)`: the payload is the parameters that aren't components, singletons, rows, `World` or `[Sender]` |
 | calling a command, `Rename("Ada")`, `entity.Rename("Ada")` | a source generator writes `TideCommands.Rename(string name)` and `entity.Rename(...)`; with `using static TideCommands;` it's `Rename("Ada")`. In Unity's plain C# the same call submits it. |
 | `mut T x` / `T x` | `ref T x` / `in T x` or `T x` |
@@ -98,8 +98,8 @@ The whole mapping, Tide on the left. Rows marked (owner) are decided; the rest a
 | `[Stage(Stages.Physics, 10)]`, `[Before(X)]`, `[After(X)]` | the same attributes; a declaration is named with `nameof(X)`, a phase with its enum member |
 | `query (Body body, with Fighter) fighters` (owner) | `[With(typeof(Fighter))] public struct FighterRow : IRow { public Entity entity; public Body body; }` and `Query<FighterRow> fighters`. Fields are the bindings (`entity` is the row's handle, optional); filters go on the row struct; `[Previous]` and `[Verified]` go on a field; a helper borrows with the same parameter type. |
 | `foreach (var f in fighters)` | the same; `f.body`, `f.entity` |
-| `parallel (var f in fighters)` | `Parallel.ForEach(fighters, f => { ... })` |
-| `parallel (var i in items by 2 offset o)` | `Parallel.For(items, i => { ... }, by: 2, offset: o)`, a list's index or a grid's place |
+| `parallel (var f in fighters)` | `foreach (var f in fighters.Parallel())`, whose body can change `ref` state; or `Parallel.ForEach(fighters, f => { ... })` |
+| `parallel (var i in items by 2 offset o)` | `foreach (var i in items.Parallel(by: 2, offset: o))`, a list's index or a grid's place; or `Parallel.For(items, i => { ... }, by: 2, offset: o)` |
 | `indexed foreach`, `indexed parallel` | `foreach (var o in others.Indexed())`, `Parallel.ForEach(others.Indexed(), ...)` |
 | `World world`, `mut World world` | `World world`, `ref World world`; `Get<T>`, `Has<T>`, `TryGet<T>(e, out var h)`, `Set<T>`, `GetPrevious<T>`... as Tide |
 | `world.Edit<Health>(target, health) { ... }` | `world.Edit(target, (ref Health health) => { ... })` |
@@ -116,7 +116,11 @@ The whole mapping, Tide on the left. Rows marked (owner) are decided; the rest a
 | `int(x)`, `Phase(n)` | `(int)x`, `(Phase)n` |
 | `int Parse(string s) fails ParseError`, `fail e;` (owner) | `static Result<int, ParseError> Parse(string s)`, `return Fail(e);`; with no value, `Result<ParseError>` |
 | `try F()`, `F() ?? 0`, `F()!`, `is int v`, `is ParseError why`, `is ParseError.Empty` (owner) | `F().Try()`, `F().Or(0)`, `F().OrDefault()`, `F().TryGet(out var v)`, `F().Failed(out var why)`, `F().Is(ParseError.Empty)` |
-| `[Vert]`, `[Frag]`, `[Compute]` (owner) | as in Proposed, with `TideShaders.X` handles from the source generator on C# 9 |
+| `[Vert]`, `[Frag]`, `[Compute]` (owner) | as in Proposed, with `TideShaders.X` handles from the source generator on C# 9. A shader's `this` is a parameter of its type: `in Pixel pixel` (a frag's: `pixel.world`), `PlacedVertex` (a vert's), `Invocation` (a compute shader's) |
+| `Draw.Mesh(v, i, Wave, Stripes)`, `Draw.Instanced(v, i, items, Lit)`, `Draw.Blit(src, dst, Tint, values)`, `target.Mesh(...)` | the same, naming `TideShaders.Wave`: generic over the game's vertex, instance and values types |
+| `audio Sine(mut Samples samples, mut Osc osc, Note note)`, called `Sine(Note { ... })` | `[Audio] static void Sine(ref Samples samples, ref Osc osc, in Note note)`, called `TideAudio.Sine(new Note { ... })` |
+| `input.jump.down`, `.up` | `input.jump.Down()`, `.Up()` |
+| `this.Snap()`, `board.Snap()`, `f.since.Snap()` | `entity.Snap()`, `board.Snap()`, `f.since.Snap()` |
 | `#if TIDE_0_3_OR_NEWER` | the same: C#'s preprocessor, with Tide's symbols defined |
 
 **Types and Unity's own**
@@ -165,7 +169,8 @@ Tests (`tests/`, each folder one; `tests/examples/` and `tests/pending/` apart):
 - `first-game` (Unity's Vector2: its C matches `docs/examples/first-game.tide`'s but for `UnityVector2Normalized` and Unity's colors), `language` (most of the reference), `more` (ordering phases, C functions, local entities, indexed loops, out and named arguments, blocks, `Sanitize`, scene fields, namespaces), `commands`, `modern` (C# 12: initializers, `[With<T>]`): each lowers to its `.tide.expected`, which tidec compiles with no warning;
 - `errors`, `collections`: each line's expected diagnostic, and no other;
 - `fixes`: every quick fix, applied in turn, gives `Mistakes.fixed.cs`;
-- `examples/<name>`: docs examples written in C#, whose generated C is the original's but for differences the C# asks for; `pending/<name>`: ones waiting on a gap, with its `GAPS.md`.
+- `examples/<name>`: 46 of `docs/examples`' 47 games that use no package, written in C# by three agents from the spelling reference alone (2026-12-01), each lowering to Tide whose generated C is the original's but for Unity's named colors written as their values (`Color.red`), a sort comparison spelled `b < a` for `a > b` (lists) and one function emitted later (gui-desktop): checked by diffing tidec's C, normalized, for each. A `root.txt` names where its assets are (`tide-cs --root`).
+- `pending/crowd`: waits on baked animation's types (Tide code tidec compiles in, which `--csharp-api` doesn't write yet) and on a skinned model's own names from its file (`animations.sway`, `skeleton.bones.bone5`), which C# could only have from per-asset generated declarations. The 7 examples using packages (`physics-2d/3d`, `render2d`, `render3d*`, `particles`) wait on C# for package types (In Unity).
 
 ## The generated API
 

@@ -81,6 +81,10 @@ A field's default is `[Default(20f)]`, so `new Body()` and `default(Body)` have 
 | `int Parse(string s) fails ParseError` | `static Result<int, ParseError> Parse(string s)`, `return Fail(error);`, and at the call `.Or(0)`, `.TryGet(out var v)`, `.Try()` |
 | `async event(...)`, `await Wait.Seconds(1)` | `[On] static async TideTask ...`, `await Wait.Seconds(1)` |
 | `GUILayout.Area(Anchor.UpperLeft) { ... }` | `using (GUILayout.Area(Anchor.UpperLeft)) { ... }` |
+| `parallel (var at in grid.cells) { ... }` | `foreach (var at in grid.cells.Parallel()) { ... }` |
+| `frag Glow(Corner c, out Color color)` reading `this.world` | `[Frag] static void Glow(in Corner c, out Color color, in Pixel pixel)` reading `pixel.world` |
+| `Draw.Mesh(ribbon.vertices, ribbon.indices, Wave, Stripes)` | `Draw.Mesh(ribbon.vertices, ribbon.indices, TideShaders.Wave, TideShaders.Stripes)` |
+| `input.jump.down` | `input.jump.Down()` |
 | `[Stage(Stages.Physics)]`, `[After(Move)]` | `[Stage(Stages.Physics)]`, `[After(nameof(Move))]` |
 
 `Vector2`, `Vector3`, `Quaternion`, `Color`, `Mathf` and Unity.Mathematics' `math` work as in Unity, computed with Tide's math, which gives the same bits on every machine.
