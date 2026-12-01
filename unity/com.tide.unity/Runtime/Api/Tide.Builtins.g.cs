@@ -1590,6 +1590,15 @@ namespace Tide
         /// How what's drawn goes over what's there: <c>Blend.Alpha</c> (by its alpha, each frame's first),
         /// <c>Blend.Add</c> (added to it, as light is), <c>Blend.Multiply</c> (what's there times it) or
         /// <c>Blend.Replace</c> (in its place, alpha too). It's the window's: a render target has its own,
+        /// <c>target.Blend</c>. For the draws in its block: what it found is put back when the block ends, however the
+        /// block is left. To set it for the draws that follow instead, <c>Draw.SetBlend</c>.
+        /// </summary>
+        public Scope Blend(Blend mode) => throw null;
+
+        /// <summary>
+        /// How what's drawn goes over what's there: <c>Blend.Alpha</c> (by its alpha, each frame's first),
+        /// <c>Blend.Add</c> (added to it, as light is), <c>Blend.Multiply</c> (what's there times it) or
+        /// <c>Blend.Replace</c> (in its place, alpha too). It's the window's: a render target has its own,
         /// <c>target.Blend</c>. For the draws after it, in this view and the views that follow, until it's set again:
         /// every frame starts over. Around some draws only, <c>Draw.Blend(...) { ... }</c>.
         /// </summary>
@@ -1607,6 +1616,14 @@ namespace Tide
         /// set it for the draws that follow instead, <c>Draw.SetTint</c>.
         /// </summary>
         public void Tint(global::UnityEngine.Color color, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// What everything drawn has its color multiplied by, alpha too: <c>Color(1, 1, 1, 0.5)</c> fades it by half.
+        /// It's the window's: a render target has its own, <c>target.Tint</c>. In a block, it multiplies the tint there
+        /// is. For the draws in its block: what it found is put back when the block ends, however the block is left. To
+        /// set it for the draws that follow instead, <c>Draw.SetTint</c>.
+        /// </summary>
+        public Scope Tint(global::UnityEngine.Color color) => throw null;
 
         /// <summary>
         /// What everything drawn has its color multiplied by, alpha too: <c>Color(1, 1, 1, 0.5)</c> fades it by half.
@@ -1636,6 +1653,16 @@ namespace Tide
         /// <c>test</c> passes, <c>value</c> against the number stored there (<c>StencilTest.Equal</c>: where it's
         /// <c>value</c>; <c>StencilTest.Less</c>: where <c>value</c> is less than it; <c>StencilTest.Always</c>, each
         /// frame's first: everywhere), and where they draw, <c>operation</c> says what becomes of the stored number.
+        /// For the draws in its block: what it found is put back when the block ends, however the block is left. To set
+        /// it for the draws that follow instead, <c>Draw.SetStencil</c>.
+        /// </summary>
+        public Scope Stencil(StencilTest test, int value) => throw null;
+
+        /// <summary>
+        /// What the draws do with stencil, a number from 0 to 255 for each pixel beside its depth: they draw only where
+        /// <c>test</c> passes, <c>value</c> against the number stored there (<c>StencilTest.Equal</c>: where it's
+        /// <c>value</c>; <c>StencilTest.Less</c>: where <c>value</c> is less than it; <c>StencilTest.Always</c>, each
+        /// frame's first: everywhere), and where they draw, <c>operation</c> says what becomes of the stored number.
         /// For the draws after it, in this view and the views that follow, until it's set again: every frame starts
         /// over. Around some draws only, <c>Draw.Stencil(...) { ... }</c>.
         /// </summary>
@@ -1650,6 +1677,16 @@ namespace Tide
         /// it for the draws that follow instead, <c>Draw.SetStencil</c>.
         /// </summary>
         public void Stencil(StencilTest test, int value, StencilOp operation, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// What the draws do with stencil, a number from 0 to 255 for each pixel beside its depth: they draw only where
+        /// <c>test</c> passes, <c>value</c> against the number stored there (<c>StencilTest.Equal</c>: where it's
+        /// <c>value</c>; <c>StencilTest.Less</c>: where <c>value</c> is less than it; <c>StencilTest.Always</c>, each
+        /// frame's first: everywhere), and where they draw, <c>operation</c> says what becomes of the stored number.
+        /// For the draws in its block: what it found is put back when the block ends, however the block is left. To set
+        /// it for the draws that follow instead, <c>Draw.SetStencil</c>.
+        /// </summary>
+        public Scope Stencil(StencilTest test, int value, StencilOp operation) => throw null;
 
         /// <summary>
         /// What the draws do with stencil, a number from 0 to 255 for each pixel beside its depth: they draw only where
@@ -1680,6 +1717,16 @@ namespace Tide
         /// Moves, turns and scales the 2D draws (shapes, text and 2D meshes), in the units they're in, about (0, 0):
         /// scaled, then turned by <c>rotation</c> (radians, from +x towards +y), then moved by <c>offset</c>. Shapes
         /// stay shapes; text that's only moved and scaled as much each way stays fitted to pixels, and turned or
+        /// stretched text is drawn without. In a block, it's inside the transform there is. For the draws in its block:
+        /// what it found is put back when the block ends, however the block is left. To set it for the draws that
+        /// follow instead, <c>Draw.SetTransform</c>.
+        /// </summary>
+        public Scope Transform(global::Unity.Mathematics.float2 offset) => throw null;
+
+        /// <summary>
+        /// Moves, turns and scales the 2D draws (shapes, text and 2D meshes), in the units they're in, about (0, 0):
+        /// scaled, then turned by <c>rotation</c> (radians, from +x towards +y), then moved by <c>offset</c>. Shapes
+        /// stay shapes; text that's only moved and scaled as much each way stays fitted to pixels, and turned or
         /// stretched text is drawn without. In a block, it's inside the transform there is. For the draws after it, in
         /// this view and the views that follow, until it's set again: every frame starts over. Around some draws only,
         /// <c>Draw.Transform(...) { ... }</c>.
@@ -1695,6 +1742,16 @@ namespace Tide
         /// follow instead, <c>Draw.SetTransform</c>.
         /// </summary>
         public void Transform(global::Unity.Mathematics.float2 offset, float rotation, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// Moves, turns and scales the 2D draws (shapes, text and 2D meshes), in the units they're in, about (0, 0):
+        /// scaled, then turned by <c>rotation</c> (radians, from +x towards +y), then moved by <c>offset</c>. Shapes
+        /// stay shapes; text that's only moved and scaled as much each way stays fitted to pixels, and turned or
+        /// stretched text is drawn without. In a block, it's inside the transform there is. For the draws in its block:
+        /// what it found is put back when the block ends, however the block is left. To set it for the draws that
+        /// follow instead, <c>Draw.SetTransform</c>.
+        /// </summary>
+        public Scope Transform(global::Unity.Mathematics.float2 offset, float rotation) => throw null;
 
         /// <summary>
         /// Moves, turns and scales the 2D draws (shapes, text and 2D meshes), in the units they're in, about (0, 0):
@@ -1720,6 +1777,16 @@ namespace Tide
         /// Moves, turns and scales the 2D draws (shapes, text and 2D meshes), in the units they're in, about (0, 0):
         /// scaled, then turned by <c>rotation</c> (radians, from +x towards +y), then moved by <c>offset</c>. Shapes
         /// stay shapes; text that's only moved and scaled as much each way stays fitted to pixels, and turned or
+        /// stretched text is drawn without. In a block, it's inside the transform there is. For the draws in its block:
+        /// what it found is put back when the block ends, however the block is left. To set it for the draws that
+        /// follow instead, <c>Draw.SetTransform</c>.
+        /// </summary>
+        public Scope Transform(global::Unity.Mathematics.float2 offset, float rotation, float scale) => throw null;
+
+        /// <summary>
+        /// Moves, turns and scales the 2D draws (shapes, text and 2D meshes), in the units they're in, about (0, 0):
+        /// scaled, then turned by <c>rotation</c> (radians, from +x towards +y), then moved by <c>offset</c>. Shapes
+        /// stay shapes; text that's only moved and scaled as much each way stays fitted to pixels, and turned or
         /// stretched text is drawn without. In a block, it's inside the transform there is. For the draws after it, in
         /// this view and the views that follow, until it's set again: every frame starts over. Around some draws only,
         /// <c>Draw.Transform(...) { ... }</c>.
@@ -1735,6 +1802,16 @@ namespace Tide
         /// follow instead, <c>Draw.SetTransform</c>.
         /// </summary>
         public void Transform(global::Unity.Mathematics.float2 offset, float rotation, global::Unity.Mathematics.float2 scale, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// Moves, turns and scales the 2D draws (shapes, text and 2D meshes), in the units they're in, about (0, 0):
+        /// scaled, then turned by <c>rotation</c> (radians, from +x towards +y), then moved by <c>offset</c>. Shapes
+        /// stay shapes; text that's only moved and scaled as much each way stays fitted to pixels, and turned or
+        /// stretched text is drawn without. In a block, it's inside the transform there is. For the draws in its block:
+        /// what it found is put back when the block ends, however the block is left. To set it for the draws that
+        /// follow instead, <c>Draw.SetTransform</c>.
+        /// </summary>
+        public Scope Transform(global::Unity.Mathematics.float2 offset, float rotation, global::Unity.Mathematics.float2 scale) => throw null;
 
         /// <summary>
         /// Moves, turns and scales the 2D draws (shapes, text and 2D meshes), in the units they're in, about (0, 0):
@@ -1756,6 +1833,14 @@ namespace Tide
 
         /// <summary>
         /// Puts the 2D draws through a matrix, in the units they're in: its first two columns are where (1, 0) and (0,
+        /// 1) go, and its third where (0, 0) does. In a block, it's inside the transform there is. For the draws in its
+        /// block: what it found is put back when the block ends, however the block is left. To set it for the draws
+        /// that follow instead, <c>Draw.SetTransform</c>.
+        /// </summary>
+        public Scope Transform(global::Unity.Mathematics.float3x3 matrix) => throw null;
+
+        /// <summary>
+        /// Puts the 2D draws through a matrix, in the units they're in: its first two columns are where (1, 0) and (0,
         /// 1) go, and its third where (0, 0) does. In a block, it's inside the transform there is. For the draws after
         /// it, in this view and the views that follow, until it's set again: every frame starts over. Around some draws
         /// only, <c>Draw.Transform(...) { ... }</c>.
@@ -1768,6 +1853,13 @@ namespace Tide
         /// however the block is left. To set it for the draws that follow instead, <c>Draw.SetTransform</c>.
         /// </summary>
         public void Transform(global::Unity.Mathematics.float4x4 transform, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// Puts the 3D meshes through <c>transform</c> on their way to the world, each after its own. In a block, it's
+        /// inside the transform there is. For the draws in its block: what it found is put back when the block ends,
+        /// however the block is left. To set it for the draws that follow instead, <c>Draw.SetTransform</c>.
+        /// </summary>
+        public Scope Transform(global::Unity.Mathematics.float4x4 transform) => throw null;
 
         /// <summary>
         /// Puts the 3D meshes through <c>transform</c> on their way to the world, each after its own. In a block, it's
@@ -1801,6 +1893,19 @@ namespace Tide
         /// <c>Depth.None</c> (drawn over whatever is there), <c>Depth.Only</c> (read and written, and no color: a
         /// pre-pass, whose frag can still discard and cover) or <c>Depth.Equal</c> (drawn only where its depth is the
         /// one there, writing none: lit after a pre-pass, each covered pixel once). Only 3D meshes have depth: the 2D
+        /// draws (shapes, text and 2D meshes) draw over what's there, in order, whatever this says. For the draws in
+        /// its block: what it found is put back when the block ends, however the block is left. To set it for the draws
+        /// that follow instead, <c>Draw.SetDepth</c>.
+        /// </summary>
+        public Scope Depth(Depth mode) => throw null;
+
+        /// <summary>
+        /// What the 3D meshes do with depth: <c>Depth.ReadWrite</c> (each frame's first: a mesh is hidden behind what's
+        /// nearer and hides what's drawn behind it later, whatever the order), <c>Depth.Read</c> (hidden behind what's
+        /// nearer, and hides nothing: what's see-through, drawn after what's solid, like decals, glass and smoke),
+        /// <c>Depth.None</c> (drawn over whatever is there), <c>Depth.Only</c> (read and written, and no color: a
+        /// pre-pass, whose frag can still discard and cover) or <c>Depth.Equal</c> (drawn only where its depth is the
+        /// one there, writing none: lit after a pre-pass, each covered pixel once). Only 3D meshes have depth: the 2D
         /// draws (shapes, text and 2D meshes) draw over what's there, in order, whatever this says. For the draws after
         /// it, in this view and the views that follow, until it's set again: every frame starts over. Around some draws
         /// only, <c>Draw.Depth(...) { ... }</c>.
@@ -1822,6 +1927,14 @@ namespace Tide
 
         /// <summary>
         /// Depth offset for 3D draws: positive pushes away from the camera. Constant is truncated precision steps;
+        /// slope scales depth slope. Blocks restore the prior setting. For the draws in its block: what it found is put
+        /// back when the block ends, however the block is left. To set it for the draws that follow instead,
+        /// <c>Draw.SetDepthBias</c>.
+        /// </summary>
+        public Scope DepthBias(float constant, float slope) => throw null;
+
+        /// <summary>
+        /// Depth offset for 3D draws: positive pushes away from the camera. Constant is truncated precision steps;
         /// slope scales depth slope. Blocks restore the prior setting. For the draws after it, in this view and the
         /// views that follow, until it's set again: every frame starts over. Around some draws only,
         /// <c>Draw.DepthBias(...) { ... }</c>.
@@ -1833,6 +1946,12 @@ namespace Tide
         /// block is left. To set it for the draws that follow instead, <c>Draw.SetDepthBias</c>.
         /// </summary>
         public void DepthBias(global::System.Action block) => throw null;
+
+        /// <summary>
+        /// Restore no bias. For the draws in its block: what it found is put back when the block ends, however the
+        /// block is left. To set it for the draws that follow instead, <c>Draw.SetDepthBias</c>.
+        /// </summary>
+        public Scope DepthBias() => throw null;
 
         /// <summary>
         /// Restore no bias. For the draws after it, in this view and the views that follow, until it's set again: every
@@ -1851,6 +1970,18 @@ namespace Tide
         /// follow instead, <c>Draw.SetCull</c>.
         /// </summary>
         public void Cull(Cull side, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// Which side of the 3D meshes' triangles isn't drawn: <c>Cull.Back</c> (each frame's first: a triangle seen
+        /// from behind isn't drawn, so what's solid costs half its triangles), <c>Cull.Front</c> (only the backs are:
+        /// the inside of a shell) or <c>Cull.None</c> (both sides: what's flat or see-through, like a leaf or a pane).
+        /// The front of a triangle is the side its corners go clockwise on, whatever transform or camera it's drawn
+        /// through, one that mirrors too. A face that's missing is usually a triangle wound the other way. Only 3D
+        /// meshes' triangles have a back: the 2D draws draw whichever way they're wound. For the draws in its block:
+        /// what it found is put back when the block ends, however the block is left. To set it for the draws that
+        /// follow instead, <c>Draw.SetCull</c>.
+        /// </summary>
+        public Scope Cull(Cull side) => throw null;
 
         /// <summary>
         /// Which side of the 3D meshes' triangles isn't drawn: <c>Cull.Back</c> (each frame's first: a triangle seen
@@ -1881,6 +2012,15 @@ namespace Tide
         /// <summary>
         /// Skip 3D instances whose bounds are wholly outside this destination's camera. Enabled each frame. Custom
         /// verts and skinned meshes need explicit Bounds; unknown bounds keep the draw. This changes drawing only,
+        /// never view execution or match simulation. For the draws in its block: what it found is put back when the
+        /// block ends, however the block is left. To set it for the draws that follow instead,
+        /// <c>Draw.SetFrustumCulling</c>.
+        /// </summary>
+        public Scope FrustumCulling(bool enabled) => throw null;
+
+        /// <summary>
+        /// Skip 3D instances whose bounds are wholly outside this destination's camera. Enabled each frame. Custom
+        /// verts and skinned meshes need explicit Bounds; unknown bounds keep the draw. This changes drawing only,
         /// never view execution or match simulation. For the draws after it, in this view and the views that follow,
         /// until it's set again: every frame starts over. Around some draws only, <c>Draw.FrustumCulling(...) { ...
         /// }</c>.
@@ -1901,6 +2041,16 @@ namespace Tide
         /// <c>Draw.SetOcclusion</c>.
         /// </summary>
         public void Occlusion(bool enabled, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// Leave out the instances of 3D lists drawn instanced that the depth already drawn in the frame surely hides,
+        /// tested on the GPU: they'd fail the depth test, so the pixels are the same. Off each frame, as measuring that
+        /// depth costs GPU time: worth it where much is hidden behind what's drawn first. Needs bounds, as frustum
+        /// culling does. This changes drawing only, never views or the match. For the draws in its block: what it found
+        /// is put back when the block ends, however the block is left. To set it for the draws that follow instead,
+        /// <c>Draw.SetOcclusion</c>.
+        /// </summary>
+        public Scope Occlusion(bool enabled) => throw null;
 
         /// <summary>
         /// Leave out the instances of 3D lists drawn instanced that the depth already drawn in the frame surely hides,
@@ -1928,6 +2078,14 @@ namespace Tide
         /// <summary>
         /// A conservative mesh-local box for frustum culling: center and full size, before the instance transform and
         /// Draw.Transform. Include all skinning or custom vertex displacement. Invalid bounds keep the draw. For the
+        /// draws in its block: what it found is put back when the block ends, however the block is left. To set it for
+        /// the draws that follow instead, <c>Draw.SetBounds</c>.
+        /// </summary>
+        public Scope Bounds(global::Unity.Mathematics.float3 center, global::Unity.Mathematics.float3 size) => throw null;
+
+        /// <summary>
+        /// A conservative mesh-local box for frustum culling: center and full size, before the instance transform and
+        /// Draw.Transform. Include all skinning or custom vertex displacement. Invalid bounds keep the draw. For the
         /// draws after it, in this view and the views that follow, until it's set again: every frame starts over.
         /// Around some draws only, <c>Draw.Bounds(...) { ... }</c>.
         /// </summary>
@@ -1939,6 +2097,13 @@ namespace Tide
         /// the draws that follow instead, <c>Draw.SetBounds</c>.
         /// </summary>
         public void Bounds(global::System.Action block) => throw null;
+
+        /// <summary>
+        /// Use geometry bounds where known; custom verts and skinned meshes remain uncullable without bounds. For the
+        /// draws in its block: what it found is put back when the block ends, however the block is left. To set it for
+        /// the draws that follow instead, <c>Draw.SetBounds</c>.
+        /// </summary>
+        public Scope Bounds() => throw null;
 
         /// <summary>
         /// Use geometry bounds where known; custom verts and skinned meshes remain uncullable without bounds. For the
@@ -1960,6 +2125,15 @@ namespace Tide
         /// Which level of detail the meshes marked <c>[LOD]</c> draw at, in place of the one each would pick by how big
         /// it is on screen: <c>0</c> is the full mesh, <c>1</c> the first simpler one, and a number past a mesh's last
         /// level is its last. Every instance of an instanced draw has it, in the order they're given. A mesh with no
+        /// levels draws as it always does. For the draws in its block: what it found is put back when the block ends,
+        /// however the block is left. To set it for the draws that follow instead, <c>Draw.SetLOD</c>.
+        /// </summary>
+        public Scope LOD(int level) => throw null;
+
+        /// <summary>
+        /// Which level of detail the meshes marked <c>[LOD]</c> draw at, in place of the one each would pick by how big
+        /// it is on screen: <c>0</c> is the full mesh, <c>1</c> the first simpler one, and a number past a mesh's last
+        /// level is its last. Every instance of an instanced draw has it, in the order they're given. A mesh with no
         /// levels draws as it always does. For the draws after it, in this view and the views that follow, until it's
         /// set again: every frame starts over. Around some draws only, <c>Draw.LOD(...) { ... }</c>.
         /// </summary>
@@ -1971,6 +2145,13 @@ namespace Tide
         /// is left. To set it for the draws that follow instead, <c>Draw.SetLOD</c>.
         /// </summary>
         public void LOD(global::System.Action block) => throw null;
+
+        /// <summary>
+        /// Back to each mesh marked <c>[LOD]</c> picking its own level of detail, by how big it is on screen, as each
+        /// frame starts. For the draws in its block: what it found is put back when the block ends, however the block
+        /// is left. To set it for the draws that follow instead, <c>Draw.SetLOD</c>.
+        /// </summary>
+        public Scope LOD() => throw null;
 
         /// <summary>
         /// Back to each mesh marked <c>[LOD]</c> picking its own level of detail, by how big it is on screen, as each
@@ -1991,6 +2172,15 @@ namespace Tide
         /// <summary>
         /// How many screen pixels of estimated error an automatic LOD may have: 1 by default. Higher values allow
         /// coarser meshes at the same distance; values below 1 retain more detail. Nonpositive or nonfinite values
+        /// restore 1. A forced LOD level wins over this tolerance. For the draws in its block: what it found is put
+        /// back when the block ends, however the block is left. To set it for the draws that follow instead,
+        /// <c>Draw.SetLODPixels</c>.
+        /// </summary>
+        public Scope LODPixels(float pixels) => throw null;
+
+        /// <summary>
+        /// How many screen pixels of estimated error an automatic LOD may have: 1 by default. Higher values allow
+        /// coarser meshes at the same distance; values below 1 retain more detail. Nonpositive or nonfinite values
         /// restore 1. A forced LOD level wins over this tolerance. For the draws after it, in this view and the views
         /// that follow, until it's set again: every frame starts over. Around some draws only, <c>Draw.LODPixels(...) {
         /// ... }</c>.
@@ -2003,6 +2193,13 @@ namespace Tide
         /// <c>Draw.SetLODPixels</c>.
         /// </summary>
         public void LODPixels(global::System.Action block) => throw null;
+
+        /// <summary>
+        /// Restore the default automatic LOD error tolerance of 1 pixel. For the draws in its block: what it found is
+        /// put back when the block ends, however the block is left. To set it for the draws that follow instead,
+        /// <c>Draw.SetLODPixels</c>.
+        /// </summary>
+        public Scope LODPixels() => throw null;
 
         /// <summary>
         /// Restore the default automatic LOD error tolerance of 1 pixel. For the draws after it, in this view and the
@@ -2019,6 +2216,15 @@ namespace Tide
         /// draws that follow instead, <c>Draw.SetLODCamera</c>.
         /// </summary>
         public void LODCamera(global::Unity.Mathematics.float3 position, global::Unity.Mathematics.quaternion rotation, float fieldOfView, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// The camera the meshes marked <c>[LOD]</c> pick their level of detail through, in place of the one they're
+        /// drawn through, which stays as it is: a shadow map told the player's camera casts, for each mesh, the level
+        /// the player sees. It's taken as the window's camera, so the pixels it counts are the window's. For the draws
+        /// in its block: what it found is put back when the block ends, however the block is left. To set it for the
+        /// draws that follow instead, <c>Draw.SetLODCamera</c>.
+        /// </summary>
+        public Scope LODCamera(global::Unity.Mathematics.float3 position, global::Unity.Mathematics.quaternion rotation, float fieldOfView) => throw null;
 
         /// <summary>
         /// The camera the meshes marked <c>[LOD]</c> pick their level of detail through, in place of the one they're
@@ -2041,6 +2247,15 @@ namespace Tide
         /// <summary>
         /// The camera the meshes marked <c>[LOD]</c> pick their level of detail through, as matrices: what
         /// <c>Draw.CameraTransform()</c> and <c>Draw.CameraProjection()</c> give of the camera to pick by. The draws
+        /// still go through their destination's own camera. For the draws in its block: what it found is put back when
+        /// the block ends, however the block is left. To set it for the draws that follow instead,
+        /// <c>Draw.SetLODCamera</c>.
+        /// </summary>
+        public Scope LODCamera(global::Unity.Mathematics.float4x4 transform, global::Unity.Mathematics.float4x4 projection) => throw null;
+
+        /// <summary>
+        /// The camera the meshes marked <c>[LOD]</c> pick their level of detail through, as matrices: what
+        /// <c>Draw.CameraTransform()</c> and <c>Draw.CameraProjection()</c> give of the camera to pick by. The draws
         /// still go through their destination's own camera. For the draws after it, in this view and the views that
         /// follow, until it's set again: every frame starts over. Around some draws only, <c>Draw.LODCamera(...) { ...
         /// }</c>.
@@ -2053,6 +2268,13 @@ namespace Tide
         /// for the draws that follow instead, <c>Draw.SetLODCamera</c>.
         /// </summary>
         public void LODCamera(global::System.Action block) => throw null;
+
+        /// <summary>
+        /// Back to picking levels of detail through the camera the meshes are drawn through, as each frame starts. For
+        /// the draws in its block: what it found is put back when the block ends, however the block is left. To set it
+        /// for the draws that follow instead, <c>Draw.SetLODCamera</c>.
+        /// </summary>
+        public Scope LODCamera() => throw null;
 
         /// <summary>
         /// Back to picking levels of detail through the camera the meshes are drawn through, as each frame starts. For
@@ -2073,6 +2295,15 @@ namespace Tide
         /// <summary>
         /// The 2D camera, which the shapes, text and 2D meshes go through: <c>center</c> is the world position at the
         /// middle of the screen and <c>size</c> is half the visible height, like Unity's orthographic size. The 3D
+        /// camera is the version with a position, a rotation and a field of view, or with matrices. For the draws in
+        /// its block: what it found is put back when the block ends, however the block is left. To set it for the draws
+        /// that follow instead, <c>Draw.SetCamera</c>.
+        /// </summary>
+        public Scope Camera(global::Unity.Mathematics.float2 center, float size) => throw null;
+
+        /// <summary>
+        /// The 2D camera, which the shapes, text and 2D meshes go through: <c>center</c> is the world position at the
+        /// middle of the screen and <c>size</c> is half the visible height, like Unity's orthographic size. The 3D
         /// camera is the version with a position, a rotation and a field of view, or with matrices. For the draws after
         /// it, in this view and the views that follow, until it's set again: every frame starts over. Around some draws
         /// only, <c>Draw.Camera(...) { ... }</c>.
@@ -2085,6 +2316,13 @@ namespace Tide
         /// that follow instead, <c>Draw.SetScreen</c>.
         /// </summary>
         public void Screen(global::System.Action block) => throw null;
+
+        /// <summary>
+        /// The 2D draws are in the screen's pixels: from the top left, with y down, as the GUI's are. For the draws in
+        /// its block: what it found is put back when the block ends, however the block is left. To set it for the draws
+        /// that follow instead, <c>Draw.SetScreen</c>.
+        /// </summary>
+        public Scope Screen() => throw null;
 
         /// <summary>
         /// The 2D draws are in the screen's pixels: from the top left, with y down, as the GUI's are. For the draws
@@ -2104,6 +2342,14 @@ namespace Tide
         /// <summary>
         /// The 3D camera the 3D meshes go through: where it is, which way it looks (along its rotation's +z), and how
         /// much it sees up and down, in degrees, like Unity's Camera.fieldOfView. It sees from 0.3 units in front of it
+        /// on, however far. For the draws in its block: what it found is put back when the block ends, however the
+        /// block is left. To set it for the draws that follow instead, <c>Draw.SetCamera</c>.
+        /// </summary>
+        public Scope Camera(global::Unity.Mathematics.float3 position, global::Unity.Mathematics.quaternion rotation, float fieldOfView) => throw null;
+
+        /// <summary>
+        /// The 3D camera the 3D meshes go through: where it is, which way it looks (along its rotation's +z), and how
+        /// much it sees up and down, in degrees, like Unity's Camera.fieldOfView. It sees from 0.3 units in front of it
         /// on, however far. For the draws after it, in this view and the views that follow, until it's set again: every
         /// frame starts over. Around some draws only, <c>Draw.Camera(...) { ... }</c>.
         /// </summary>
@@ -2116,6 +2362,14 @@ namespace Tide
         /// ends, however the block is left. To set it for the draws that follow instead, <c>Draw.SetCamera</c>.
         /// </summary>
         public void Camera(global::Unity.Mathematics.float4x4 transform, global::Unity.Mathematics.float4x4 projection, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// The 3D camera with any projection: <c>transform</c> places the camera in the world, looking along its +z,
+        /// and <c>projection</c> (<c>float4x4.PerspectiveFov</c>, <c>float4x4.Ortho</c>) takes what it sees to the
+        /// screen, the screen's shape included. For the draws in its block: what it found is put back when the block
+        /// ends, however the block is left. To set it for the draws that follow instead, <c>Draw.SetCamera</c>.
+        /// </summary>
+        public Scope Camera(global::Unity.Mathematics.float4x4 transform, global::Unity.Mathematics.float4x4 projection) => throw null;
 
         /// <summary>
         /// The 3D camera with any projection: <c>transform</c> places the camera in the world, looking along its +z,
@@ -2448,6 +2702,14 @@ namespace Tide
         /// instead, <c>Draw.SetClip</c>.
         /// </summary>
         public void Clip(global::UnityEngine.Rect rect, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// Only what's inside <c>rect</c> draws: from (x, y) to (x + width, y + height), in the units the 2D draws are
+        /// in. In a block, it's what of <c>rect</c> is inside the clip there is. For the draws in its block: what it
+        /// found is put back when the block ends, however the block is left. To set it for the draws that follow
+        /// instead, <c>Draw.SetClip</c>.
+        /// </summary>
+        public Scope Clip(global::UnityEngine.Rect rect) => throw null;
 
         /// <summary>
         /// Only what's inside <c>rect</c> draws: from (x, y) to (x + width, y + height), in the units the 2D draws are
@@ -5034,6 +5296,15 @@ namespace Tide
         /// How what's drawn goes over what's there: <c>Blend.Alpha</c> (by its alpha, each frame's first),
         /// <c>Blend.Add</c> (added to it, as light is), <c>Blend.Multiply</c> (what's there times it) or
         /// <c>Blend.Replace</c> (in its place, alpha too). It's the window's: a render target has its own,
+        /// <c>target.Blend</c>. For the draws in its block: what it found is put back when the block ends, however the
+        /// block is left. To set it for the draws that follow instead, <c>Draw.SetBlend</c>.
+        /// </summary>
+        public static Scope Blend(Blend mode) => throw null;
+
+        /// <summary>
+        /// How what's drawn goes over what's there: <c>Blend.Alpha</c> (by its alpha, each frame's first),
+        /// <c>Blend.Add</c> (added to it, as light is), <c>Blend.Multiply</c> (what's there times it) or
+        /// <c>Blend.Replace</c> (in its place, alpha too). It's the window's: a render target has its own,
         /// <c>target.Blend</c>. For the draws after it, in this view and the views that follow, until it's set again:
         /// every frame starts over. Around some draws only, <c>Draw.Blend(...) { ... }</c>.
         /// </summary>
@@ -5051,6 +5322,14 @@ namespace Tide
         /// set it for the draws that follow instead, <c>Draw.SetTint</c>.
         /// </summary>
         public static void Tint(global::UnityEngine.Color color, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// What everything drawn has its color multiplied by, alpha too: <c>Color(1, 1, 1, 0.5)</c> fades it by half.
+        /// It's the window's: a render target has its own, <c>target.Tint</c>. In a block, it multiplies the tint there
+        /// is. For the draws in its block: what it found is put back when the block ends, however the block is left. To
+        /// set it for the draws that follow instead, <c>Draw.SetTint</c>.
+        /// </summary>
+        public static Scope Tint(global::UnityEngine.Color color) => throw null;
 
         /// <summary>
         /// What everything drawn has its color multiplied by, alpha too: <c>Color(1, 1, 1, 0.5)</c> fades it by half.
@@ -5080,6 +5359,16 @@ namespace Tide
         /// <c>test</c> passes, <c>value</c> against the number stored there (<c>StencilTest.Equal</c>: where it's
         /// <c>value</c>; <c>StencilTest.Less</c>: where <c>value</c> is less than it; <c>StencilTest.Always</c>, each
         /// frame's first: everywhere), and where they draw, <c>operation</c> says what becomes of the stored number.
+        /// For the draws in its block: what it found is put back when the block ends, however the block is left. To set
+        /// it for the draws that follow instead, <c>Draw.SetStencil</c>.
+        /// </summary>
+        public static Scope Stencil(StencilTest test, int value) => throw null;
+
+        /// <summary>
+        /// What the draws do with stencil, a number from 0 to 255 for each pixel beside its depth: they draw only where
+        /// <c>test</c> passes, <c>value</c> against the number stored there (<c>StencilTest.Equal</c>: where it's
+        /// <c>value</c>; <c>StencilTest.Less</c>: where <c>value</c> is less than it; <c>StencilTest.Always</c>, each
+        /// frame's first: everywhere), and where they draw, <c>operation</c> says what becomes of the stored number.
         /// For the draws after it, in this view and the views that follow, until it's set again: every frame starts
         /// over. Around some draws only, <c>Draw.Stencil(...) { ... }</c>.
         /// </summary>
@@ -5094,6 +5383,16 @@ namespace Tide
         /// it for the draws that follow instead, <c>Draw.SetStencil</c>.
         /// </summary>
         public static void Stencil(StencilTest test, int value, StencilOp operation, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// What the draws do with stencil, a number from 0 to 255 for each pixel beside its depth: they draw only where
+        /// <c>test</c> passes, <c>value</c> against the number stored there (<c>StencilTest.Equal</c>: where it's
+        /// <c>value</c>; <c>StencilTest.Less</c>: where <c>value</c> is less than it; <c>StencilTest.Always</c>, each
+        /// frame's first: everywhere), and where they draw, <c>operation</c> says what becomes of the stored number.
+        /// For the draws in its block: what it found is put back when the block ends, however the block is left. To set
+        /// it for the draws that follow instead, <c>Draw.SetStencil</c>.
+        /// </summary>
+        public static Scope Stencil(StencilTest test, int value, StencilOp operation) => throw null;
 
         /// <summary>
         /// What the draws do with stencil, a number from 0 to 255 for each pixel beside its depth: they draw only where
@@ -5124,6 +5423,16 @@ namespace Tide
         /// Moves, turns and scales the 2D draws (shapes, text and 2D meshes), in the units they're in, about (0, 0):
         /// scaled, then turned by <c>rotation</c> (radians, from +x towards +y), then moved by <c>offset</c>. Shapes
         /// stay shapes; text that's only moved and scaled as much each way stays fitted to pixels, and turned or
+        /// stretched text is drawn without. In a block, it's inside the transform there is. For the draws in its block:
+        /// what it found is put back when the block ends, however the block is left. To set it for the draws that
+        /// follow instead, <c>Draw.SetTransform</c>.
+        /// </summary>
+        public static Scope Transform(global::Unity.Mathematics.float2 offset) => throw null;
+
+        /// <summary>
+        /// Moves, turns and scales the 2D draws (shapes, text and 2D meshes), in the units they're in, about (0, 0):
+        /// scaled, then turned by <c>rotation</c> (radians, from +x towards +y), then moved by <c>offset</c>. Shapes
+        /// stay shapes; text that's only moved and scaled as much each way stays fitted to pixels, and turned or
         /// stretched text is drawn without. In a block, it's inside the transform there is. For the draws after it, in
         /// this view and the views that follow, until it's set again: every frame starts over. Around some draws only,
         /// <c>Draw.Transform(...) { ... }</c>.
@@ -5139,6 +5448,16 @@ namespace Tide
         /// follow instead, <c>Draw.SetTransform</c>.
         /// </summary>
         public static void Transform(global::Unity.Mathematics.float2 offset, float rotation, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// Moves, turns and scales the 2D draws (shapes, text and 2D meshes), in the units they're in, about (0, 0):
+        /// scaled, then turned by <c>rotation</c> (radians, from +x towards +y), then moved by <c>offset</c>. Shapes
+        /// stay shapes; text that's only moved and scaled as much each way stays fitted to pixels, and turned or
+        /// stretched text is drawn without. In a block, it's inside the transform there is. For the draws in its block:
+        /// what it found is put back when the block ends, however the block is left. To set it for the draws that
+        /// follow instead, <c>Draw.SetTransform</c>.
+        /// </summary>
+        public static Scope Transform(global::Unity.Mathematics.float2 offset, float rotation) => throw null;
 
         /// <summary>
         /// Moves, turns and scales the 2D draws (shapes, text and 2D meshes), in the units they're in, about (0, 0):
@@ -5164,6 +5483,16 @@ namespace Tide
         /// Moves, turns and scales the 2D draws (shapes, text and 2D meshes), in the units they're in, about (0, 0):
         /// scaled, then turned by <c>rotation</c> (radians, from +x towards +y), then moved by <c>offset</c>. Shapes
         /// stay shapes; text that's only moved and scaled as much each way stays fitted to pixels, and turned or
+        /// stretched text is drawn without. In a block, it's inside the transform there is. For the draws in its block:
+        /// what it found is put back when the block ends, however the block is left. To set it for the draws that
+        /// follow instead, <c>Draw.SetTransform</c>.
+        /// </summary>
+        public static Scope Transform(global::Unity.Mathematics.float2 offset, float rotation, float scale) => throw null;
+
+        /// <summary>
+        /// Moves, turns and scales the 2D draws (shapes, text and 2D meshes), in the units they're in, about (0, 0):
+        /// scaled, then turned by <c>rotation</c> (radians, from +x towards +y), then moved by <c>offset</c>. Shapes
+        /// stay shapes; text that's only moved and scaled as much each way stays fitted to pixels, and turned or
         /// stretched text is drawn without. In a block, it's inside the transform there is. For the draws after it, in
         /// this view and the views that follow, until it's set again: every frame starts over. Around some draws only,
         /// <c>Draw.Transform(...) { ... }</c>.
@@ -5179,6 +5508,16 @@ namespace Tide
         /// follow instead, <c>Draw.SetTransform</c>.
         /// </summary>
         public static void Transform(global::Unity.Mathematics.float2 offset, float rotation, global::Unity.Mathematics.float2 scale, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// Moves, turns and scales the 2D draws (shapes, text and 2D meshes), in the units they're in, about (0, 0):
+        /// scaled, then turned by <c>rotation</c> (radians, from +x towards +y), then moved by <c>offset</c>. Shapes
+        /// stay shapes; text that's only moved and scaled as much each way stays fitted to pixels, and turned or
+        /// stretched text is drawn without. In a block, it's inside the transform there is. For the draws in its block:
+        /// what it found is put back when the block ends, however the block is left. To set it for the draws that
+        /// follow instead, <c>Draw.SetTransform</c>.
+        /// </summary>
+        public static Scope Transform(global::Unity.Mathematics.float2 offset, float rotation, global::Unity.Mathematics.float2 scale) => throw null;
 
         /// <summary>
         /// Moves, turns and scales the 2D draws (shapes, text and 2D meshes), in the units they're in, about (0, 0):
@@ -5200,6 +5539,14 @@ namespace Tide
 
         /// <summary>
         /// Puts the 2D draws through a matrix, in the units they're in: its first two columns are where (1, 0) and (0,
+        /// 1) go, and its third where (0, 0) does. In a block, it's inside the transform there is. For the draws in its
+        /// block: what it found is put back when the block ends, however the block is left. To set it for the draws
+        /// that follow instead, <c>Draw.SetTransform</c>.
+        /// </summary>
+        public static Scope Transform(global::Unity.Mathematics.float3x3 matrix) => throw null;
+
+        /// <summary>
+        /// Puts the 2D draws through a matrix, in the units they're in: its first two columns are where (1, 0) and (0,
         /// 1) go, and its third where (0, 0) does. In a block, it's inside the transform there is. For the draws after
         /// it, in this view and the views that follow, until it's set again: every frame starts over. Around some draws
         /// only, <c>Draw.Transform(...) { ... }</c>.
@@ -5212,6 +5559,13 @@ namespace Tide
         /// however the block is left. To set it for the draws that follow instead, <c>Draw.SetTransform</c>.
         /// </summary>
         public static void Transform(global::Unity.Mathematics.float4x4 transform, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// Puts the 3D meshes through <c>transform</c> on their way to the world, each after its own. In a block, it's
+        /// inside the transform there is. For the draws in its block: what it found is put back when the block ends,
+        /// however the block is left. To set it for the draws that follow instead, <c>Draw.SetTransform</c>.
+        /// </summary>
+        public static Scope Transform(global::Unity.Mathematics.float4x4 transform) => throw null;
 
         /// <summary>
         /// Puts the 3D meshes through <c>transform</c> on their way to the world, each after its own. In a block, it's
@@ -5245,6 +5599,19 @@ namespace Tide
         /// <c>Depth.None</c> (drawn over whatever is there), <c>Depth.Only</c> (read and written, and no color: a
         /// pre-pass, whose frag can still discard and cover) or <c>Depth.Equal</c> (drawn only where its depth is the
         /// one there, writing none: lit after a pre-pass, each covered pixel once). Only 3D meshes have depth: the 2D
+        /// draws (shapes, text and 2D meshes) draw over what's there, in order, whatever this says. For the draws in
+        /// its block: what it found is put back when the block ends, however the block is left. To set it for the draws
+        /// that follow instead, <c>Draw.SetDepth</c>.
+        /// </summary>
+        public static Scope Depth(Depth mode) => throw null;
+
+        /// <summary>
+        /// What the 3D meshes do with depth: <c>Depth.ReadWrite</c> (each frame's first: a mesh is hidden behind what's
+        /// nearer and hides what's drawn behind it later, whatever the order), <c>Depth.Read</c> (hidden behind what's
+        /// nearer, and hides nothing: what's see-through, drawn after what's solid, like decals, glass and smoke),
+        /// <c>Depth.None</c> (drawn over whatever is there), <c>Depth.Only</c> (read and written, and no color: a
+        /// pre-pass, whose frag can still discard and cover) or <c>Depth.Equal</c> (drawn only where its depth is the
+        /// one there, writing none: lit after a pre-pass, each covered pixel once). Only 3D meshes have depth: the 2D
         /// draws (shapes, text and 2D meshes) draw over what's there, in order, whatever this says. For the draws after
         /// it, in this view and the views that follow, until it's set again: every frame starts over. Around some draws
         /// only, <c>Draw.Depth(...) { ... }</c>.
@@ -5266,6 +5633,14 @@ namespace Tide
 
         /// <summary>
         /// Depth offset for 3D draws: positive pushes away from the camera. Constant is truncated precision steps;
+        /// slope scales depth slope. Blocks restore the prior setting. For the draws in its block: what it found is put
+        /// back when the block ends, however the block is left. To set it for the draws that follow instead,
+        /// <c>Draw.SetDepthBias</c>.
+        /// </summary>
+        public static Scope DepthBias(float constant, float slope) => throw null;
+
+        /// <summary>
+        /// Depth offset for 3D draws: positive pushes away from the camera. Constant is truncated precision steps;
         /// slope scales depth slope. Blocks restore the prior setting. For the draws after it, in this view and the
         /// views that follow, until it's set again: every frame starts over. Around some draws only,
         /// <c>Draw.DepthBias(...) { ... }</c>.
@@ -5277,6 +5652,12 @@ namespace Tide
         /// block is left. To set it for the draws that follow instead, <c>Draw.SetDepthBias</c>.
         /// </summary>
         public static void DepthBias(global::System.Action block) => throw null;
+
+        /// <summary>
+        /// Restore no bias. For the draws in its block: what it found is put back when the block ends, however the
+        /// block is left. To set it for the draws that follow instead, <c>Draw.SetDepthBias</c>.
+        /// </summary>
+        public static Scope DepthBias() => throw null;
 
         /// <summary>
         /// Restore no bias. For the draws after it, in this view and the views that follow, until it's set again: every
@@ -5295,6 +5676,18 @@ namespace Tide
         /// follow instead, <c>Draw.SetCull</c>.
         /// </summary>
         public static void Cull(Cull side, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// Which side of the 3D meshes' triangles isn't drawn: <c>Cull.Back</c> (each frame's first: a triangle seen
+        /// from behind isn't drawn, so what's solid costs half its triangles), <c>Cull.Front</c> (only the backs are:
+        /// the inside of a shell) or <c>Cull.None</c> (both sides: what's flat or see-through, like a leaf or a pane).
+        /// The front of a triangle is the side its corners go clockwise on, whatever transform or camera it's drawn
+        /// through, one that mirrors too. A face that's missing is usually a triangle wound the other way. Only 3D
+        /// meshes' triangles have a back: the 2D draws draw whichever way they're wound. For the draws in its block:
+        /// what it found is put back when the block ends, however the block is left. To set it for the draws that
+        /// follow instead, <c>Draw.SetCull</c>.
+        /// </summary>
+        public static Scope Cull(Cull side) => throw null;
 
         /// <summary>
         /// Which side of the 3D meshes' triangles isn't drawn: <c>Cull.Back</c> (each frame's first: a triangle seen
@@ -5325,6 +5718,15 @@ namespace Tide
         /// <summary>
         /// Skip 3D instances whose bounds are wholly outside this destination's camera. Enabled each frame. Custom
         /// verts and skinned meshes need explicit Bounds; unknown bounds keep the draw. This changes drawing only,
+        /// never view execution or match simulation. For the draws in its block: what it found is put back when the
+        /// block ends, however the block is left. To set it for the draws that follow instead,
+        /// <c>Draw.SetFrustumCulling</c>.
+        /// </summary>
+        public static Scope FrustumCulling(bool enabled) => throw null;
+
+        /// <summary>
+        /// Skip 3D instances whose bounds are wholly outside this destination's camera. Enabled each frame. Custom
+        /// verts and skinned meshes need explicit Bounds; unknown bounds keep the draw. This changes drawing only,
         /// never view execution or match simulation. For the draws after it, in this view and the views that follow,
         /// until it's set again: every frame starts over. Around some draws only, <c>Draw.FrustumCulling(...) { ...
         /// }</c>.
@@ -5345,6 +5747,16 @@ namespace Tide
         /// <c>Draw.SetOcclusion</c>.
         /// </summary>
         public static void Occlusion(bool enabled, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// Leave out the instances of 3D lists drawn instanced that the depth already drawn in the frame surely hides,
+        /// tested on the GPU: they'd fail the depth test, so the pixels are the same. Off each frame, as measuring that
+        /// depth costs GPU time: worth it where much is hidden behind what's drawn first. Needs bounds, as frustum
+        /// culling does. This changes drawing only, never views or the match. For the draws in its block: what it found
+        /// is put back when the block ends, however the block is left. To set it for the draws that follow instead,
+        /// <c>Draw.SetOcclusion</c>.
+        /// </summary>
+        public static Scope Occlusion(bool enabled) => throw null;
 
         /// <summary>
         /// Leave out the instances of 3D lists drawn instanced that the depth already drawn in the frame surely hides,
@@ -5372,6 +5784,14 @@ namespace Tide
         /// <summary>
         /// A conservative mesh-local box for frustum culling: center and full size, before the instance transform and
         /// Draw.Transform. Include all skinning or custom vertex displacement. Invalid bounds keep the draw. For the
+        /// draws in its block: what it found is put back when the block ends, however the block is left. To set it for
+        /// the draws that follow instead, <c>Draw.SetBounds</c>.
+        /// </summary>
+        public static Scope Bounds(global::Unity.Mathematics.float3 center, global::Unity.Mathematics.float3 size) => throw null;
+
+        /// <summary>
+        /// A conservative mesh-local box for frustum culling: center and full size, before the instance transform and
+        /// Draw.Transform. Include all skinning or custom vertex displacement. Invalid bounds keep the draw. For the
         /// draws after it, in this view and the views that follow, until it's set again: every frame starts over.
         /// Around some draws only, <c>Draw.Bounds(...) { ... }</c>.
         /// </summary>
@@ -5383,6 +5803,13 @@ namespace Tide
         /// the draws that follow instead, <c>Draw.SetBounds</c>.
         /// </summary>
         public static void Bounds(global::System.Action block) => throw null;
+
+        /// <summary>
+        /// Use geometry bounds where known; custom verts and skinned meshes remain uncullable without bounds. For the
+        /// draws in its block: what it found is put back when the block ends, however the block is left. To set it for
+        /// the draws that follow instead, <c>Draw.SetBounds</c>.
+        /// </summary>
+        public static Scope Bounds() => throw null;
 
         /// <summary>
         /// Use geometry bounds where known; custom verts and skinned meshes remain uncullable without bounds. For the
@@ -5404,6 +5831,15 @@ namespace Tide
         /// Which level of detail the meshes marked <c>[LOD]</c> draw at, in place of the one each would pick by how big
         /// it is on screen: <c>0</c> is the full mesh, <c>1</c> the first simpler one, and a number past a mesh's last
         /// level is its last. Every instance of an instanced draw has it, in the order they're given. A mesh with no
+        /// levels draws as it always does. For the draws in its block: what it found is put back when the block ends,
+        /// however the block is left. To set it for the draws that follow instead, <c>Draw.SetLOD</c>.
+        /// </summary>
+        public static Scope LOD(int level) => throw null;
+
+        /// <summary>
+        /// Which level of detail the meshes marked <c>[LOD]</c> draw at, in place of the one each would pick by how big
+        /// it is on screen: <c>0</c> is the full mesh, <c>1</c> the first simpler one, and a number past a mesh's last
+        /// level is its last. Every instance of an instanced draw has it, in the order they're given. A mesh with no
         /// levels draws as it always does. For the draws after it, in this view and the views that follow, until it's
         /// set again: every frame starts over. Around some draws only, <c>Draw.LOD(...) { ... }</c>.
         /// </summary>
@@ -5415,6 +5851,13 @@ namespace Tide
         /// is left. To set it for the draws that follow instead, <c>Draw.SetLOD</c>.
         /// </summary>
         public static void LOD(global::System.Action block) => throw null;
+
+        /// <summary>
+        /// Back to each mesh marked <c>[LOD]</c> picking its own level of detail, by how big it is on screen, as each
+        /// frame starts. For the draws in its block: what it found is put back when the block ends, however the block
+        /// is left. To set it for the draws that follow instead, <c>Draw.SetLOD</c>.
+        /// </summary>
+        public static Scope LOD() => throw null;
 
         /// <summary>
         /// Back to each mesh marked <c>[LOD]</c> picking its own level of detail, by how big it is on screen, as each
@@ -5435,6 +5878,15 @@ namespace Tide
         /// <summary>
         /// How many screen pixels of estimated error an automatic LOD may have: 1 by default. Higher values allow
         /// coarser meshes at the same distance; values below 1 retain more detail. Nonpositive or nonfinite values
+        /// restore 1. A forced LOD level wins over this tolerance. For the draws in its block: what it found is put
+        /// back when the block ends, however the block is left. To set it for the draws that follow instead,
+        /// <c>Draw.SetLODPixels</c>.
+        /// </summary>
+        public static Scope LODPixels(float pixels) => throw null;
+
+        /// <summary>
+        /// How many screen pixels of estimated error an automatic LOD may have: 1 by default. Higher values allow
+        /// coarser meshes at the same distance; values below 1 retain more detail. Nonpositive or nonfinite values
         /// restore 1. A forced LOD level wins over this tolerance. For the draws after it, in this view and the views
         /// that follow, until it's set again: every frame starts over. Around some draws only, <c>Draw.LODPixels(...) {
         /// ... }</c>.
@@ -5447,6 +5899,13 @@ namespace Tide
         /// <c>Draw.SetLODPixels</c>.
         /// </summary>
         public static void LODPixels(global::System.Action block) => throw null;
+
+        /// <summary>
+        /// Restore the default automatic LOD error tolerance of 1 pixel. For the draws in its block: what it found is
+        /// put back when the block ends, however the block is left. To set it for the draws that follow instead,
+        /// <c>Draw.SetLODPixels</c>.
+        /// </summary>
+        public static Scope LODPixels() => throw null;
 
         /// <summary>
         /// Restore the default automatic LOD error tolerance of 1 pixel. For the draws after it, in this view and the
@@ -5463,6 +5922,15 @@ namespace Tide
         /// draws that follow instead, <c>Draw.SetLODCamera</c>.
         /// </summary>
         public static void LODCamera(global::Unity.Mathematics.float3 position, global::Unity.Mathematics.quaternion rotation, float fieldOfView, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// The camera the meshes marked <c>[LOD]</c> pick their level of detail through, in place of the one they're
+        /// drawn through, which stays as it is: a shadow map told the player's camera casts, for each mesh, the level
+        /// the player sees. It's taken as the window's camera, so the pixels it counts are the window's. For the draws
+        /// in its block: what it found is put back when the block ends, however the block is left. To set it for the
+        /// draws that follow instead, <c>Draw.SetLODCamera</c>.
+        /// </summary>
+        public static Scope LODCamera(global::Unity.Mathematics.float3 position, global::Unity.Mathematics.quaternion rotation, float fieldOfView) => throw null;
 
         /// <summary>
         /// The camera the meshes marked <c>[LOD]</c> pick their level of detail through, in place of the one they're
@@ -5485,6 +5953,15 @@ namespace Tide
         /// <summary>
         /// The camera the meshes marked <c>[LOD]</c> pick their level of detail through, as matrices: what
         /// <c>Draw.CameraTransform()</c> and <c>Draw.CameraProjection()</c> give of the camera to pick by. The draws
+        /// still go through their destination's own camera. For the draws in its block: what it found is put back when
+        /// the block ends, however the block is left. To set it for the draws that follow instead,
+        /// <c>Draw.SetLODCamera</c>.
+        /// </summary>
+        public static Scope LODCamera(global::Unity.Mathematics.float4x4 transform, global::Unity.Mathematics.float4x4 projection) => throw null;
+
+        /// <summary>
+        /// The camera the meshes marked <c>[LOD]</c> pick their level of detail through, as matrices: what
+        /// <c>Draw.CameraTransform()</c> and <c>Draw.CameraProjection()</c> give of the camera to pick by. The draws
         /// still go through their destination's own camera. For the draws after it, in this view and the views that
         /// follow, until it's set again: every frame starts over. Around some draws only, <c>Draw.LODCamera(...) { ...
         /// }</c>.
@@ -5497,6 +5974,13 @@ namespace Tide
         /// for the draws that follow instead, <c>Draw.SetLODCamera</c>.
         /// </summary>
         public static void LODCamera(global::System.Action block) => throw null;
+
+        /// <summary>
+        /// Back to picking levels of detail through the camera the meshes are drawn through, as each frame starts. For
+        /// the draws in its block: what it found is put back when the block ends, however the block is left. To set it
+        /// for the draws that follow instead, <c>Draw.SetLODCamera</c>.
+        /// </summary>
+        public static Scope LODCamera() => throw null;
 
         /// <summary>
         /// Back to picking levels of detail through the camera the meshes are drawn through, as each frame starts. For
@@ -5517,6 +6001,15 @@ namespace Tide
         /// <summary>
         /// The 2D camera, which the shapes, text and 2D meshes go through: <c>center</c> is the world position at the
         /// middle of the screen and <c>size</c> is half the visible height, like Unity's orthographic size. The 3D
+        /// camera is the version with a position, a rotation and a field of view, or with matrices. For the draws in
+        /// its block: what it found is put back when the block ends, however the block is left. To set it for the draws
+        /// that follow instead, <c>Draw.SetCamera</c>.
+        /// </summary>
+        public static Scope Camera(global::Unity.Mathematics.float2 center, float size) => throw null;
+
+        /// <summary>
+        /// The 2D camera, which the shapes, text and 2D meshes go through: <c>center</c> is the world position at the
+        /// middle of the screen and <c>size</c> is half the visible height, like Unity's orthographic size. The 3D
         /// camera is the version with a position, a rotation and a field of view, or with matrices. For the draws after
         /// it, in this view and the views that follow, until it's set again: every frame starts over. Around some draws
         /// only, <c>Draw.Camera(...) { ... }</c>.
@@ -5529,6 +6022,13 @@ namespace Tide
         /// that follow instead, <c>Draw.SetScreen</c>.
         /// </summary>
         public static void Screen(global::System.Action block) => throw null;
+
+        /// <summary>
+        /// The 2D draws are in the screen's pixels: from the top left, with y down, as the GUI's are. For the draws in
+        /// its block: what it found is put back when the block ends, however the block is left. To set it for the draws
+        /// that follow instead, <c>Draw.SetScreen</c>.
+        /// </summary>
+        public static Scope Screen() => throw null;
 
         /// <summary>
         /// The 2D draws are in the screen's pixels: from the top left, with y down, as the GUI's are. For the draws
@@ -5548,6 +6048,14 @@ namespace Tide
         /// <summary>
         /// The 3D camera the 3D meshes go through: where it is, which way it looks (along its rotation's +z), and how
         /// much it sees up and down, in degrees, like Unity's Camera.fieldOfView. It sees from 0.3 units in front of it
+        /// on, however far. For the draws in its block: what it found is put back when the block ends, however the
+        /// block is left. To set it for the draws that follow instead, <c>Draw.SetCamera</c>.
+        /// </summary>
+        public static Scope Camera(global::Unity.Mathematics.float3 position, global::Unity.Mathematics.quaternion rotation, float fieldOfView) => throw null;
+
+        /// <summary>
+        /// The 3D camera the 3D meshes go through: where it is, which way it looks (along its rotation's +z), and how
+        /// much it sees up and down, in degrees, like Unity's Camera.fieldOfView. It sees from 0.3 units in front of it
         /// on, however far. For the draws after it, in this view and the views that follow, until it's set again: every
         /// frame starts over. Around some draws only, <c>Draw.Camera(...) { ... }</c>.
         /// </summary>
@@ -5560,6 +6068,14 @@ namespace Tide
         /// ends, however the block is left. To set it for the draws that follow instead, <c>Draw.SetCamera</c>.
         /// </summary>
         public static void Camera(global::Unity.Mathematics.float4x4 transform, global::Unity.Mathematics.float4x4 projection, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// The 3D camera with any projection: <c>transform</c> places the camera in the world, looking along its +z,
+        /// and <c>projection</c> (<c>float4x4.PerspectiveFov</c>, <c>float4x4.Ortho</c>) takes what it sees to the
+        /// screen, the screen's shape included. For the draws in its block: what it found is put back when the block
+        /// ends, however the block is left. To set it for the draws that follow instead, <c>Draw.SetCamera</c>.
+        /// </summary>
+        public static Scope Camera(global::Unity.Mathematics.float4x4 transform, global::Unity.Mathematics.float4x4 projection) => throw null;
 
         /// <summary>
         /// The 3D camera with any projection: <c>transform</c> places the camera in the world, looking along its +z,
@@ -5892,6 +6408,14 @@ namespace Tide
         /// instead, <c>Draw.SetClip</c>.
         /// </summary>
         public static void Clip(global::UnityEngine.Rect rect, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// Only what's inside <c>rect</c> draws: from (x, y) to (x + width, y + height), in the units the 2D draws are
+        /// in. In a block, it's what of <c>rect</c> is inside the clip there is. For the draws in its block: what it
+        /// found is put back when the block ends, however the block is left. To set it for the draws that follow
+        /// instead, <c>Draw.SetClip</c>.
+        /// </summary>
+        public static Scope Clip(global::UnityEngine.Rect rect) => throw null;
 
         /// <summary>
         /// Only what's inside <c>rect</c> draws: from (x, y) to (x + width, y + height), in the units the 2D draws are
@@ -6297,10 +6821,23 @@ namespace Tide
         public static void Target(RenderTarget target, global::UnityEngine.Rect shown, global::System.Action block) => throw null;
 
         /// <summary>
+        /// The widgets in this block draw into <c>target</c>, laid out in its logical pixels, its size the screen's for
+        /// them. <c>shown</c> is where the game shows the target on the screen: the pointer reaches the widgets through
+        /// it. Draw what shows the target after the block, inside <c>GUI.Draw</c>, to show this frame's widgets.
+        /// </summary>
+        public static Scope Target(RenderTarget target, global::UnityEngine.Rect shown) => throw null;
+
+        /// <summary>
         /// The widgets in this block draw into <c>target</c>, with no pointer: the keyboard and the gamepad reach them,
         /// for a target shown in a way the pointer can't follow, like a mesh in the world.
         /// </summary>
         public static void Target(RenderTarget target, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// The widgets in this block draw into <c>target</c>, with no pointer: the keyboard and the gamepad reach them,
+        /// for a target shown in a way the pointer can't follow, like a mesh in the world.
+        /// </summary>
+        public static Scope Target(RenderTarget target) => throw null;
 
         /// <summary>
         /// Draw calls in this block join the GUI in declaration order, above its panel. Starts in screen pixels and
@@ -6309,15 +6846,32 @@ namespace Tide
         public static void Draw(global::System.Action block) => throw null;
 
         /// <summary>
+        /// Draw calls in this block join the GUI in declaration order, above its panel. Starts in screen pixels and
+        /// restores the GUI's drawing settings when the block ends. Helpers draw into the same list.
+        /// </summary>
+        public static Scope Draw() => throw null;
+
+        /// <summary>
         /// Gives this block a stable data key. Its controls retain identity when loop items move or disappear. Use
         /// unique keys for siblings; zero is a valid key.
         /// </summary>
         public static void Key(int key, global::System.Action block) => throw null;
 
         /// <summary>
+        /// Gives this block a stable data key. Its controls retain identity when loop items move or disappear. Use
+        /// unique keys for siblings; zero is a valid key.
+        /// </summary>
+        public static Scope Key(int key) => throw null;
+
+        /// <summary>
         /// A stable 64-bit data key for this block's controls, independent of loop order.
         /// </summary>
         public static void Key(long key, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// A stable 64-bit data key for this block's controls, independent of loop order.
+        /// </summary>
+        public static Scope Key(long key) => throw null;
 
         /// <summary>
         /// A stable text key for this block's controls, independent of loop order. Labels can change without changing
@@ -6326,9 +6880,20 @@ namespace Tide
         public static void Key(string key, global::System.Action block) => throw null;
 
         /// <summary>
+        /// A stable text key for this block's controls, independent of loop order. Labels can change without changing
+        /// the key.
+        /// </summary>
+        public static Scope Key(string key) => throw null;
+
+        /// <summary>
         /// A clipped viewport at an explicit Rect, with layout content inside it.
         /// </summary>
         public static void Scroll(global::UnityEngine.Rect rect, ref global::Unity.Mathematics.float2 offset, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// A clipped viewport at an explicit Rect, with layout content inside it.
+        /// </summary>
+        public static Scope Scroll(global::UnityEngine.Rect rect, ref global::Unity.Mathematics.float2 offset) => throw null;
 
         /// <summary>
         /// Gives the next enabled control focus. Call conditionally immediately before that control.
@@ -6345,6 +6910,12 @@ namespace Tide
         /// focused or typed into. They stay where they are, laid out as usual.
         /// </summary>
         public static void Disabled(bool disabled, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// Grays out the widgets in its block while <c>disabled</c> is true: they're drawn faded and can't be clicked,
+        /// focused or typed into. They stay where they are, laid out as usual.
+        /// </summary>
+        public static Scope Disabled(bool disabled) => throw null;
 
         /// <summary>
         /// A widget this view draws itself, at <c>rect</c>: the GUI handles its input as a button's, and draws nothing.
@@ -6444,6 +7015,12 @@ namespace Tide
         /// follow too, <c>GUI.SetTheme(theme)</c>.
         /// </summary>
         public static void Theme(GUITheme theme, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// How the GUI's own widgets look in its block: after it, they look as they did before. For the views that
+        /// follow too, <c>GUI.SetTheme(theme)</c>.
+        /// </summary>
+        public static Scope Theme(GUITheme theme) => throw null;
 
         /// <summary>
         /// This view has a widget of its own at <c>rect</c>: while the pointer is on it, the mouse's buttons and
@@ -6585,9 +7162,19 @@ namespace Tide
         public static void Vertical(global::System.Action block) => throw null;
 
         /// <summary>
+        /// Stacks the widgets in its block top to bottom.
+        /// </summary>
+        public static Scope Vertical() => throw null;
+
+        /// <summary>
         /// Puts the widgets in its block side by side.
         /// </summary>
         public static void Horizontal(global::System.Action block) => throw null;
+
+        /// <summary>
+        /// Puts the widgets in its block side by side.
+        /// </summary>
+        public static Scope Horizontal() => throw null;
 
         /// <summary>
         /// A clipped layout viewport. Offset is in pixels from the content's top left. Wheel input scrolls the
@@ -6596,9 +7183,20 @@ namespace Tide
         public static void Scroll(global::Unity.Mathematics.float2 size, ref global::Unity.Mathematics.float2 offset, global::System.Action block) => throw null;
 
         /// <summary>
+        /// A clipped layout viewport. Offset is in pixels from the content's top left. Wheel input scrolls the
+        /// innermost hovered viewport and bubbles at its edge; navigation reveals the focused control.
+        /// </summary>
+        public static Scope Scroll(global::Unity.Mathematics.float2 size, ref global::Unity.Mathematics.float2 offset) => throw null;
+
+        /// <summary>
         /// A panel on the screen, sized to its block's widgets, at one of nine anchors like <c>Anchor.MiddleCenter</c>.
         /// </summary>
         public static void Area(Anchor anchor, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// A panel on the screen, sized to its block's widgets, at one of nine anchors like <c>Anchor.MiddleCenter</c>.
+        /// </summary>
+        public static Scope Area(Anchor anchor) => throw null;
 
         /// <summary>
         /// A panel on the screen at <c>rect</c>, with its block's widgets laid out inside.
@@ -6606,10 +7204,21 @@ namespace Tide
         public static void Area(global::UnityEngine.Rect rect, global::System.Action block) => throw null;
 
         /// <summary>
+        /// A panel on the screen at <c>rect</c>, with its block's widgets laid out inside.
+        /// </summary>
+        public static Scope Area(global::UnityEngine.Rect rect) => throw null;
+
+        /// <summary>
         /// A panel over the whole screen while <c>open</c> is true, like a pause menu. While it's up, the widgets
         /// outside it don't work, the game and views get no input, and back (Escape or the east button) closes it.
         /// </summary>
         public static void Modal(Anchor anchor, ref bool open, global::System.Action block) => throw null;
+
+        /// <summary>
+        /// A panel over the whole screen while <c>open</c> is true, like a pause menu. While it's up, the widgets
+        /// outside it don't work, the game and views get no input, and back (Escape or the east button) closes it.
+        /// </summary>
+        public static Scope Modal(Anchor anchor, ref bool open) => throw null;
     }
 
     /// <summary>

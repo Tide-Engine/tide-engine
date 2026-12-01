@@ -886,13 +886,12 @@ static void on_signature(void *user, const builtin_signature_info *s)
         generic |= strstr(s->params[i], "<T>") != NULL;
         params[count++] = p;
     }
-    if (s->block) {
-        if (s->optional) {
-            note("%s.%s: a block after parameters a call can leave out, which C# can't put last", owner, s->name);
-            return;
-        }
-        params[count++] = (cs_param){"global::System.Action", "block", "", NULL};
-    }
+    // A block is written two ways: as a C# scope, `using (GUILayout.Vertical()) { ... }`, whose body can change `ref`
+    // parameters, and as a last lambda, `GUILayout.Vertical(() => { ... })`, which C# can't put after parameters a
+    // call can leave out.
+    const int scoped = count;
+    const bool lambda = s->block && !s->optional;
+    if (lambda) params[count++] = (cs_param){"global::System.Action", "block", "", NULL};
     const char *result = cs_type_of(s->result);
     const size_t c_len = strlen(s->c_name);
     if (c_len > 6 && strcmp(s->c_name + c_len - 6, "_begin") == 0) { // Awaited: `await Web.Fetch(url)`
@@ -906,9 +905,12 @@ static void on_signature(void *user, const builtin_signature_info *s)
     if (text || rect || color) t = static_class(text ? "StringExtensions" : rect ? "RectExtensions" : "ColorExtensions");
     else if (generator) t = find_type("Random");
     else t = static_class(owner);
-    add_method(t, doc.data, !generator, result, s->name, generics, constraints, params, count);
+    if (!s->block || lambda) add_method(t, doc.data, !generator, result, s->name, generics, constraints, params, count);
+    if (s->block && strcmp(result, "void") == 0) add_method(t, doc.data, !generator, "Scope", s->name, generics, constraints, params, scoped);
     if (strcmp(owner, "Draw") == 0) { // ...and a render target's, drawing into it: target.Circle(...)
-        add_method(find_type("RenderTarget"), doc.data, false, result, s->name, generics, constraints, params, count);
+        if (!s->block || lambda) add_method(find_type("RenderTarget"), doc.data, false, result, s->name, generics, constraints, params, count);
+        if (s->block && strcmp(result, "void") == 0)
+            add_method(find_type("RenderTarget"), doc.data, false, "Scope", s->name, generics, constraints, params, scoped);
     }
 }
 
