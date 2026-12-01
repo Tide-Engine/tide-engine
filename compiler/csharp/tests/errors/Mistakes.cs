@@ -13,6 +13,8 @@ public struct Health : IComponent
 
 public class Enemy : IComponent { } // expect: TCS0008
 
+[Local] public struct Spark : IComponent { public int count; } // expect: TCS0037
+
 public struct Hit : IEvent
 {
     public int damage;

@@ -30,3 +30,10 @@ public class Wheel : IComponent
 {
     public float turn;
 }
+
+// Sparks a local entity carries
+[Local]
+public struct Spark : IComponent
+{
+    public int count;
+}

@@ -2,6 +2,7 @@
 // for the user, it is. Also two of C#'s own errors this spelling makes common: a name both Tide and UnityEngine
 // have (`Time`, `Debug`, `Random`, `Math`, `Screen`, `Cursor`), and a struct field's initializer on C# 9.
 
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Composition;
 using System.Linq;
@@ -23,6 +24,7 @@ namespace Tide.CSharp.CodeFixes
             "TCS0008", // data declared as a class
             "TCS0011", // a system, handler or view that isn't static
             "TCS0036", // a command without its sender
+            "TCS0037", // [Local] on a component
             "TCS0402", // two places sharing one list
             "CS0104",  // a name both Tide and UnityEngine have
             "CS7036",  // a command called by its bare name in the class that declares it
@@ -50,6 +52,9 @@ namespace Tide.CSharp.CodeFixes
                         break;
                     case "TCS0036" when node.FirstAncestorOrSelf<MethodDeclarationSyntax>() is MethodDeclarationSyntax command:
                         Register(context, diagnostic, "Take the player who sent it", root, command, WithSender(command));
+                        break;
+                    case "TCS0037" when node.FirstAncestorOrSelf<StructDeclarationSyntax>() is StructDeclarationSyntax component:
+                        Register(context, diagnostic, "Remove [Local]", root, component, WithoutLocal(component));
                         break;
                     case "TCS0402" when node.FirstAncestorOrSelf<AssignmentExpressionSyntax>() is AssignmentExpressionSyntax assignment:
                         var model = await context.Document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
@@ -106,6 +111,23 @@ namespace Tide.CSharp.CodeFixes
             // Before any parameter with a default, which C# keeps last.
             int at = parameters.IndexOf(p => p.Default != null);
             return command.WithParameterList(command.ParameterList.WithParameters(at < 0 ? parameters.Add(sender) : parameters.Insert(at, sender)));
+        }
+
+        // `[Local] public struct Spark : IComponent` is `public struct Spark : IComponent`: a list left empty goes, its
+        // line with it, and the struct keeps the list's leading trivia (its comment)
+        static StructDeclarationSyntax WithoutLocal(StructDeclarationSyntax type)
+        {
+            var leading = type.GetLeadingTrivia();
+            var lists = new List<AttributeListSyntax>();
+            foreach (var list in type.AttributeLists)
+            {
+                var kept = list.Attributes.Where(a => a.Name.ToString() != "Local" && a.Name.ToString() != "LocalAttribute"
+                                                      && a.Name.ToString() != "Tide.Local" && a.Name.ToString() != "Tide.LocalAttribute").ToList();
+                if (kept.Count > 0)
+                    lists.Add(list.WithAttributes(SyntaxFactory.SeparatedList(kept)));
+            }
+            var stripped = type.WithAttributeLists(SyntaxFactory.List(lists));
+            return lists.Count == 0 ? stripped.WithLeadingTrivia(leading) : stripped;
         }
 
         // `public float radius = 20;` on C# 9 is `[Default(20f)] public float radius;`.

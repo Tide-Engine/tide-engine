@@ -66,7 +66,7 @@ namespace Balls
 | `struct Main : IScene` | a scene |
 | `struct FighterRow : IRow` | a query's row |
 | any other struct, enum or `const` | a struct, an enum or a constant, when Tide code uses it |
-| `[Local]` on a struct or a field | this machine's own: never sent, rolled back or hashed |
+| `[Local]` on a struct or a field | this machine's own: never sent, rolled back or hashed. A component is this machine's by being on a local entity (`Local.Spawn(new Spark { ... })`), so `[Local]` goes on a singleton, an event or a scene, or on a field |
 
 A field's default is `[Default(20f)]`, so `new Body()` and `default(Body)` have it, as in Tide. (With C# 10 or newer turned on, `public float radius = 20;` with a `public Body() { }` works too.)
 

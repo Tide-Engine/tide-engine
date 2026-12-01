@@ -46,7 +46,13 @@ namespace Tide.CSharp
             string kind = Kind(symbol);
             bool local = Has(symbol, "Local");
             if (local && kind != "component" && kind != "singleton" && kind != "event" && kind != "scene")
-                Report(syntax.Identifier, "TCS0002", $"[Local] on a {kind}: only components, singletons, events and scenes can be this machine's own");
+                Report(syntax.Identifier, "TCS0002", $"[Local] on a {kind}: only singletons, events and scenes can be this machine's own, and a field of a component or a singleton");
+            // A component is this machine's by the entity it's on, not by its declaration: one type serves both worlds
+            if (local && kind == "component")
+            {
+                Report(syntax.Identifier, "TCS0037", $"[Local] on the component `{symbol.Name}`: a component is this machine's by being on a local entity, `Local.Spawn(new {symbol.Name} {{ ... }})`, and the match's on one the match spawns. Remove [Local]; to keep one field of a match entity's `{symbol.Name}` to this machine, put [Local] on that field");
+                local = false;
+            }
 
             var fields = symbol.GetMembers().OfType<IFieldSymbol>().Where(f => !f.IsStatic && !f.IsConst && !f.IsImplicitlyDeclared).ToList();
             var autoProperties = symbol.GetMembers().OfType<IPropertySymbol>().Where(IsAutoProperty).ToList();
