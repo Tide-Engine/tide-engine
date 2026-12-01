@@ -74,7 +74,13 @@ namespace Tide.CSharp
             {
                 // Unity.Mathematics is how Tide names its math: its members are Tide's.
                 if (type == "math")
-                    return name == "PI" ? "Math.PI" : "Math." + MathName(name);
+                {
+                    if (name == "PI" || TideMathHas(MathName(name)))
+                        return "Math." + (name == "PI" ? "PI" : MathName(name));
+                    return Refused(m, $"`math.{name}` has no Tide value; Tide's Math has the functions of the generated API's `Math`");
+                }
+                if (symbol.IsStatic && !MathematicsStatics.Contains(type + "." + name))
+                    return Refused(m, $"`{type}.{name}` isn't one of Tide's: Tide's {type} has " + string.Join(", ", MathematicsStatics.Where(s => s.StartsWith(type + ".", StringComparison.Ordinal))));
                 return symbol.IsStatic ? type + "." + name : receiver() + "." + name;
             }
             if (type == "Color" && symbol.IsStatic && Colors.TryGetValue(name, out var color))
@@ -135,8 +141,15 @@ namespace Tide.CSharp
                     // math.float2(1, 2) makes a float2, as `new float2(1, 2)` does
                     if (name.StartsWith("float", StringComparison.Ordinal) || name.StartsWith("int", StringComparison.Ordinal) || name.StartsWith("bool", StringComparison.Ordinal) || name == "quaternion")
                         return name + "(" + all + ")";
+                    if (!TideMathHas(MathName(name)))
+                        return Refused(call, $"`math.{name}` has no Tide function; Tide's Math has the functions of the generated API's `Math`");
                     return "Math." + MathName(name) + "(" + all + ")";
                 }
+                // quaternion.EulerZXY is Unity.Mathematics' spelling of the order Tide's Euler takes.
+                if (type == "quaternion" && name == "EulerZXY")
+                    return "quaternion.Euler(" + all + ")";
+                if (method.IsStatic && !MathematicsStatics.Contains(type + "." + name))
+                    return Refused(call, $"`{type}.{name}` isn't one of Tide's: Tide's {type} has " + string.Join(", ", MathematicsStatics.Where(s => s.StartsWith(type + ".", StringComparison.Ordinal))));
                 return (method.IsStatic ? type : Expression(((MemberAccessExpressionSyntax)call.Expression).Expression)) + "." + name + "(" + all + ")";
             }
             switch (type)
@@ -187,8 +200,8 @@ namespace Tide.CSharp
                     switch (name)
                     {
                         // Unity's Euler angles are degrees, applied about z, then x, then y: Unity.Mathematics' EulerZXY.
-                        case "Euler" when args.Count == 3: return "quaternion.EulerZXY(float3(" + all + ") * 0.017453292)";
-                        case "Euler" when args.Count == 1: return "quaternion.EulerZXY(" + args[0] + " * 0.017453292)";
+                        case "Euler" when args.Count == 3: return "quaternion.Euler(float3(" + all + ") * 0.017453292)";
+                        case "Euler" when args.Count == 1: return "quaternion.Euler(" + args[0] + " * 0.017453292)";
                         case "AngleAxis": return "quaternion.AxisAngle(Math.Normalize(" + args[1] + "), " + args[0] + " * 0.017453292)";
                     }
                     break;
@@ -211,10 +224,20 @@ namespace Tide.CSharp
             "lengthsq" => "LengthSq",
             "distancesq" => "DistanceSq",
             "normalizesafe" => "Normalize",
-            "cmin" => "CMin",
-            "cmax" => "CMax",
-            "csum" => "CSum",
+            "smoothstep" => "SmoothStep",
             _ => name.Length == 0 ? name : char.ToUpperInvariant(name[0]) + name.Substring(1),
+        };
+
+        // Whether Tide's Math has `name`: the generated API declares every one of them.
+        bool TideMathHas(string name) =>
+            compilation.GetTypeByMetadataName("Tide.Math")?.GetMembers(name).Length > 0;
+
+        // Unity.Mathematics' statics of its own types that Tide has by the same name.
+        static readonly HashSet<string> MathematicsStatics = new HashSet<string>
+        {
+            "quaternion.identity", "quaternion.AxisAngle", "quaternion.Euler", "quaternion.LookRotation",
+            "float4x4.identity", "float4x4.TRS", "float4x4.Translate", "float4x4.Scale", "float4x4.PerspectiveFov", "float4x4.Ortho",
+            "float3x3.identity", "float2x2.identity",
         };
 
         string Use(string name, string code)
