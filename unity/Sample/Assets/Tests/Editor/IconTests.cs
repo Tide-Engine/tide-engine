@@ -68,12 +68,12 @@ public class IconTests
         var made = new GameObject("Icons");
         try
         {
-            var ball = made.AddComponent<Tide.Game.Ball>();
-            var runner = made.AddComponent<Tide.TideRunner>();
+            var ball = made.AddComponent<Tide.Game.Authoring.Ball>();
+            var runner = made.AddComponent<Tide.Unity.TideRunner>();
             foreach (var (component, path) in new (Component, string)[]
                      {
-                         (ball, Tide.TideIcon.Component), (made.GetComponent<Tide.TideEntity>(), Tide.TideIcon.Entity),
-                         (runner, Tide.TideIcon.Tide),
+                         (ball, Tide.Unity.TideIcon.Component), (made.GetComponent<Tide.Unity.TideEntity>(), Tide.Unity.TideIcon.Entity),
+                         (runner, Tide.Unity.TideIcon.Tide),
                      })
             {
                 var expected = AssetDatabase.LoadAssetAtPath<Texture2D>(path);

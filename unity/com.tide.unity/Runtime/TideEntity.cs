@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Tide
+namespace Tide.Unity
 {
     // A Tide component on a TideEntity: its type's Tide name (Combat.Health) and the
     // fields it sets, as a Tide literal's ("health = 10, color = Color(1, 0, 0)").
@@ -51,20 +51,20 @@ namespace Tide
 
         // Whether the entity has `T`'s component this frame. Asking, as TryGet and Get do, reads `T` from the match from
         // then on: the first time, the frame's packet is written again with it.
-        public bool Has<T>() where T : unmanaged
+        public bool Has<T>()
         {
             return Runner != null && Row >= 0 && Runner.Find<T>(Row, out _);
         }
 
         // `T`'s component of the entity this frame, or false (and `value` zero) without one.
-        public bool TryGet<T>(out T value) where T : unmanaged
+        public bool TryGet<T>(out T value)
         {
             value = default;
             return Runner != null && Row >= 0 && Runner.Find(Row, out value);
         }
 
         // ...or zero without one.
-        public T Get<T>() where T : unmanaged
+        public T Get<T>()
         {
             TryGet<T>(out var value);
             return value;
@@ -120,7 +120,7 @@ namespace Tide
         }
 
         // An event the game's C# declares, as its struct
-        internal void Hear(Type kind, object value, bool verified)
+        internal void HearValue(Type kind, object value, bool verified)
         {
             TideHearing.Tell(verified ? hearingVerified : hearing, kind, value, this);
         }

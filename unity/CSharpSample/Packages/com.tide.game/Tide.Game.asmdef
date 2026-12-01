@@ -2,7 +2,9 @@
     "name": "Tide.Game",
     "rootNamespace": "Tide.Game",
     "references": [
-        "Tide.Runtime"
+        "Tide.Runtime",
+        "Tide.Api",
+        "Unity.Mathematics"
     ],
     "allowUnsafeCode": true,
     "autoReferenced": true

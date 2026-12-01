@@ -3,7 +3,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.RenderGraphModule;
 using UnityEngine.Rendering.Universal;
 
-namespace Tide
+namespace Tide.Unity
 {
     // Tide's drawing in URP: a pass after the transparent objects of each
     // camera TideRender draws into (the frame's camera, and the editor's scene

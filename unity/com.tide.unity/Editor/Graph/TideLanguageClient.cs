@@ -6,6 +6,7 @@ using System.IO;
 using System.Text;
 using System.Threading;
 using UnityEditor;
+using Tide.Unity;
 
 namespace Tide.Editor
 {

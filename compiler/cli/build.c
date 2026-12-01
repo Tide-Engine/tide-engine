@@ -4813,7 +4813,7 @@ static bool write_unity_package(const run *r, const char *schema, const uint32_t
                                   "  \"description\": \"Written by tide unity: the game's schema and the C# made of it, its "
                                   "components and types. Keep it in source control.\"\n}\n";
     static const char asmdef[] = "{\n    \"name\": \"Tide.Game\",\n    \"rootNamespace\": \"Tide.Game\",\n"
-                                 "    \"references\": [\n        \"Tide.Runtime\"\n    ],\n    \"allowUnsafeCode\": true,\n"
+                                 "    \"references\": [\n        \"Tide.Runtime\",\n        \"Tide.Api\",\n        \"Unity.Mathematics\"\n    ],\n    \"allowUnsafeCode\": true,\n"
                                  "    \"autoReferenced\": true\n}\n";
     const char *const names[] = {"package.json", "Tide.Game.asmdef", "schema.json"};
     const char *const texts[] = {package, asmdef, schema};

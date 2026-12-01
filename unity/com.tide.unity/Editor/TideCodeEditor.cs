@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using Unity.CodeEditor;
 using UnityEditor;
+using Tide.Unity;
 
 namespace Tide.Editor
 {

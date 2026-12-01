@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
 #endif
 
-namespace Tide
+namespace Tide.Unity
 {
     // What Unity's input says this frame, as a window of Tide's own would say
     // it (TideEmbedInput): Tide latches presses and adds up movement itself.

@@ -1,6 +1,6 @@
 using System.Reflection;
 using NUnit.Framework;
-using Tide;
+using Tide.Unity;
 using UnityEditor;
 using UnityEngine;
 
@@ -41,7 +41,7 @@ public class EntityBindingTests
             var runner = host.AddComponent<TideRunner>();
             var entity = go.AddComponent<TideEntity>();
             var heard = 0;
-            System.Action<Tide.Game.Bounced> listener = _ => heard++;
+            System.Action<Tide.Game.Authoring.Bounced> listener = _ => heard++;
             entity.On(listener); // Scripts may subscribe before the entity is bound.
             typeof(TideEntity).GetProperty("Runner").SetValue(entity, runner);
             typeof(TideEntity).GetField("Row", Internal).SetValue(entity, 0);
@@ -53,10 +53,10 @@ public class EntityBindingTests
             Assert.AreSame(entity, go.GetComponent<TideEntity>());
             Assert.AreEqual(1, go.GetComponents<TideEntity>().Length);
             var hear = typeof(TideEntity).GetMethod("Hear", Internal);
-            hear.Invoke(entity, new object[] { typeof(Tide.Game.Bounced), new Tide.Game.Bounced() });
+            hear.Invoke(entity, new object[] { typeof(Tide.Game.Authoring.Bounced), new Tide.Game.Authoring.Bounced() });
             Assert.AreEqual(1, heard);
             entity.Off(listener);
-            hear.Invoke(entity, new object[] { typeof(Tide.Game.Bounced), new Tide.Game.Bounced() });
+            hear.Invoke(entity, new object[] { typeof(Tide.Game.Authoring.Bounced), new Tide.Game.Authoring.Bounced() });
             Assert.AreEqual(1, heard);
         }
         finally

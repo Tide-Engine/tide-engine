@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 
-namespace Tide
+namespace Tide.Unity
 {
     // A Tide component on a GameObject. The package generates one for each of the game's components, into
     // Packages/com.tide.game, its fields the component's. Outside Play they're what's authored, which tide bakes into
@@ -518,20 +518,30 @@ namespace Tide
             return name != null && makers.TryGetValue(name, out var make) ? make : null;
         }
 
-        // An event the game's C# declares (a struct, with no class of tide's), as a handler of it is added: by its
-        // name and by its namespace's and name, as the lowering names it. The runner reads it from then on.
-        internal unsafe delegate object ValueReader(TideSchema schema, byte* bytes, uint size);
+        // A data struct of com.tide.game's (Tide.Game.Ball: the type game C# and scripts share) by its Tide name, with
+        // what reads one from the schema's bytes: text, lists, maps, sets and entities as game C# has them. `had`, the
+        // value read before, keeps its containers, filled again.
+        public static void Data<T>(string name, TideDataReader<T> read)
+        {
+            TideData<T>.Name = name;
+            TideData<T>.Read = read;
+            Version++;
+        }
+
+        // An event the game's C# declares, or a data struct of com.tide.game's, as a handler of it is added: by its Tide
+        // name (and a C#-declared one's namespace's and name, as the lowering names it). The runner reads it from then on.
+        internal unsafe delegate object ValueReader(TideSchema schema, byte* bytes, uint size, TidePacket packet, TideRunner runner);
 
         static readonly Dictionary<string, (Type kind, ValueReader read)> valueEvents = new Dictionary<string, (Type, ValueReader)>();
 
         internal static void ValueEvent<T>()
         {
-            if (!typeof(T).IsValueType || valueEvents.ContainsKey(TideValue<T>.Name)) return;
+            if (!typeof(T).IsValueType || valueEvents.ContainsKey(TideValue<T>.TideName)) return;
             unsafe
             {
-                ValueReader read = (schema, bytes, size) => TideValue<T>.Read(schema, bytes, size);
-                valueEvents[TideValue<T>.Name] = (typeof(T), read);
-                valueEvents[TideValue<T>.Qualified] = (typeof(T), read);
+                ValueReader read = (schema, bytes, size, packet, runner) => TideValue<T>.Read(schema, bytes, size, packet, runner, default);
+                valueEvents[TideValue<T>.TideName] = (typeof(T), read);
+                if (TideData<T>.Read == null) valueEvents[TideValue<T>.Qualified] = (typeof(T), read);
             }
             Version++;
         }

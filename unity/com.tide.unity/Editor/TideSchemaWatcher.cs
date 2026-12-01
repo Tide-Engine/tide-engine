@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using UnityEditor;
+using Tide.Unity;
 
 namespace Tide.Editor
 {
@@ -17,7 +18,7 @@ namespace Tide.Editor
             EditorApplication.update += Check;
         }
 
-        public static string SchemaPath => Path.Combine(Tide.TideLibrary.BuildFolder, "schema.json");
+        public static string SchemaPath => Path.Combine(Tide.Unity.TideLibrary.BuildFolder, "schema.json");
         public static string PackageSchemaPath => Path.Combine(TideSettings.ProjectFolder, "Packages", "com.tide.game", "schema.json");
 
         static void Check()

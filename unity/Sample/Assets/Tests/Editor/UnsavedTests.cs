@@ -70,8 +70,8 @@ public class UnsavedTests
         try
         {
             var totem = new GameObject("Totem");
-            totem.AddComponent<Tide.TideEntity>();
-            var spinner = new SerializedObject(totem.AddComponent(System.Type.GetType("Tide.Game.Spinner, Tide.Game")));
+            totem.AddComponent<Tide.Unity.TideEntity>();
+            var spinner = new SerializedObject(totem.AddComponent(System.Type.GetType("Tide.Game.Authoring.Spinner, Tide.Game")));
             spinner.FindProperty("speed").floatValue = 4.5f;
             spinner.ApplyModifiedProperties();
             yield return Synced();

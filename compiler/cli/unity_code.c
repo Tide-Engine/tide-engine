@@ -15,6 +15,11 @@
 #include "sys.h"
 #include "tide/sha256.h"
 
+// Unity's side of the game's types (components, live singletons, events heard as objects, commands sent as objects,
+// and the layouts the packet has): Tide.Game.Authoring, apart from the data structs game C# and scripts share
+// (Tide.Game, write_data)
+#define AUTHORING "Tide.Game.Authoring"
+
 // ---------------------------------------------------------------------------
 // Text
 
@@ -128,6 +133,10 @@ typedef struct type {
     // C# is written of it, and a field of another type that holds one is that type's bytes alone
     bool csharp;
     bool scripted; // Not a component in this schema, but its component script is kept (unity_code_add)
+    // What kind of data struct com.tide.game has of it for game C# and scripts (Tide.Game.Ball, write_data): the
+    // outline's kind of a type a file of the game's or a package's declares; NULL for none
+    const char *data;
+    bool builtin; // Tide's own (Tide.Api has it: Tide.Owner)
 } type;
 
 typedef struct enumeration {
@@ -182,9 +191,22 @@ static int hex(const char c)
     return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
 }
 
-// Whether the type `name` (a component, singleton, event, command, input, scene or struct) is declared in the Tide the
-// game's C# was lowered to (UNITY_CSHARP_FOLDER, as print_outline names its declarations' files)
-static bool declared_in_csharp(const json *outline, const char *name)
+// Whether `path` (as print_outline names a declaration's file) is under `folder`, from the project or wherever
+static bool in_folder(const char *path, const char *folder)
+{
+    const size_t n = strlen(folder);
+    for (const char *at = path; *at; at++) {
+        if (at != path && at[-1] != '/' && at[-1] != '\\') continue;
+        size_t k = 0;
+        while (k < n && at[k] && (at[k] == folder[k] || (at[k] == '\\' && folder[k] == '/'))) k++;
+        if (k == n) return true;
+    }
+    return false;
+}
+
+// The outline's declaration of the type `name` (a component, singleton, event, command, input, scene or struct), or
+// NULL for one no file declares: Tide's own (built-in) types
+static const json *declared_type(const json *outline, const char *name)
 {
     const json *declarations = json_get(outline, "declarations");
     for (int i = 0; declarations && declarations->kind == JSON_ARRAY && i < declarations->count; i++) {
@@ -193,20 +215,10 @@ static bool declared_in_csharp(const json *outline, const char *name)
         const bool type = strcmp(kind, "component") == 0 || strcmp(kind, "singleton") == 0 || strcmp(kind, "struct") == 0
                        || strcmp(kind, "event") == 0 || strcmp(kind, "command") == 0 || strcmp(kind, "input") == 0
                        || strcmp(kind, "scene") == 0;
-        if (!type || strcmp(str(d, "name"), name) != 0) continue;
-        const char *file = str(d, "file");
-        const size_t n = strlen(UNITY_CSHARP_FOLDER);
-        for (const char *at = file; *at; at++) {
-            if (at != file && at[-1] != '/' && at[-1] != '\\') continue;
-            size_t k = 0;
-            while (k < n && at[k] && (at[k] == UNITY_CSHARP_FOLDER[k] || (at[k] == '\\' && UNITY_CSHARP_FOLDER[k] == '/'))) k++;
-            if (k == n) return true;
-        }
-        return false;
+        if (type && strcmp(str(d, "name"), name) == 0) return d;
     }
-    return false;
+    return NULL;
 }
-
 static bool read_game(const json *schema, game *g)
 {
     const json *types = json_get(schema, "types"), *enums = json_get(schema, "enums");
@@ -265,7 +277,13 @@ static bool read_game(const json *schema, game *g)
         t->component = n->component;
         t->base = n->base;
         t->live = n->live;
-        t->csharp = g->outline && declared_in_csharp(g->outline, t->bare);
+        // Declared in the Tide the game's C# was lowered to (UNITY_CSHARP_FOLDER), or in a file of the game's or a package's
+        // (a data struct of com.tide.game's), or by Tide itself or tide's own Library/Tide (none)
+        const json *declared = g->outline && strcmp(t->kind, "local") != 0 ? declared_type(g->outline, t->bare) : NULL;
+        const char *file = declared ? str(declared, "file") : "";
+        t->csharp = declared && in_folder(file, UNITY_CSHARP_FOLDER);
+        t->data = declared && !t->csharp && !in_folder(file, "Library/Tide/") ? str(declared, "kind") : NULL;
+        t->builtin = !declared && strcmp(t->kind, "local") != 0;
     }
     for (int i = 0; i < g->type_count; i++) {
         type *t = &g->types[i];
@@ -307,7 +325,7 @@ static void free_game(game *g)
 static char *full_name(const type *t)
 {
     out o = {0};
-    putf(&o, "global::Tide.Game.%s%s%s%s", t->ns ? t->ns : "", t->ns ? "." : "", t->cs, t->base || t->live ? ".Value" : "");
+    putf(&o, "global::" AUTHORING ".%s%s%s%s", t->ns ? t->ns : "", t->ns ? "." : "", t->cs, t->base || t->live ? ".Value" : "");
     return o.s;
 }
 
@@ -464,7 +482,6 @@ static ctype *parse_ctype(game *g, const char *s, size_t n)
         }
         for (int i = 0; i < g->type_count; i++) {
             if (strlen(g->types[i].name) == n && strncmp(g->types[i].name, s, n) == 0) {
-                if (g->types[i].csharp) return t; // The project's own C#, which com.tide.game can't name
                 t->kind = CK_STRUCT;
                 t->ref = i;
                 t->size = g->types[i].size;
@@ -490,14 +507,14 @@ static char *layout_cs(const game *g, const ctype *t)
 {
     switch (t->kind) {
     case CK_PRIM: return copy(prims[t->prim].cs);
-    case CK_STRING: return copy("global::Tide.TideText");
-    case CK_ENTITY: return copy("global::Tide.TideEntityId");
+    case CK_STRING: return copy("global::Tide.Unity.TideText");
+    case CK_ENTITY: return copy("global::Tide.Unity.TideEntityId");
     case CK_ENUM: return copy(g->enums[t->ref].full);
     case CK_STRUCT: return full_name(&g->types[t->ref]);
-    case CK_LIST: return copy("global::Tide.TideList");
+    case CK_LIST: return copy("global::Tide.Unity.TideList");
     case CK_SET:
-    case CK_MAP: return copy("global::Tide.TideMap");
-    case CK_GRID: return copy("global::Tide.TideGrid");
+    case CK_MAP: return copy("global::Tide.Unity.TideMap");
+    case CK_GRID: return copy("global::Tide.Unity.TideGrid");
     default: return NULL;
     }
 }
@@ -511,12 +528,12 @@ static char *live_cs(const game *g, const ctype *t, const bool key)
     switch (t->kind) {
     case CK_PRIM: return copy(prims[t->prim].cs);
     case CK_STRING: return copy("string");
-    case CK_ENTITY: return copy(key ? "global::Tide.TideEntityId" : "global::UnityEngine.GameObject");
+    case CK_ENTITY: return copy(key ? "global::Tide.Unity.TideEntityId" : "global::UnityEngine.GameObject");
     case CK_ENUM: return copy(g->enums[t->ref].full);
     case CK_STRUCT: {
         const type *s = &g->types[t->ref];
         if (!s->live) return full_name(s);
-        putf(&o, "global::Tide.Game.%s%s%s", s->ns ? s->ns : "", s->ns ? "." : "", s->cs);
+        putf(&o, "global::" AUTHORING ".%s%s%s", s->ns ? s->ns : "", s->ns ? "." : "", s->cs);
         return o.s;
     }
     case CK_LIST:
@@ -526,8 +543,8 @@ static char *live_cs(const game *g, const ctype *t, const bool key)
         elem = live_cs(g, t->elem, t->kind == CK_SET);
         if (!elem || (t->kind == CK_ARRAY && t->elem->kind == CK_ARRAY)) break;
         if (t->kind == CK_LIST) putf(&o, "global::System.Collections.Generic.List<%s>", elem);
-        else if (t->kind == CK_SET) putf(&o, "global::Tide.TideSet<%s>", elem);
-        else if (t->kind == CK_GRID) putf(&o, "global::Tide.TideGrid%d<%s>", t->dims, elem);
+        else if (t->kind == CK_SET) putf(&o, "global::Tide.Unity.TideSet<%s>", elem);
+        else if (t->kind == CK_GRID) putf(&o, "global::Tide.Unity.TideGrid%d<%s>", t->dims, elem);
         else putf(&o, "%s[]", elem);
         result = o.s;
         break;
@@ -585,17 +602,17 @@ static void put_conv(out *o, const game *g, const ctype *t, const char *expr, co
     case CK_ARRAY: {
         if (t->kind == CK_LIST && t->elem->kind == CK_STRING && into) {
             // Lines of text: each one that's as it was stays its string
-            putf(o, "global::Tide.TideRead.Texts(%s, %s.handle, %s)", packet, expr, into);
+            putf(o, "global::Tide.Unity.TideRead.Texts(%s, %s.handle, %s)", packet, expr, into);
             return;
         }
         char *layout = layout_cs(g, t->elem), *live = live_cs(g, t->elem, t->kind == CK_SET);
         static const char *const names[] = {"List", "Set", "Grid", "Array"};
         const char *name = names[t->kind == CK_LIST ? 0 : t->kind == CK_SET ? 1 : t->kind == CK_GRID ? 2 : 3];
-        if (t->kind == CK_ARRAY) putf(o, "global::Tide.TideRead.Array<%s, %s>(%s, %s, %s, %d, (%s, %s, %s) => ", layout, live,
+        if (t->kind == CK_ARRAY) putf(o, "global::Tide.Unity.TideRead.Array<%s, %s>(%s, %s, %s, %d, (%s, %s, %s) => ", layout, live,
                                      packet, runner, expr, t->length, e, p, r);
-        else if (t->kind == CK_GRID) putf(o, "global::Tide.TideRead.Grid%d<%s, %s>(%s, %s, %s.handle, (%s, %s, %s) => ", t->dims,
+        else if (t->kind == CK_GRID) putf(o, "global::Tide.Unity.TideRead.Grid%d<%s, %s>(%s, %s, %s.handle, (%s, %s, %s) => ", t->dims,
                                          layout, live, packet, runner, expr, e, p, r);
-        else putf(o, "global::Tide.TideRead.%s<%s, %s>(%s, %s, %s.handle, (%s, %s, %s) => ", name, layout, live, packet, runner, expr,
+        else putf(o, "global::Tide.Unity.TideRead.%s<%s, %s>(%s, %s, %s.handle, (%s, %s, %s) => ", name, layout, live, packet, runner, expr,
                   e, p, r);
         put_conv(o, g, t->elem, e, p, r, t->kind == CK_SET, depth + 1, NULL);
         if (into) putf(o, ", %s", into);
@@ -609,7 +626,7 @@ static void put_conv(out *o, const game *g, const ctype *t, const char *expr, co
         char *ck = live_cs(g, t->elem, true), *cv = live_cs(g, t->value, false);
         char k[16];
         snprintf(k, sizeof k, "k%d", depth);
-        putf(o, "global::Tide.TideRead.Map<%s, %s, %s, %s>(%s, %s, %s.handle, (%s, %s, %s) => ", lk, lv, ck, cv, packet, runner, expr,
+        putf(o, "global::Tide.Unity.TideRead.Map<%s, %s, %s, %s>(%s, %s, %s.handle, (%s, %s, %s) => ", lk, lv, ck, cv, packet, runner, expr,
              k, p, r);
         put_conv(o, g, t->elem, k, p, r, true, depth + 1, NULL);
         putf(o, ", (%s, %s, %s) => ", e, p, r);
@@ -689,10 +706,15 @@ static bool authorable(const game *g, const ctype *t)
 static const char header[] = "// Written by tide unity from the game's schema. Do not edit: it changes with the game.\n"
                              "#pragma warning disable\n";
 
+static void open_namespace_in(out *o, const char *base, const char *ns)
+{
+    if (ns) putf(o, "namespace %s.%s\n{\n", base, ns);
+    else putf(o, "namespace %s\n{\n", base);
+}
+
 static void open_namespace(out *o, const char *ns)
 {
-    if (ns) putf(o, "namespace Tide.Game.%s\n{\n", ns);
-    else puts_(o, "namespace Tide.Game\n{\n");
+    open_namespace_in(o, AUTHORING, ns);
 }
 
 // A struct of the type, laid out as the game's C does: `nested` as a class's or struct's Value.
@@ -700,7 +722,7 @@ static void write_value(out *o, game *g, const type *t, const char *indent, cons
 {
     const bool local = strcmp(t->kind, "local") == 0;
     putf(o, "%s// Tide's %s %s%s\n", indent, t->kind, t->bare, local ? "'s local fields" : nested ? ", as the game's C lays it out" : "");
-    putf(o, "%s[global::Tide.TideType(\"", indent);
+    putf(o, "%s[global::Tide.Unity.TideType(\"", indent);
     put_escaped(o, t->bare);
     putf(o, "\"%s)]\n", local ? ", true" : "");
     putf(o, "%s[global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = %u)]\n",
@@ -1274,9 +1296,9 @@ static void write_struct(out *o, game *g, const type *t)
         free(id);
     }
     // `had` is the value read the frame before, whose lists and text this one keeps where they're still the same
-    putf(o, "\n        public static %s From(Value v, global::Tide.TidePacket packet, global::Tide.TideRunner runner, %s had = default)\n        {\n"
+    putf(o, "\n        public static %s From(Value v, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, %s had = default)\n        {\n"
             "            var s = had;\n%s            return s;\n        }\n\n", t->cs, t->cs, from.s);
-    putf(o, "        public Value Pack(global::Tide.TideCommandWriter writer)\n        {\n            var v = new Value();\n%s"
+    putf(o, "        public Value Pack(global::Tide.Unity.TideCommandWriter writer)\n        {\n            var v = new Value();\n%s"
             "            return v;\n        }\n\n", pack.s);
     free(from.s);
     free(pack.s);
@@ -1309,20 +1331,20 @@ static void write_class(out *o, game *g, const type *t, out *map)
             puts_(o, "\")]\n");
         }
         puts_(o, "    [global::UnityEngine.DisallowMultipleComponent]\n"
-                 "    [global::UnityEngine.Icon(global::Tide.TideIcon.Component)]\n");
+                 "    [global::UnityEngine.Icon(global::Tide.Unity.TideIcon.Component)]\n");
         if (rules && rules->shape) {
             // What the Scene view draws of it, and edits with handles (com.tide.unity's TideShapes)
-            putf(o, "    [global::Tide.TideShape(\"%s\", \"%s\", \"%s\", \"%s\")]\n", rules->shape, rules->size,
+            putf(o, "    [global::Tide.Unity.TideShape(\"%s\", \"%s\", \"%s\", \"%s\")]\n", rules->shape, rules->size,
                  rules->center ? rules->center : "", rules->height ? rules->height : "");
         }
         if (rules && rules->vertices) {
             // Lists its inspector fills from a Mesh (com.tide.unity's TideMeshes), which the Scene view draws
-            putf(o, "    [global::Tide.TideMesh(\"%s\", \"%s\", \"%s\", \"%s\")]\n", rules->vertices,
+            putf(o, "    [global::Tide.Unity.TideMesh(\"%s\", \"%s\", \"%s\", \"%s\")]\n", rules->vertices,
                  rules->indices ? rules->indices : "", rules->mesh_scale ? rules->mesh_scale : "", rules->placed ? rules->placed : "");
         }
         if (rules && rules->outline_count) {
             // A shape of points the Scene view draws, and edits with a handle each (com.tide.unity's TideShapes)
-            puts_(o, "    [global::Tide.TideOutline(new[] { ");
+            puts_(o, "    [global::Tide.Unity.TideOutline(new[] { ");
             for (int k = 0; k < rules->outline_count; k++) putf(o, "%s\"%s\"", k ? ", " : "", rules->outline[k]);
             putf(o, " }, \"%s\", \"%s\", %s, %s)]\n", rules->outline_radius ? rules->outline_radius : "",
                  rules->outline_closed ? rules->outline_closed : "", rules->outline_loops ? "true" : "false",
@@ -1330,19 +1352,19 @@ static void write_class(out *o, game *g, const type *t, out *map)
         }
         if (rules && rules->joint_a) {
             // Its anchors the Scene view draws, and edits with handles (com.tide.unity's TideJoints)
-            putf(o, "    [global::Tide.TideJoint(\"%s\", \"%s\", \"%s\", \"%s\", \"%s\", \"%s\")]\n", rules->joint_a, rules->joint_b,
+            putf(o, "    [global::Tide.Unity.TideJoint(\"%s\", \"%s\", \"%s\", \"%s\", \"%s\", \"%s\")]\n", rules->joint_a, rules->joint_b,
                  rules->anchor_a, rules->anchor_b, rules->rotation_a ? rules->rotation_a : "",
                  rules->rotation_b ? rules->rotation_b : "");
         }
         if (rules && rules->heights) {
             // Fields its inspector fills from a Terrain (com.tide.unity's TideTerrains), which the Scene view draws
-            putf(o, "    [global::Tide.TideTerrain(\"%s\", \"%s\", \"%s\", \"%s\", \"%s\", \"%s\", \"%s\")]\n", rules->heights,
+            putf(o, "    [global::Tide.Unity.TideTerrain(\"%s\", \"%s\", \"%s\", \"%s\", \"%s\", \"%s\", \"%s\")]\n", rules->heights,
                  rules->holes ? rules->holes : "", rules->columns, rules->rows, rules->terrain_scale,
                  rules->minimum ? rules->minimum : "", rules->maximum ? rules->maximum : "");
         }
         if (rules && rules->part_of) {
             // Its entity's shapes are on another's body: where they are is shown from it in Play (TideParts)
-            putf(o, "    [global::Tide.TidePart(\"%s\")]\n", rules->part_of);
+            putf(o, "    [global::Tide.Unity.TidePart(\"%s\")]\n", rules->part_of);
         }
     } else if (command) {
         putf(o, "    // Tide's command %s: TideRunner.Send sends it, as local code's Send does (TideCommand)\n", t->bare);
@@ -1363,7 +1385,7 @@ static void write_class(out *o, game *g, const type *t, out *map)
         const ctype *ct = field_ctype(g, f);
         if (ct->kind == CK_ENTITY && authorable(g, ct)) part_id = t->ids[i];
     }
-    putf(o, "    public sealed partial class %s : global::Tide.%s%s\n    {\n", t->cs, t->base, part_id ? ", global::Tide.ITidePart" : "");
+    putf(o, "    public sealed partial class %s : global::Tide.Unity.%s%s\n    {\n", t->cs, t->base, part_id ? ", global::Tide.Unity.ITidePart" : "");
     if (component) {
         char guid[33];
         unity_code_guid(t->bare, guid);
@@ -1403,7 +1425,7 @@ static void write_class(out *o, game *g, const type *t, out *map)
             put_live_field(o, &live, g, t, f, ct, id, from.s, "", "", "        ");
         } else if (unity_field_read_back(rules, f->name)) {
             // The package's answer, as the match has it: shown in Play, never authored
-            put_live_field(o, &live, g, t, f, ct, id, from.s, "", "[global::System.NonSerialized, global::Tide.TideReadBack] ", "        ");
+            put_live_field(o, &live, g, t, f, ct, id, from.s, "", "[global::System.NonSerialized, global::Tide.Unity.TideReadBack] ", "        ");
         } else if (authorable(g, ct)) {
             char *cs = live_cs(g, ct, false);
             const unity_scale by = unity_field_scale(rules, f->name);
@@ -1430,13 +1452,13 @@ static void write_class(out *o, game *g, const type *t, out *map)
             }
             if (point) {
                 // The match has its points with the scale, a part's in its body's frame: shown in the GameObject's own
-                putf(&live, "            %s = global::Tide.TideParts.Points(%s, this);\n", id, id);
+                putf(&live, "            %s = global::Tide.Unity.TideParts.Points(%s, this);\n", id, id);
             } else if (rules && rules->placed && strcmp(rules->placed, f->name) == 0 && ct->kind == CK_PRIM
                 && (strcmp(prims[ct->prim].tide, "float2") == 0 || strcmp(prims[ct->prim].tide, "float3") == 0)) {
-                putf(&live, "            %s = global::Tide.TideParts.Placed(%s, this%s%s);\n", id, id,
-                     by_name[0] ? ", global::Tide.TideScale.By." : "", by_name);
+                putf(&live, "            %s = global::Tide.Unity.TideParts.Placed(%s, this%s%s);\n", id, id,
+                     by_name[0] ? ", global::Tide.Unity.TideScale.By." : "", by_name);
             } else if (by_name[0]) {
-                putf(&live, "            %s = global::Tide.TideScale.Unscale(%s, transform, global::Tide.TideScale.By.%s);\n", id, id, by_name);
+                putf(&live, "            %s = global::Tide.Unity.TideScale.Unscale(%s, transform, global::Tide.Unity.TideScale.By.%s);\n", id, id, by_name);
             }
             free(cs);
             if (mapped++) puts_(map, ", ");
@@ -1475,14 +1497,14 @@ static void write_class(out *o, game *g, const type *t, out *map)
     puts_(o, "\";\n\n");
     if (part_id) {
         putf(o, "        // The GameObject of the body its entity is a part of, for the shapes beside it (TideParts)\n"
-                "        global::UnityEngine.GameObject global::Tide.ITidePart.TidePartOf => %s;\n\n", part_id);
+                "        global::UnityEngine.GameObject global::Tide.Unity.ITidePart.TidePartOf => %s;\n\n", part_id);
     }
     if (command) {
-        puts_(o, "        protected override void Pack(global::Tide.TideCommandWriter writer)\n        {\n            var v = new Value();\n");
+        puts_(o, "        protected override void Pack(global::Tide.Unity.TideCommandWriter writer)\n        {\n            var v = new Value();\n");
         puts_(o, live.s);
         puts_(o, "            writer.Value(v);\n        }\n\n");
     } else {
-        putf(o, "        protected override unsafe void ReadLive(byte* values, %sglobal::Tide.TidePacket packet, global::Tide.TideRunner runner)\n        {\n",
+        putf(o, "        protected override unsafe void ReadLive(byte* values, %sglobal::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner)\n        {\n",
              event ? "" : "byte* locals, ");
         if (live.n) {
             puts_(o, "            var v = *(Value*)values;\n");
@@ -1492,7 +1514,7 @@ static void write_class(out *o, game *g, const type *t, out *map)
         puts_(o, "        }\n\n");
     }
     if (assets.n) {
-        puts_(o, "        protected override void WriteAssets(global::Tide.TideAssets assets)\n        {\n");
+        puts_(o, "        protected override void WriteAssets(global::Tide.Unity.TideAssets assets)\n        {\n");
         puts_(o, assets.s);
         puts_(o, "        }\n\n");
     }
@@ -1514,6 +1536,333 @@ static char *write_component(game *g, const type *t, out *map)
     return o.s;
 }
 
+// ---------------------------------------------------------------------------
+// The data structs: one C# struct of each type the game's .tide files and packages declare (Tide.Game.Ball), its
+// fields in the types of Tide's C# API (Tide.Api: Unity.Mathematics' vectors, UnityEngine.Color, C#'s collections,
+// Tide.Entity), implementing Tide's marker interface. Game C# takes them in systems and spawns them (the lowering
+// names them without Tide.Game.), and scripts read them (TideEntity.Get<Ball>, TideRunner.Get<S>, On<E>). A type
+// the game's C# declares has its own, and Tide's own are Tide.Api's (Tide.Owner).
+
+// Each of prims' as Tide.Api has it
+static const char *const prim_api[] = {
+    "bool", "byte", "int", "char", "long", "float", "double", "global::Tide.PlayerID", "global::Unity.Mathematics.float2",
+    "global::Unity.Mathematics.float3", "global::Unity.Mathematics.float4", "global::Unity.Mathematics.int2",
+    "global::Unity.Mathematics.int3", "global::Unity.Mathematics.quaternion", "global::UnityEngine.Color",
+    "global::UnityEngine.Rect", "global::Unity.Mathematics.float4x4",
+};
+
+static const char *const cs_keywords[] = {
+    "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class", "const", "continue",
+    "decimal", "default", "delegate", "do", "double", "else", "enum", "event", "explicit", "extern", "false", "finally",
+    "fixed", "float", "for", "foreach", "goto", "if", "implicit", "in", "int", "interface", "internal", "is", "lock",
+    "long", "namespace", "new", "null", "object", "operator", "out", "override", "params", "private", "protected",
+    "public", "readonly", "ref", "return", "sbyte", "sealed", "short", "sizeof", "stackalloc", "static", "string",
+    "struct", "switch", "this", "throw", "true", "try", "typeof", "uint", "ulong", "unchecked", "unsafe", "ushort",
+    "using", "virtual", "void", "volatile", "while",
+};
+
+// A Tide name as C# writes it: a keyword with @, which C# reads as the name itself (so the lowering's is Tide's)
+static void put_word(out *o, const char *s, const size_t n)
+{
+    for (size_t i = 0; i < sizeof cs_keywords / sizeof cs_keywords[0]; i++) {
+        if (strlen(cs_keywords[i]) == n && strncmp(cs_keywords[i], s, n) == 0) {
+            puts_(o, "@");
+            break;
+        }
+    }
+    putn(o, s, n);
+}
+
+// The data struct of `t` by its whole C# name, global::Tide.Game.Combat.Health. malloc'd.
+static char *data_full(const type *t)
+{
+    out o = {0};
+    puts_(&o, "global::Tide.Game");
+    for (const char *part = t->bare; *part;) {
+        const char *dot = strchr(part, '.');
+        const size_t n = dot ? (size_t)(dot - part) : strlen(part);
+        puts_(&o, ".");
+        put_word(&o, part, n);
+        part += n + (dot ? 1 : 0);
+    }
+    return o.s;
+}
+
+// An enum's C# for the data structs: the game's own (com.tide.game's, Tide.Game.Combat.Kind), Tide's own (Tide.Api's,
+// Tide.Anchor), or NULL for one the game's C# declares, which com.tide.game can't name
+static char *data_enum(const game *g, const enumeration *e)
+{
+    const json *declarations = json_get(g->outline, "declarations");
+    for (int i = 0; declarations && declarations->kind == JSON_ARRAY && i < declarations->count; i++) {
+        const json *d = declarations->items[i];
+        if (strcmp(str(d, "kind"), "enum") != 0 || strcmp(str(d, "name"), e->name) != 0) continue;
+        return in_folder(str(d, "file"), UNITY_CSHARP_FOLDER) ? NULL : copy(e->full);
+    }
+    out o = {0};
+    putf(&o, "global::Tide.%s", e->name);
+    return o.s;
+}
+
+// The C# of a value of `t` in a data struct, or NULL for one it has none of (a type of the game's C#, a rendering
+// resource). malloc'd.
+static char *data_cs(const game *g, const ctype *t)
+{
+    char *elem = NULL, *value = NULL, *result = NULL;
+    out o = {0};
+    switch (t->kind) {
+    case CK_PRIM: return copy(prim_api[t->prim]);
+    case CK_STRING: return copy("string");
+    case CK_ENTITY: return copy(strcmp(t->tide, "LocalEntity") == 0 ? "global::Tide.LocalEntity" : "global::Tide.Entity");
+    case CK_ENUM: return data_enum(g, &g->enums[t->ref]);
+    case CK_STRUCT: {
+        const type *s = &g->types[t->ref];
+        if (s->data) return data_full(s);
+        if (!s->builtin) return NULL;
+        putf(&o, "global::Tide.%s", s->bare);
+        return o.s;
+    }
+    case CK_LIST:
+    case CK_SET:
+    case CK_GRID:
+    case CK_ARRAY:
+        elem = data_cs(g, t->elem);
+        if (!elem || (t->kind == CK_ARRAY && t->elem->kind == CK_ARRAY)) break;
+        if (t->kind == CK_LIST) putf(&o, "global::System.Collections.Generic.List<%s>", elem);
+        else if (t->kind == CK_SET) putf(&o, "global::System.Collections.Generic.HashSet<%s>", elem);
+        else if (t->kind == CK_GRID) putf(&o, "global::Tide.Grid%d<%s>", t->dims, elem);
+        else putf(&o, "%s[]", elem);
+        result = o.s;
+        break;
+    case CK_MAP:
+        elem = data_cs(g, t->elem);
+        value = data_cs(g, t->value);
+        if (!elem || !value) break;
+        putf(&o, "global::System.Collections.Generic.Dictionary<%s, %s>", elem, value);
+        result = o.s;
+        break;
+    default:
+        break;
+    }
+    free(elem);
+    free(value);
+    if (!result) free(o.s);
+    return result;
+}
+
+// Converts `expr`, a value of `t` as laid out, to the data struct's (data_cs), as a C# expression: false for one
+// that isn't read from the match in Unity (a grid: Tide.Api's Grid2 holds no cells). `into` as put_conv's.
+static bool put_data_conv(out *o, const game *g, const ctype *t, const char *expr, const char *packet, const char *runner,
+                          const int depth, const char *into)
+{
+    char e[16], p[16], r[16];
+    snprintf(e, sizeof e, "e%d", depth);
+    snprintf(p, sizeof p, "p%d", depth);
+    snprintf(r, sizeof r, "r%d", depth);
+    switch (t->kind) {
+    case CK_PRIM: {
+        const char *laid = prims[t->prim].cs, *api = prim_api[t->prim];
+        if (strcmp(laid, api) == 0) puts_(o, expr);
+        else if (strcmp(prims[t->prim].tide, "char") == 0) putf(o, "(char)%s", expr);
+        else putf(o, "global::Tide.Unity.TideConvert.Bits<%s, %s>(%s)", laid, api, expr);
+        return true;
+    }
+    case CK_STRING:
+        if (into) putf(o, "%s.Read(%s, %s)", expr, packet, into);
+        else putf(o, "%s.Read(%s)", expr, packet);
+        return true;
+    case CK_ENTITY:
+        if (strcmp(t->tide, "LocalEntity") == 0) puts_(o, "default");
+        else putf(o, "new global::Tide.Entity(%s.birth, %s.lineage)", expr, expr);
+        return true;
+    case CK_ENUM: {
+        char *cs = data_cs(g, t);
+        if (cs && strcmp(cs, g->enums[t->ref].full) != 0) putf(o, "(%s)%s", cs, expr);
+        else puts_(o, expr);
+        free(cs);
+        return true;
+    }
+    case CK_STRUCT: {
+        const type *s = &g->types[t->ref];
+        char *cs = data_cs(g, t);
+        if (s->data) putf(o, "global::" AUTHORING ".TideGameData.Read%d((byte*)&%s, %s, %s, %s)", t->ref, expr, packet, runner,
+                          into ? into : "default");
+        else putf(o, "global::Tide.Unity.TideConvert.Value<%s>((byte*)&%s, %uu, %s, %s)", cs, expr, s->size, packet, runner);
+        free(cs);
+        return true;
+    }
+    case CK_LIST:
+    case CK_SET:
+    case CK_ARRAY: {
+        if (t->kind == CK_LIST && t->elem->kind == CK_STRING && into) {
+            putf(o, "global::Tide.Unity.TideRead.Texts(%s, %s.handle, %s)", packet, expr, into);
+            return true;
+        }
+        char *layout = layout_cs(g, t->elem), *cs = data_cs(g, t->elem);
+        if (!layout || !cs) {
+            free(layout);
+            free(cs);
+            return false;
+        }
+        if (t->kind == CK_ARRAY) putf(o, "global::Tide.Unity.TideRead.Array<%s, %s>(%s, %s, %s, %d, (%s, %s, %s) => ", layout, cs, packet,
+                                     runner, expr, t->length, e, p, r);
+        else putf(o, "global::Tide.Unity.TideRead.%s<%s, %s>(%s, %s, %s.handle, (%s, %s, %s) => ", t->kind == CK_LIST ? "List" : "HashSet",
+                  layout, cs, packet, runner, expr, e, p, r);
+        const bool read = put_data_conv(o, g, t->elem, e, p, r, depth + 1, NULL);
+        if (!read) puts_(o, "default");
+        if (into) putf(o, ", %s", into);
+        puts_(o, ")");
+        free(layout);
+        free(cs);
+        return true;
+    }
+    case CK_MAP: {
+        char *lk = layout_cs(g, t->elem), *lv = layout_cs(g, t->value);
+        char *ck = data_cs(g, t->elem), *cv = data_cs(g, t->value);
+        const bool ok = lk && lv && ck && cv;
+        if (ok) {
+            char k[16];
+            snprintf(k, sizeof k, "k%d", depth);
+            putf(o, "global::Tide.Unity.TideRead.Map<%s, %s, %s, %s>(%s, %s, %s.handle, (%s, %s, %s) => ", lk, lv, ck, cv, packet, runner,
+                 expr, k, p, r);
+            if (!put_data_conv(o, g, t->elem, k, p, r, depth + 1, NULL)) puts_(o, "default");
+            putf(o, ", (%s, %s, %s) => ", e, p, r);
+            if (!put_data_conv(o, g, t->value, e, p, r, depth + 1, NULL)) puts_(o, "default");
+            if (into) putf(o, ", %s", into);
+            puts_(o, ")");
+        }
+        free(lk);
+        free(lv);
+        free(ck);
+        free(cv);
+        return ok;
+    }
+    default: return false;
+    }
+}
+
+// A data struct field's [Default(...)] from the type's declared defaults, where the field has one Tide.Api's
+// DefaultAttribute can say (numbers, bools, vectors and colors) and it isn't zero
+static void put_data_default(out *o, const type *t, const field *f, const ctype *ct)
+{
+    if (!t->defaults || ct->kind != CK_PRIM || f->offset + f->size > t->size) return;
+    const uint8_t *d = t->defaults + f->offset;
+    bool zero = true;
+    for (uint32_t i = 0; i < f->size; i++) zero = zero && d[i] == 0;
+    if (zero) return;
+    const char *p = prims[ct->prim].tide;
+    if (strcmp(p, "bool") == 0) puts_(o, "[global::Tide.Default(true)] ");
+    else if (strcmp(p, "int") == 0) putf(o, "[global::Tide.Default(%d)] ", (int)int_at(d, 0));
+    else if (strcmp(p, "byte") == 0) putf(o, "[global::Tide.Default(%d)] ", (int)d[0]);
+    else if (strcmp(p, "float") == 0) {
+        puts_(o, "[global::Tide.Default(");
+        put_float(o, float_at(d, 0));
+        puts_(o, ")] ");
+    } else if (strcmp(p, "float2") == 0 || strcmp(p, "float3") == 0 || strcmp(p, "float4") == 0 || strcmp(p, "quaternion") == 0
+               || strcmp(p, "Color") == 0) {
+        puts_(o, "[global::Tide.Default(");
+        for (uint32_t i = 0; i < f->size / 4; i++) {
+            if (i) puts_(o, ", ");
+            put_float(o, float_at(d, i * 4));
+        }
+        puts_(o, ")] ");
+    }
+}
+
+// The fields a data struct has of `t` (its local part's with [Local]), each with what reads it; `reader` NULL for
+// the struct's declaration
+static void put_data_fields(out *o, out *reader, game *g, const type *t, const type *part, const bool local)
+{
+    for (int i = 0; i < part->field_count; i++) {
+        const field *f = &part->fields[i];
+        const ctype *ct = field_ctype(g, f);
+        char *cs = data_cs(g, ct);
+        if (!cs) continue;
+        out name = {0};
+        puts_(&name, "");
+        put_word(&name, f->name, strlen(f->name));
+        if (!reader) {
+            if (!local) put_field_summary(o, g, t, f, "        ");
+            puts_(o, "        ");
+            if (local) puts_(o, "[global::Tide.Local] ");
+            if (ct->kind == CK_ARRAY) putf(o, "[global::Tide.Length(%d)] ", ct->length);
+            put_data_default(o, part, f, ct);
+            putf(o, "public %s %s;\n", cs, name.s);
+        } else if (!local) {
+            // The layout's field, by its C# name there
+            out expr = {0}, into = {0};
+            putf(&expr, "v->%s", part->ids[i]);
+            putf(&into, "into.%s", name.s);
+            out conv = {0};
+            puts_(&conv, "");
+            if (put_data_conv(&conv, g, ct, expr.s, "packet", "runner", 0, into.s)) putf(reader, "            into.%s = %s;\n", name.s, conv.s);
+            free(conv.s);
+            free(expr.s);
+            free(into.s);
+        }
+        free(name.s);
+        free(cs);
+    }
+}
+
+// What a data struct implements, by the outline's kind of it
+static const char *data_marker(const char *kind)
+{
+    if (strcmp(kind, "component") == 0) return "global::Tide.IComponent";
+    if (strcmp(kind, "singleton") == 0) return "global::Tide.ISingleton";
+    if (strcmp(kind, "event") == 0) return "global::Tide.IEvent";
+    if (strcmp(kind, "input") == 0) return "global::Tide.IInput";
+    if (strcmp(kind, "scene") == 0) return "global::Tide.IScene";
+    return NULL;
+}
+
+static char *write_data(game *g)
+{
+    out o = {0}, readers = {0};
+    puts_(&o, header);
+    puts_(&readers, "namespace " AUTHORING "\n{\n    // What reads each data struct from the schema's bytes (TideTypes.Data)\n"
+                    "    static unsafe class TideGameData\n    {\n");
+    for (int i = 0; i < g->type_count; i++) {
+        type *t = &g->types[i];
+        if (!t->data) continue;
+        // In its Tide namespace, under Tide.Game
+        const char *dot = strrchr(t->bare, '.');
+        const char *name = dot ? dot + 1 : t->bare;
+        out ns = {0};
+        puts_(&ns, "Tide.Game");
+        for (const char *part = t->bare; part < name;) {
+            const char *next = strchr(part, '.');
+            puts_(&ns, ".");
+            put_word(&ns, part, (size_t)(next - part));
+            part = next + 1;
+        }
+        putf(&o, "namespace %s\n{\n", ns.s);
+        put_type_summary(&o, g, "    ", t->data, t->bare, NULL);
+        const json *declared = declared_type(g->outline, t->bare);
+        const json *whole_local = declared ? json_get(declared, "local") : NULL;
+        if (whole_local && whole_local->kind == JSON_TRUE) puts_(&o, "    [global::Tide.Local]\n");
+        const char *marker = data_marker(t->data);
+        puts_(&o, "    public partial struct ");
+        put_word(&o, name, strlen(name));
+        if (marker) putf(&o, " : %s", marker);
+        puts_(&o, "\n    {\n");
+        put_data_fields(&o, NULL, g, t, t, false);
+        if (t->local >= 0) put_data_fields(&o, NULL, g, t, &g->types[t->local], true);
+        puts_(&o, "    }\n}\n");
+        free(ns.s);
+
+        char *data = data_full(t), *layout = full_name(t);
+        putf(&readers, "        internal static %s Read%d(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, %s had)\n"
+                       "        {\n            var v = (%s*)bytes;\n            var into = had;\n", data, i, data, layout);
+        put_data_fields(&o, &readers, g, t, t, false);
+        puts_(&readers, "            return into;\n        }\n\n");
+        free(data);
+        free(layout);
+    }
+    puts_(&readers, "    }\n}\n");
+    puts_(&o, readers.s);
+    free(readers.s);
+    return o.s;
+}
 static char *write_types(game *g, const json *schema)
 {
     out o = {0};
@@ -1537,23 +1886,33 @@ static char *write_types(game *g, const json *schema)
         puts_(&o, " };\n");
     }
     puts_(&o, "    }\n\n    // The game's components, singletons and events as the package's classes, for the runner to read their values into\n"
-              "    static class TideGameTypes\n    {\n"
+              "    static unsafe class TideGameTypes\n    {\n"
               "        [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]\n"
               "        static void Register()\n        {\n");
     for (int i = 0; i < g->type_count; i++) {
         const type *t = &g->types[i];
-        if (!t->base || strcmp(t->base, "TideCommand") == 0 || t->csharp) continue;
-        puts_(&o, "            global::Tide.TideTypes.Register(TideGameSchema.Hash, \"");
+        if (!t->base || strcmp(t->base, "TideCommand") == 0) continue;
+        puts_(&o, "            global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, \"");
         put_escaped(&o, t->bare);
-        putf(&o, "\", typeof(global::Tide.Game.%s%s%s)", t->ns ? t->ns : "", t->ns ? "." : "", t->cs);
+        putf(&o, "\", typeof(global::" AUTHORING ".%s%s%s)", t->ns ? t->ns : "", t->ns ? "." : "", t->cs);
         // A singleton or an event is made by the runner, with no reflection; a component is Unity's to make
-        if (!t->component) putf(&o, ", () => new global::Tide.Game.%s%s%s()", t->ns ? t->ns : "", t->ns ? "." : "", t->cs);
+        if (!t->component) putf(&o, ", () => new global::" AUTHORING ".%s%s%s()", t->ns ? t->ns : "", t->ns ? "." : "", t->cs);
         puts_(&o, ");\n");
+    }
+    // ...and the data structs, which game C# and scripts share (TideGameData.cs), with what reads each
+    for (int i = 0; i < g->type_count; i++) {
+        const type *t = &g->types[i];
+        if (!t->data) continue;
+        char *data = data_full(t);
+        putf(&o, "            global::Tide.Unity.TideTypes.Data<%s>(\"", data);
+        put_escaped(&o, t->bare);
+        putf(&o, "\", global::" AUTHORING ".TideGameData.Read%d);\n", i);
+        free(data);
     }
     puts_(&o, "        }\n    }\n}\n");
     for (int i = 0; i < g->enum_count; i++) {
         const enumeration *e = &g->enums[i];
-        open_namespace(&o, e->ns);
+        open_namespace_in(&o, "Tide.Game", e->ns);
         put_type_summary(&o, g, "    ", "enum", e->name, "enum");
         putf(&o, "    public enum %s : int\n    {\n", e->cs);
         const json *declared = declaration(g, e->name, "enum");
@@ -1568,7 +1927,7 @@ static char *write_types(game *g, const json *schema)
     }
     for (int i = 0; i < g->type_count; i++) {
         const type *t = &g->types[i];
-        if (t->component || t->csharp || t->scripted) continue;
+        if (t->component || t->scripted) continue;
         open_namespace(&o, t->ns);
         if (t->base) write_class(&o, g, t, NULL);
         else if (t->live) write_struct(&o, g, t);
@@ -1756,7 +2115,7 @@ static bool write_code(const char *dir, const char *schema_text, const char *out
         const type *t = &g.types[i];
         // A component the game's C# declares is the project's own struct: authored in a TideEntity's list, read by
         // TideEntity.Get<T>, with no class of tide's beside it
-        if (!t->component || t->csharp) continue;
+        if (!t->component) continue;
         out relative = {0};
         script_of(&relative, t);
         k.paths = realloc(k.paths, sizeof *k.paths * (size_t)(k.count + 1));
@@ -1804,7 +2163,7 @@ static bool write_code(const char *dir, const char *schema_text, const char *out
     // a type whose component script stays is that class still, so TideGame.cs writes no struct of its name beside it
     for (int i = 0; !sweeps && i < g.type_count; i++) {
         type *t = &g.types[i];
-        if (t->component || t->csharp || t->base) continue;
+        if (t->component || t->base) continue;
         out relative = {0};
         script_of(&relative, t);
         char *path = path_join(components, relative.s);
@@ -1821,6 +2180,20 @@ static bool write_code(const char *dir, const char *schema_text, const char *out
     out meta = {0};
     putf(&meta, "fileFormatVersion: 2\nguid: %s\n", guid);
     write_if_changed(meta_path, meta.s, &failed);
+    // The data structs game C# and scripts share, with what reads them
+    char *data = write_data(&g);
+    char *data_path = path_join(dir, "TideGameData.cs");
+    write_if_changed(data_path, data, &failed);
+    char *data_meta_path = path_join(dir, "TideGameData.cs.meta");
+    char data_guid[33];
+    unity_code_guid("Tide.Game data", data_guid);
+    out data_meta = {0};
+    putf(&data_meta, "fileFormatVersion: 2\nguid: %s\n", data_guid);
+    write_if_changed(data_meta_path, data_meta.s, &failed);
+    free(data_meta.s);
+    free(data_meta_path);
+    free(data_path);
+    free(data);
     char *map_path = path_join(dir, "components.json");
     write_if_changed(map_path, map.s, &failed);
     // Scripts of components the game no longer has go, so Unity says Missing where they were

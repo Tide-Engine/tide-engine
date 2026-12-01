@@ -2,7 +2,7 @@
 // own code is in namespace Tide, where the API's Time, Debug and the rest would be the names it means by Unity's).
 // notes/csharp-front-end.md, In Unity.
 
-namespace Tide
+namespace Tide.Unity
 {
     public static class TideCSharpRuntime
     {

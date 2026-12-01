@@ -1,5 +1,5 @@
 using NUnit.Framework;
-using Tide;
+using Tide.Unity;
 using Tide.Editor;
 using UnityEditor;
 using UnityEngine;

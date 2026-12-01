@@ -44,6 +44,12 @@ namespace Balls
     event(Spawned) Setup(with Main)
     {
         Spawn(Body { velocity = float2(160, 120) }, Ball);
+        Spawn(Box3D.Body { position = float3(0, 10, 0) }, Box3D.Sphere { radius = 0.5 }, Glow { level = 10 });
+    }
+
+    system Measure(Box3D.Body body, mut Glow glow)
+    {
+        glow.level = body.position.y;
     }
 
     event(PlayerJoined joined) AddPlayer()
@@ -84,6 +90,12 @@ namespace Balls
         if (sender != owner.player) return;
         thrower.last = Spawn(Body { position = body.position, velocity = velocity, radius = 8 }, Ball);
         thrower.tossed += 1;
+    }
+
+    command(float2 by) Push(mut Body body, Owner owner, PlayerID sender)
+    {
+        if (sender != owner.player) return;
+        body.position += by * 10;
     }
 
     view DrawBalls(Body body, with Ball)

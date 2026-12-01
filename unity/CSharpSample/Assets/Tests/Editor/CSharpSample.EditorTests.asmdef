@@ -5,8 +5,7 @@
         "UnityEditor.TestRunner",
         "Tide.Runtime",
         "Tide.Editor",
-        "Tide.Api",
-        "CSharpSample.Game"
+        "Tide.Api"
     ],
     "includePlatforms": [
         "Editor"

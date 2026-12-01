@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace Tide
+namespace Tide.Unity
 {
     // A text field of a view packet's value: its handle in the packet's STRINGS (0 for empty), in the first of the
     // 8 bytes the game's C has for one.

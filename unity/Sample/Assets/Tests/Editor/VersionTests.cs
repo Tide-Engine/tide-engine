@@ -3,7 +3,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using NUnit.Framework;
-using Tide;
+using Tide.Unity;
 using Tide.Editor;
 
 // The tide a project's Tide package builds with (TideVersions): a release tag the package follows is that version,

@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using UnityEngine;
 
-namespace Tide
+namespace Tide.Unity
 {
     // Which GameObject shows an entity: the first rule whose `match` is the
     // entity's prefab (its Tide name) or a component it has.
@@ -571,7 +571,10 @@ namespace Tide
             public Type kind; // null for a type that's no event of the C#'s
             public uint size;
             public Func<object> make;
-            public TideTypes.ValueReader read; // An event the game's C# declares: its struct, read from the bytes
+            // ...and a struct the event is heard as too (a data struct of com.tide.game's, or one the game's C# declares),
+            // read from the bytes: null for none
+            public Type valueKind;
+            public TideTypes.ValueReader read;
         }
 
         TideSchema bound;   // The schema these are of...
@@ -618,7 +621,7 @@ namespace Tide
             {
                 var type = Schema.types[i];
                 if (type.kind == "event" && TideTypes.ValueEventOf(type.name, out var kind, out var read))
-                    liveEvents[i] = new LiveEvent { kind = kind, size = type.size, read = read };
+                    liveEvents[i] = new LiveEvent { valueKind = kind, size = type.size, read = read };
             }
             if (!live) return;
             var components = new List<LiveComponent>();
@@ -649,7 +652,9 @@ namespace Tide
                 var type = Schema.types[i];
                 var kind = TideTypes.Of(type.name);
                 if (kind == null || !typeof(TideEvent).IsAssignableFrom(kind)) continue;
-                liveEvents[i] = new LiveEvent { kind = kind, size = type.size, make = TideTypes.Maker(type.name) };
+                liveEvents[i].kind = kind;
+                liveEvents[i].size = type.size;
+                liveEvents[i].make = TideTypes.Maker(type.name);
             }
         }
 
@@ -775,9 +780,9 @@ namespace Tide
 
         // The runner's part of a frame in Unity's Profiler: the game's own frame (its session, ticks and views), its
         // drawing read for Unity's cameras, and the frame's entities shown through their GameObjects
-        static readonly Unity.Profiling.ProfilerMarker frameMarker = new Unity.Profiling.ProfilerMarker("Tide.Frame");
-        static readonly Unity.Profiling.ProfilerMarker renderMarker = new Unity.Profiling.ProfilerMarker("Tide.Render");
-        static readonly Unity.Profiling.ProfilerMarker showMarker = new Unity.Profiling.ProfilerMarker("Tide.Show");
+        static readonly global::Unity.Profiling.ProfilerMarker frameMarker = new global::Unity.Profiling.ProfilerMarker("Tide.Frame");
+        static readonly global::Unity.Profiling.ProfilerMarker renderMarker = new global::Unity.Profiling.ProfilerMarker("Tide.Render");
+        static readonly global::Unity.Profiling.ProfilerMarker showMarker = new global::Unity.Profiling.ProfilerMarker("Tide.Show");
 
         // One frame of the game, `seconds` after the last: Unity's Update calls it.
         internal void Frame(float seconds)
@@ -1020,7 +1025,8 @@ namespace Tide
                     }
                     for (var i = 0; i < liveEvents.Length; i++)
                     {
-                        if (liveEvents[i].kind != null && TideHearing.Heard(liveEvents[i].kind)) Mark(next, i);
+                        if ((liveEvents[i].kind != null && TideHearing.Heard(liveEvents[i].kind)) ||
+                            (liveEvents[i].valueKind != null && TideHearing.Heard(liveEvents[i].valueKind))) Mark(next, i);
                     }
                 }
             }
@@ -1202,7 +1208,11 @@ namespace Tide
                 var type = TideValue<T>.Index(Schema);
                 if (type < 0 || !Ask(type) || !Packet.InMatch) return default;
                 var bytes = Packet.Singleton((uint)type, out var stride, TideValue<T>.Local);
-                return TideValue<T>.Read(Schema, bytes, stride);
+                // The value read before keeps its lists, maps and sets, filled again: no garbage each frame
+                var had = dataSingletons.TryGetValue(typeof(T), out var kept) ? (T)kept : default;
+                var read = TideValue<T>.Read(Schema, bytes, stride, Packet, this, had);
+                dataSingletons[typeof(T)] = read;
+                return read;
             }
             if (singletons.TryGetValue(typeof(T), out var singleton)) return (T)(object)singleton;
             if (Schema != null) Bind();
@@ -1216,6 +1226,7 @@ namespace Tide
             return (T)(object)singletons[typeof(T)];
         }
 
+        readonly Dictionary<Type, object> dataSingletons = new Dictionary<Type, object>();
         readonly Dictionary<Type, TideHearing> hearing = new Dictionary<Type, TideHearing>();
         readonly Dictionary<Type, TideHearing> hearingVerified = new Dictionary<Type, TideHearing>();
 
@@ -1263,22 +1274,29 @@ namespace Tide
                 var record = Packet.Heard(i);
                 if (record.Type >= (uint)liveEvents.Length) continue;
                 var binding = liveEvents[record.Type];
-                if (binding.kind == null || (binding.read == null && !live)) continue;
                 var verified = record.Verified;
                 var view = record.HasTarget && record.TargetPlace < (uint)count ? byRow[record.TargetPlace] : null;
-                var runners = TideHearing.Hears(verified ? hearingVerified : hearing, binding.kind);
+                var table = verified ? hearingVerified : hearing;
+                if (binding.valueKind != null)
+                {
+                    // As its struct (com.tide.game's data struct, or the game's C#'s): its value, boxed once for its
+                    // handlers, of any build, as no class of tide's is in between
+                    var valueRunners = TideHearing.Hears(table, binding.valueKind);
+                    var valueViews = view != null && view.Hears(binding.valueKind, verified);
+                    var bytes = valueRunners || valueViews ? Packet.HeardValue(record, binding.size) : null;
+                    if (bytes != null)
+                    {
+                        var value = binding.read(Schema, bytes, binding.size, Packet, this);
+                        if (valueRunners) TideHearing.Tell(table, binding.valueKind, value, this);
+                        if (valueViews && view != null) view.HearValue(binding.valueKind, value, verified);
+                    }
+                }
+                if (binding.kind == null || !live) continue;
+                var runners = TideHearing.Hears(table, binding.kind);
                 var views = view != null && view.Hears(binding.kind, verified);
                 if (!runners && !views) continue;
                 var values = Packet.HeardValue(record, binding.size);
                 if (values == null) continue;
-                if (binding.read != null)
-                {
-                    // The game's own struct: its value, boxed once for its handlers
-                    var value = binding.read(Schema, values, binding.size);
-                    if (runners) TideHearing.Tell(verified ? hearingVerified : hearing, binding.kind, value, this);
-                    if (views && view != null) view.Hear(binding.kind, value, verified);
-                    continue;
-                }
                 var e = (TideEvent)(binding.make != null ? binding.make() : Activator.CreateInstance(binding.kind));
                 e.Tick = record.Tick;
                 e.Verified = verified;
@@ -1775,16 +1793,19 @@ namespace Tide
             return table;
         }
 
-        // `T`'s component of the packet's entity `entity` (TideTypeAttribute names its type).
-        internal bool Find<T>(int entity, out T value) where T : unmanaged
+        // `T`'s component of the packet's entity `entity`: com.tide.game's data struct (Tide.Game.Ball), a struct the
+        // game's C# declares, or a Value (TideTypeAttribute names its type).
+        internal bool Find<T>(int entity, out T value)
         {
             value = default;
-            var type = TypeOf<T>.Index(Schema);
+            var type = TideValue<T>.Index(Schema);
             if (type < 0 || !Ask(type)) return false;
             var row = Row(type, entity);
             if (row < 0) return false;
-            var bytes = Packet.Row((uint)type, row, out _, TypeOf<T>.Local);
-            return TypeOf<T>.Read(bytes, Schema.types[type].size, out value);
+            var bytes = Packet.Row((uint)type, row, out _, TideValue<T>.Local);
+            if (bytes == null) return false;
+            value = TideValue<T>.Read(Schema, bytes, Schema.types[type].size, Packet, this, default);
+            return true;
         }
 
         // A singleton's value this frame, or false outside a match.

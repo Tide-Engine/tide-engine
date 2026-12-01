@@ -1,0 +1,5 @@
+// A component declared in Tide, which the game's C# uses as Tide.Game.Glow: how high the crate Box3D drops is
+component Glow
+{
+    float level = 1;
+}

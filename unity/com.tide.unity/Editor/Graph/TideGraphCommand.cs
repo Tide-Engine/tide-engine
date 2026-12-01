@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using UnityEditor;
 using UnityEngine;
+using Tide.Unity;
 
 namespace Tide.Editor
 {

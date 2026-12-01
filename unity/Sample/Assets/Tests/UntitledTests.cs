@@ -1,6 +1,6 @@
 using System.Collections;
 using NUnit.Framework;
-using Tide;
+using Tide.Unity;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -74,7 +74,7 @@ public sealed class UntitledTests
                 return totem != null && totem.Showing;
             }, 10f);
             Assert.IsTrue(totem != null && totem.Showing, "the untitled scene's Totem shows its entity");
-            Assert.AreEqual(3f, totem.GetComponent<Tide.Game.Spinner>()?.speed, "with the scene's Spinner");
+            Assert.AreEqual(3f, totem.GetComponent<Tide.Game.Authoring.Spinner>()?.speed, "with the scene's Spinner");
             Assert.AreEqual(0, Open(Bonus), "Bonus itself isn't loaded for it");
         }
         finally

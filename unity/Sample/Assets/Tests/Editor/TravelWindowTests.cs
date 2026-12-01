@@ -1,6 +1,6 @@
 using System.Linq;
 using NUnit.Framework;
-using Tide;
+using Tide.Unity;
 using Tide.Editor;
 
 // Window > Tide > Time Travel: what it says of where time travel is (its buttons are TideRunner's calls, which the

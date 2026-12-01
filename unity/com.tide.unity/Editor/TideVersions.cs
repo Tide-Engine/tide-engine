@@ -13,6 +13,7 @@ using UnityEditor.PackageManager;
 using UnityEngine;
 using UnityEngine.Networking;
 using Debug = UnityEngine.Debug;
+using Tide.Unity;
 
 namespace Tide.Editor
 {

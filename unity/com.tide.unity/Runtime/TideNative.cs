@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace Tide
+namespace Tide.Unity
 {
     // tide/embed.h, laid out byte for byte: both structs have no padding the C
     // compiler adds, and tide/embed.h asserts their sizes.

@@ -1,6 +1,7 @@
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+using Tide.Unity;
 
 namespace Tide.Editor
 {

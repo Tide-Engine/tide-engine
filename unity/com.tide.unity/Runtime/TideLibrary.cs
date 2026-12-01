@@ -9,7 +9,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using UnityEngine;
 
-namespace Tide
+namespace Tide.Unity
 {
     // The embed's functions (tide/embed.h), from the library tide built for
     // this project. In the editor that's Library/Tide/tide_embed, loaded by

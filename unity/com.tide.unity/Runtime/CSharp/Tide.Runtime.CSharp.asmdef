@@ -1,6 +1,6 @@
 {
     "name": "Tide.Runtime.CSharp",
-    "rootNamespace": "Tide",
+    "rootNamespace": "Tide.Unity",
     "references": [
         "Tide.Runtime",
         "Tide.Api"
@@ -10,7 +10,7 @@
     "allowUnsafeCode": false,
     "overrideReferences": false,
     "precompiledReferences": [],
-    "autoReferenced": false,
+    "autoReferenced": true,
     "defineConstraints": [],
     "versionDefines": [],
     "noEngineReferences": false

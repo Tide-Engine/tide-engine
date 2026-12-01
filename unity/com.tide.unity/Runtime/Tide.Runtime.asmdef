@@ -1,6 +1,6 @@
 {
     "name": "Tide.Runtime",
-    "rootNamespace": "Tide",
+    "rootNamespace": "Tide.Unity",
     "references": [
         "Unity.InputSystem"
     ],
