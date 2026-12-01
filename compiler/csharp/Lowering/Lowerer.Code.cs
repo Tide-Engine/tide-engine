@@ -202,11 +202,13 @@ namespace Tide.CSharp
             {
                 foreach (var a in Attributes(symbol, word))
                 {
-                    if (!(a.ConstructorArguments.Length == 1 && a.ConstructorArguments[0].Value is INamedTypeSymbol t))
+                    var t = a.AttributeClass.IsGenericType ? a.AttributeClass.TypeArguments[0] as INamedTypeSymbol
+                        : a.ConstructorArguments.Length == 1 ? a.ConstructorArguments[0].Value as INamedTypeSymbol : null;
+                    if (t == null)
                         continue;
                     if (!IsComponent(t) && !Implements(t, "IScene"))
                     {
-                        Report(a.ApplicationSyntaxReference.GetSyntax(), "TCS0014", $"[{word}(typeof({t.Name}))] filters by a component or a scene, and `{t.Name}` is neither (a component is a struct that implements IComponent)");
+                        Report(a.ApplicationSyntaxReference.GetSyntax(), "TCS0014", $"[{word}] filters by a component or a scene, and `{t.Name}` is neither (a component is a struct that implements IComponent)");
                         continue;
                     }
                     Reach(t);

@@ -94,7 +94,7 @@ static class Program
             return 2;
         }
 
-        var parse = new CSharpParseOptions(LanguageVersion.CSharp9);
+        var parse = new CSharpParseOptions(Version(sources));
         var trees = sources.Select(path => CSharpSyntaxTree.ParseText(File.ReadAllText(path), parse, path)).ToList();
         Compilation compilation = CSharpCompilation.Create("Game", trees, References(),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Disable));
@@ -152,6 +152,22 @@ static class Program
             }
         }
         return 0;
+    }
+
+    // C# 9, Unity's, unless a csc.rsp beside the sources says `-langversion:<v>`, as Unity reads one.
+    static LanguageVersion Version(IEnumerable<string> sources)
+    {
+        foreach (var dir in sources.Select(Path.GetDirectoryName).Distinct())
+        {
+            var rsp = Path.Combine(dir, "csc.rsp");
+            if (!File.Exists(rsp))
+                continue;
+            foreach (var word in File.ReadAllText(rsp).Split(new[] { ' ', '\n', '\r', '\t' }, StringSplitOptions.RemoveEmptyEntries))
+                if (word.StartsWith("-langversion:", StringComparison.OrdinalIgnoreCase)
+                    && LanguageVersionFacts.TryParse(word.Substring("-langversion:".Length), out var version))
+                    return version;
+        }
+        return LanguageVersion.CSharp9;
     }
 
     // --tidec: the Tide written must compile, with no warning either (tide_add_game refuses unexpected ones).

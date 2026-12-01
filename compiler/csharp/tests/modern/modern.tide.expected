@@ -1,0 +1,20 @@
+component Body
+{
+    [Position] float2 position;
+    float2 velocity;
+    float radius = 20;
+}
+
+component Ball { }
+
+scene Main { }
+
+event(Spawned) Setup(with Main)
+{
+    Spawn(Body { velocity = float2(160, 120) }, Ball);
+}
+
+system Move(mut Body body, Time time, with Ball)
+{
+    body.position += body.velocity * time.dt;
+}
