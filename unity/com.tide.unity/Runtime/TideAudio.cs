@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace Tide
+namespace Tide.Unity
 {
     // The game's sound in Unity: Tide's mixer (tide/embed.h's tide_embed_audio), which an AudioSource of its own
     // reads on Unity's audio thread (OnAudioFilterRead), so the runner's audioOutput mixer group, Unity's volume and

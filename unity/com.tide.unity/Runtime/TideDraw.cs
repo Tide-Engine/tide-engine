@@ -2,7 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using UnityEngine;
 
-namespace Tide
+namespace Tide.Unity
 {
     // tide_draw_command as tide/draw.h lays it out (52 bytes): a command of what
     // Tide's views drew this frame (tide_embed_draw's packet).

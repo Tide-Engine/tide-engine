@@ -5,6 +5,7 @@ using UnityEditor;
 using UnityEditor.EditorTools;
 using UnityEditor.IMGUI.Controls;
 using UnityEngine;
+using Tide.Unity;
 
 namespace Tide.Editor
 {

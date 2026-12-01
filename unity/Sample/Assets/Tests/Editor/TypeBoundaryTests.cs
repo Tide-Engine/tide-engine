@@ -127,7 +127,7 @@ public class TypeBoundaryTests
         try
         {
             var modules = Directory.GetFiles(Path.Combine(EditorApplication.applicationContentsPath, "Managed", "UnityEngine"), "UnityEngine*.dll");
-            var references = modules.Append(typeof(Tide.TideComponent).Assembly.GetLoadedAssemblyPath()).ToArray();
+            var references = modules.Append(typeof(Tide.Unity.TideComponent).Assembly.GetLoadedAssemblyPath()).Concat(Loaded("Tide.Api", "Unity.Mathematics")).ToArray();
             var messages = Compile(sources, folder + "/Game.dll", $"/unsafe /doc:\"{folder}/Game.xml\"", references);
             Assert.IsFalse(messages.Any(m => m.type == CompilerMessageType.Error), string.Join("\n", messages.Select(m => m.message).Take(10)));
             var xml = File.ReadAllText(folder + "/Game.xml");
@@ -135,11 +135,11 @@ public class TypeBoundaryTests
             var doc = new System.Xml.XmlDocument();
             doc.LoadXml(xml);
             string Summary(string member) => doc.SelectSingleNode($"//member[@name='{member}']/summary")?.InnerText ?? "";
-            StringAssert.Contains("Each player's ball, which Tide rolls and Unity shows (Roller.prefab)", Summary("T:Tide.Game.Ball"));
-            StringAssert.Contains("Tide's component Ball, declared in Assets/Tide/Bounce.tide.", Summary("T:Tide.Game.Ball"));
-            StringAssert.Contains("Metres a second", Summary("F:Tide.Game.Ball.velocity"));
-            StringAssert.Contains("A ball's trail", Summary("T:Tide.Game.Trail"));
-            StringAssert.Contains("Tide's singleton Extras", Summary("T:Tide.Game.Extras"));
+            StringAssert.Contains("Each player's ball, which Tide rolls and Unity shows (Roller.prefab)", Summary("T:Tide.Game.Authoring.Ball"));
+            StringAssert.Contains("Tide's component Ball, declared in Assets/Tide/Bounce.tide.", Summary("T:Tide.Game.Authoring.Ball"));
+            StringAssert.Contains("Metres a second", Summary("F:Tide.Game.Authoring.Ball.velocity"));
+            StringAssert.Contains("A ball's trail", Summary("T:Tide.Game.Authoring.Trail"));
+            StringAssert.Contains("Tide's singleton Extras", Summary("T:Tide.Game.Authoring.Extras"));
         }
         finally
         {
@@ -152,8 +152,12 @@ public class TypeBoundaryTests
     static CompilerMessage[] CompileApart(string source, string folder)
     {
         return Compile(new[] { source }, folder + "/Probe.dll", "",
-                       typeof(MonoBehaviour).Assembly.GetLoadedAssemblyPath(), typeof(Tide.TideComponent).Assembly.GetLoadedAssemblyPath(), typeof(Tide.Game.Ball).Assembly.GetLoadedAssemblyPath());
+                       typeof(MonoBehaviour).Assembly.GetLoadedAssemblyPath(), typeof(Tide.Unity.TideComponent).Assembly.GetLoadedAssemblyPath(), typeof(Tide.Game.Authoring.Ball).Assembly.GetLoadedAssemblyPath(), Loaded("Tide.Api", "Unity.Mathematics")[0], Loaded("Tide.Api", "Unity.Mathematics")[1]);
     }
+
+    // Assemblies the editor has loaded, by name: what com.tide.game's data structs compile against (Tide.Api and
+    // Unity.Mathematics), which these tests' assembly doesn't reference
+    static string[] Loaded(params string[] names) => names.Select(n => AppDomain.CurrentDomain.GetAssemblies().First(a => a.GetName().Name == n).GetLoadedAssemblyPath()).ToArray();
 
     static CompilerMessage[] Compile(string[] sources, string assembly, string options, params string[] references)
     {
@@ -217,7 +221,7 @@ public class TypeBoundaryTests
         const string folder = "Temp/TideRenameProbe";
         Directory.CreateDirectory(folder);
         const string probe = folder + "/Probe.cs";
-        File.WriteAllText(probe, "using Tide.Game;\n\npublic static class Probe\n{\n    public static void Use(Ball ball, Tide.Game.Spinner spinner)\n    {\n" +
+        File.WriteAllText(probe, "using Tide.Game;\n\npublic static class Probe\n{\n    public static void Use(Ball ball, Tide.Game.Authoring.Spinner spinner)\n    {\n" +
                                  "        ball.speed = default;\n        spinner.rate = 1;\n        Paddle paddle = null;\n    }\n}\n");
         try
         {

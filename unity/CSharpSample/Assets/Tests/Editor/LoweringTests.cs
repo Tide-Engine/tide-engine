@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
-using Tide;
+using Tide.Unity;
 using UnityEditor;
 using UnityEditor.Compilation;
 using UnityEngine;
@@ -19,14 +19,14 @@ public sealed class LoweringTests
     static string Project => Path.GetDirectoryName(Application.dataPath);
     static string Lowered => Path.Combine(Project, "Library", "Tide", "csharp");
 
-    // Unity's compile of CSharpSample.Game wrote its Tide, as tide-cs writes it of the same C# (Tests~ keeps it: run
+    // Unity's compile of the game's C# (plain Assets, so Assembly-CSharp) wrote its Tide, as tide-cs writes it of the same C# (Tests~ keeps it: run
     // `tide-cs Assets/Game/FirstGame.cs -o Tests~/CSharpSample.Game.tide.expected` again where the game changes)
     [Test]
     public void UnitysCompileWritesTheGamesTide()
     {
-        var tide = Path.Combine(Lowered, "CSharpSample.Game.tide");
+        var tide = Path.Combine(Lowered, "Assembly-CSharp.tide");
         Assert.IsTrue(File.Exists(tide), "the analyzer wrote the game's assembly's Tide as Unity compiled it");
-        var expected = Path.Combine(Project, "Tests~", "CSharpSample.Game.tide.expected");
+        var expected = Path.Combine(Project, "Tests~", "Assembly-CSharp.tide.expected");
         Assert.AreEqual(File.ReadAllText(expected).Replace("\r\n", "\n"), File.ReadAllText(tide),
             "what tide-cs writes of the same C#");
         Assert.IsTrue(File.Exists(tide + ".map"), "with its line map back to the C#");
@@ -39,9 +39,9 @@ public sealed class LoweringTests
     public void AssembliesWithoutTideCodeHaveNone()
     {
         var files = Directory.GetFiles(Lowered).Select(Path.GetFileName).ToArray();
-        CollectionAssert.AreEqual(new[] { "CSharpSample.Game.tide" }, files.Where(f => f.EndsWith(".tide")).ToArray());
+        CollectionAssert.AreEqual(new[] { "Assembly-CSharp.tide" }, files.Where(f => f.EndsWith(".tide")).ToArray());
         CollectionAssert.Contains(files, "CSharpSample.EditorTests.none");
-        Assert.IsFalse(files.Any(f => f.StartsWith("Tide.Api.")), "Tide's API is no game's");
+        Assert.IsFalse(files.Any(f => f.StartsWith("Tide.")), "Tide's API and the package's and com.tide.game's assemblies are no game's");
         CollectionAssert.IsEmpty(Tide.Editor.TideCSharp.Unlowered(), "every assembly referencing Tide.Api was compiled with the analyzer");
     }
 
@@ -57,7 +57,7 @@ public sealed class LoweringTests
         {
             foreach (var file in Directory.GetFiles(Lowered, "*.none"))
                 File.Copy(file, Path.Combine(folder, Path.GetFileName(file)), true);
-            CollectionAssert.AreEqual(new[] { "CSharpSample.Game" }, Tide.Editor.TideCSharp.Unlowered(folder));
+            CollectionAssert.AreEqual(new[] { "Assembly-CSharp" }, Tide.Editor.TideCSharp.Unlowered(folder));
         }
         finally
         {
@@ -65,11 +65,13 @@ public sealed class LoweringTests
         }
     }
 
-    // tide built the lowered C# with the project's .tide files (none here): the game's schema has its types, and
-    // com.tide.game has no C# of them, as each already is a C# struct of the project's; tide's own types (Owner) still
-    // have theirs
+    // tide built the lowered C# with the project's .tide file (Glow) and the Box3D package: the game's schema has its
+    // types. com.tide.game has one data struct of each type the game's C# doesn't declare (Tide.Game.Glow,
+    // Tide.Game.Box3D.Body), its fields in Tide.Api's types, and none of the C#'s own (Balls.Body is the project's
+    // struct); and Unity's side of every component (Tide.Game.Authoring.Balls.Body as much as Glow's), so both kinds
+    // are authored and shown alike
     [Test]
-    public void TideBuildsTheLoweredCSharpAndWritesNoSecondType()
+    public void TideBuildsTheLoweredCSharpWithOneStructAType()
     {
         var schemaPath = Path.Combine(Project, "Library", "Tide", "schema.json");
         Assume.That(File.Exists(schemaPath), "tide unity has built the game (unity/CSharpSample's notes say how)");
@@ -84,19 +86,25 @@ public sealed class LoweringTests
         Assert.AreEqual(20f, System.BitConverter.ToSingle(defaults, (int)radius.offset), "[Default(20f)] is Tide's default");
         Assert.GreaterOrEqual(schema.TypeIndex("Balls.Ball"), 0);
         Assert.GreaterOrEqual(schema.TypeIndex("Balls.Controls"), 0);
+        Assert.GreaterOrEqual(schema.TypeIndex("Glow"), 0, "the .tide file's");
+        Assert.GreaterOrEqual(schema.TypeIndex("Box3D.Body"), 0, "the package's");
 
         var package = Path.Combine(Project, "Packages", "com.tide.game");
+        var data = File.ReadAllText(Path.Combine(package, "TideGameData.cs"));
+        StringAssert.Contains("namespace Tide.Game\n{", data);
+        StringAssert.Contains("public partial struct Glow : global::Tide.IComponent\n    {\n        [global::Tide.Default(1f)] public float level;\n", data);
+        StringAssert.Contains("namespace Tide.Game.Box3D\n{", data);
+        StringAssert.Contains("public partial struct Body : global::Tide.IComponent", data);
+        StringAssert.Contains("public global::Unity.Mathematics.float3 position;", data);
+        StringAssert.DoesNotContain("namespace Tide.Game.Balls", data, "no struct of the game's C#'s types");
         var components = Directory.GetFiles(Path.Combine(package, "Components"), "*.cs", SearchOption.AllDirectories)
-            .Select(Path.GetFileNameWithoutExtension).ToArray();
-        CollectionAssert.DoesNotContain(components, "Body", "no Tide.Game.Body beside the game's Body");
-        CollectionAssert.DoesNotContain(components, "Ball");
-        CollectionAssert.Contains(components, "Owner", "Tide's own Owner keeps its component");
-        var types = File.ReadAllText(Path.Combine(package, "TideGame.cs"));
-        StringAssert.DoesNotContain("struct Controls", types, "nor a layout of the game's C# input");
-        StringAssert.DoesNotContain("\"Body\"", File.ReadAllText(Path.Combine(package, "components.json")),
-            "and no script of Body for the converter: Body is authored in a TideEntity's list");
+            .Select(f => Path.GetRelativePath(Path.Combine(package, "Components"), f).Replace('\\', '/')).ToArray();
+        CollectionAssert.IsSubsetOf(new[] { "Balls/Body.cs", "Balls/Ball.cs", "Glow.cs", "Box3D/Body.cs", "Owner.cs" }, components,
+            "Unity's components of the C#'s types and of Tide's alike");
+        StringAssert.Contains("public sealed partial class Body : global::Tide.Unity.TideComponent",
+            File.ReadAllText(Path.Combine(package, "Components", "Balls", "Body.cs")));
+        StringAssert.Contains("\"Balls.Body\"", File.ReadAllText(Path.Combine(package, "components.json")), "authored as components");
     }
-
     // What Unity's compiler says of C# the lowering refuses: an error at its line with its TCS id, as a C# error is,
     // which stops the compile. Run by the Roslyn compiler Unity has, with the analyzer as Unity passes it.
     [Test]

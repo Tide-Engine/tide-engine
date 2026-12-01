@@ -2,6 +2,7 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.Android;
 using UnityEditor.Build;
+using Tide.Unity;
 
 namespace Tide.Editor
 {

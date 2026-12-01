@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using NUnit.Framework;
-using Tide;
+using Tide.Unity;
 
 // The runner's Arguments: what the embedded game takes, and the first word it doesn't, which the runner warns of
 // rather than leaving out unsaid.

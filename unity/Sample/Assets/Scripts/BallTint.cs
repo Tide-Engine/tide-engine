@@ -1,4 +1,4 @@
-using Tide;
+using Tide.Unity;
 using UnityEngine;
 
 // On the ball prefab: Tide's Ball, as Unity draws it. In Play its Ball component is the entity's (the runner writes
@@ -7,7 +7,7 @@ using UnityEngine;
 [RequireComponent(typeof(Renderer))]
 public sealed class BallTint : MonoBehaviour
 {
-    Tide.Game.Ball ball;
+    Tide.Game.Authoring.Ball ball;
     TideEntity view;
     Renderer shown;
     MaterialPropertyBlock block;
@@ -20,7 +20,7 @@ public sealed class BallTint : MonoBehaviour
 
     void LateUpdate()
     {
-        if (ball == null) ball = GetComponent<Tide.Game.Ball>(); // The runner adds it as the entity shows here
+        if (ball == null) ball = GetComponent<Tide.Game.Authoring.Ball>(); // The runner adds it as the entity shows here
         if (view == null) view = GetComponent<TideEntity>();
         if (ball == null || view == null || !view.Showing) return;
         block.SetColor("_Color", ball.color);

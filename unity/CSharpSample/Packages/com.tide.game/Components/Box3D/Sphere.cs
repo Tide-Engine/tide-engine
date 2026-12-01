@@ -1,0 +1,54 @@
+// Written by tide unity from the game's schema. Do not edit: it changes with the game.
+#pragma warning disable
+namespace Tide.Game.Authoring.Box3D
+{
+    // Tide's component Box3D.Sphere: its fields as authored outside Play, its entity's values in Play (TideComponent)
+    /// <summary>
+    /// A sphere on the entity's body.
+    /// <para>Tide's component Box3D.Sphere, declared in the Box3D package's box3d.tide.</para>
+    /// </summary>
+    [global::UnityEngine.AddComponentMenu("Tide/Box3D/Sphere")]
+    [global::UnityEngine.DisallowMultipleComponent]
+    [global::UnityEngine.Icon(global::Tide.Unity.TideIcon.Component)]
+    [global::Tide.Unity.TideShape("sphere", "radius", "offset", "")]
+    public sealed partial class Sphere : global::Tide.Unity.TideComponent
+    {
+        [global::UnityEngine.Tooltip("By the GameObject's scale, as a collider's size is")]
+        public float radius = 0.5f;
+        [global::UnityEngine.Tooltip("By the GameObject's scale, as a collider's size is")]
+        public global::UnityEngine.Vector3 offset = new global::UnityEngine.Vector3(0f, 0f, 0f);
+        public float density = 1000f;
+        public float friction = 0.600000024f;
+        public float bounce = 0f;
+        public bool sensor = false;
+
+        public override string TideName => "Box3D.Sphere";
+
+        protected override unsafe void ReadLive(byte* values, byte* locals, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner)
+        {
+            var v = *(Value*)values;
+            radius = v.radius;
+            radius = global::Tide.Unity.TideScale.Unscale(radius, transform, global::Tide.Unity.TideScale.By.LargestScale);
+            offset = v.offset;
+            offset = global::Tide.Unity.TideParts.Placed(offset, this, global::Tide.Unity.TideScale.By.Scale);
+            density = v.density;
+            friction = v.friction;
+            bounce = v.bounce;
+            sensor = v.sensor;
+        }
+
+        // Tide's component Box3D.Sphere, as the game's C lays it out
+        [global::Tide.Unity.TideType("Box3D.Sphere")]
+        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 36)]
+        public unsafe partial struct Value
+        {
+            [global::System.Runtime.InteropServices.FieldOffset(0)] public float radius;
+            [global::System.Runtime.InteropServices.FieldOffset(4)] public global::UnityEngine.Vector3 offset;
+            [global::System.Runtime.InteropServices.FieldOffset(16)] public float density;
+            [global::System.Runtime.InteropServices.FieldOffset(20)] public float friction;
+            [global::System.Runtime.InteropServices.FieldOffset(24)] public float bounce;
+            [global::System.Runtime.InteropServices.FieldOffset(28)] public bool sensor;
+            [global::System.Runtime.InteropServices.FieldOffset(32)] public int cache;
+        }
+    }
+}

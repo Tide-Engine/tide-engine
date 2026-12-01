@@ -89,6 +89,34 @@ A field's default is `[Default(20f)]`, so `new Body()` and `default(Body)` have 
 
 `Vector2`, `Vector3`, `Quaternion`, `Color`, `Mathf` and Unity.Mathematics' `math` work as in Unity, computed with Tide's math, which gives the same bits on every machine.
 
+## Your scripts, `.tide` files and packages
+
+The game's C# can be anywhere in `Assets`: every script references Tide's C# API by itself, so no assembly definition is needed (one references `Tide.Api` by name). Your MonoBehaviours read the same structs and call the same commands. The package's own C# is in `Tide.Unity`:
+
+```csharp
+using UnityEngine;
+
+namespace Balls
+{
+    using Tide;
+    using Tide.Unity;
+
+    public class BallLook : MonoBehaviour
+    {
+        void Update()
+        {
+            var entity = GetComponent<TideEntity>();
+            transform.position = entity.Get<Body>().position;
+            if (UnityEngine.Input.GetKeyDown(KeyCode.Space)) entity.AsEntity().Push(Vector2.up);
+        }
+    }
+}
+```
+
+`runner.Get<Score>()` reads a singleton as views see it this frame, and `runner.On<Hit>(hit => ...)` hears an event as the game's local handlers do. Add Component > Tide offers a component for each of your component structs, as for a `.tide` file's, to put on a prefab or in a scene and set in the inspector.
+
+What a `.tide` file or a package declares is a struct of `Tide.Game` in C#, with Tide's fields: `ref Tide.Game.Glow glow` in a system, `Spawn(new Tide.Game.Box3D.Body { position = new float3(0, 10, 0) }, new Tide.Game.Box3D.Sphere())`, and `entity.Get<Tide.Game.Box3D.Body>()` in a script. `using Box3D = Tide.Game.Box3D;` makes it `Box3D.Body`, as Tide writes it.
+
 ## What's different
 
 Tide's rules keep a match the same on every machine and let it run its systems at once, so some C# isn't Tide. Each of these is an error that says what to write instead, with a quick fix in Rider and Visual Studio where one can be written for you:

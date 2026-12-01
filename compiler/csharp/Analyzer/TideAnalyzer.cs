@@ -55,6 +55,9 @@ namespace Tide.CSharp
             // what game code compiles against, not game code
             var marker = compilation.GetTypeByMetadataName("Tide.IComponent");
             if (marker == null || SymbolEqualityComparer.Default.Equals(marker.ContainingAssembly, compilation.Assembly)) return;
+            // ...nor are the package's and tide's own assemblies: com.tide.game's data structs (Tide.Game) are the Tide
+            // types they're written from, and Tide.Runtime.CSharp is the runtime's
+            if (compilation.AssemblyName != null && compilation.AssemblyName.StartsWith("Tide.", StringComparison.Ordinal)) return;
             // Unity's editor compile alone writes: a player build compiles the scripts again with the player's symbols,
             // and the game's Tide is the editor's, the same on every machine of a match
             var output = Editors(compilation) ? OutputPath(context.Options, compilation.AssemblyName) : null;

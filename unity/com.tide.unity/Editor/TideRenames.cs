@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEditor.Compilation;
 using UnityEngine;
+using Tide.Unity;
 
 namespace Tide.Editor
 {
@@ -151,7 +152,9 @@ namespace Tide.Editor
         static string Short(string name)
         {
             if (name.StartsWith("global::")) name = name.Substring(8);
-            if (name.StartsWith("Tide.Game.")) name = name.Substring(10);
+            // A Unity component's (Tide.Game.Authoring.Ball) as the data struct's (Tide.Game.Ball): one Tide name
+            if (name.StartsWith("Tide.Game.Authoring.")) name = name.Substring(20);
+            else if (name.StartsWith("Tide.Game.")) name = name.Substring(10);
             else if (name == "Tide.Game") name = "";
             return name.TrimStart('.');
         }

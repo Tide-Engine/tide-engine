@@ -1,5 +1,5 @@
 using System.IO;
-using Tide;
+using Tide.Unity;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -33,7 +33,7 @@ public static class SampleSetup
         Object.DestroyImmediate(sphere.GetComponent<Collider>());
         sphere.GetComponent<MeshRenderer>().sharedMaterial = material;
         // One of Unity's own textures in a local Texture field, which Tide's Marks view draws (Mark.png, as imported)
-        var ball = sphere.AddComponent<Tide.Game.Ball>();
+        var ball = sphere.AddComponent<Tide.Game.Authoring.Ball>();
         ball.mark = AssetDatabase.LoadAssetAtPath<Texture2D>(Folder + "/Mark.png");
         // ...and Unity's own mesh, material and sound, which Tide's code hands back to Unity (Draw.UnityMesh, Audio.Play)
         ball.badge = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
@@ -182,6 +182,6 @@ public static class SampleSetup
         pillar.transform.localPosition = at;
         pillar.transform.localScale = new Vector3(0.4f, 1.5f, 1.6f);
         pillar.GetComponent<MeshRenderer>().sharedMaterial = material;
-        pillar.AddComponent<Tide.Game.Spinner>().speed = speed; // With its TideEntity, which a Tide component requires
+        pillar.AddComponent<Tide.Game.Authoring.Spinner>().speed = speed; // With its TideEntity, which a Tide component requires
     }
 }

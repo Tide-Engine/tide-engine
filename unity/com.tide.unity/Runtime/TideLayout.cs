@@ -4,7 +4,7 @@ using System.Reflection;
 using Unity.Collections.LowLevel.Unsafe;
 using UnityEngine;
 
-namespace Tide
+namespace Tide.Unity
 {
     // How a struct of the game's own C# is read from a value as the game's C lays it out. A type the game declares in
     // C# (notes/csharp-front-end.md, In Unity) has no class or Value of tide's: TideEntity.Get<Body>() and
@@ -156,6 +156,32 @@ namespace Tide
         }
     }
 
+    // What reads a data struct of com.tide.game's (Tide.Game.Ball) from the schema's bytes, as tide writes it
+    public unsafe delegate T TideDataReader<T>(byte* bytes, TidePacket packet, TideRunner runner, T had);
+
+    internal static class TideData<T>
+    {
+        internal static string Name;
+        internal static TideDataReader<T> Read;
+    }
+
+    // What com.tide.game's readers call
+    public static unsafe class TideConvert
+    {
+        // A value as another type of its size, bit for bit: a layout's Vector2 as Unity.Mathematics' float2, a uint as
+        // a PlayerID
+        public static To Bits<From, To>(From value) where From : unmanaged where To : unmanaged
+        {
+            return sizeof(From) == sizeof(To) ? *(To*)&value : default;
+        }
+
+        // A value of any type of the schema's (Tide's own built-in structs, as Tide.Api has them) from its bytes
+        public static T Value<T>(byte* bytes, uint size, TidePacket packet, TideRunner runner)
+        {
+            return TideValue<T>.Read(runner != null ? runner.Schema : null, bytes, size, packet, runner, default);
+        }
+    }
+
     // A struct's value read from the schema's bytes, for what takes any type (TideRunner.Get<T>, On<T>): a Value of
     // tide's (TideTypeAttribute names its type) whole, a struct of the game's own C# by TideLayout.
     internal static unsafe class TideValue<T>
@@ -180,26 +206,36 @@ namespace Tide
             Size = typeof(T).IsValueType ? TideLayout.SizeOf(typeof(T)) : 0;
         }
 
+        // Its Tide name: a data struct's of com.tide.game as registered (TideTypes.Data), a Value's by its attribute, else
+        // a C# struct's own name
+        internal static string TideName => TideData<T>.Name ?? Name;
+
         // The schema's type of `T`, or -1
         internal static int Index(TideSchema schema)
         {
             if (schema == null || !typeof(T).IsValueType) return -1;
-            if (schema != seen)
+            if (schema != seen || registered != TideData<T>.Read)
             {
                 seen = schema;
-                var i = schema.TypeIndex(Name);
-                if (i < 0 && Own) i = schema.TypeIndex(Qualified);
+                registered = TideData<T>.Read;
+                var i = schema.TypeIndex(TideName);
+                if (i < 0 && Own && registered == null) i = schema.TypeIndex(Qualified);
                 index = Local && i >= 0 ? schema.types[i].local : i;
-                copies = Own && index >= 0 ? TideLayout.Plan(typeof(T), schema, index) : null;
+                copies = Own && registered == null && index >= 0 ? TideLayout.Plan(typeof(T), schema, index) : null;
             }
             return index;
         }
 
-        // The schema's value of `T`, `stride` bytes; zero for none, or a Value of another size
-        internal static T Read(TideSchema schema, byte* bytes, uint stride)
+        static TideDataReader<T> registered;
+
+        // The schema's value of `T`, `stride` bytes; zero for none, or a Value of another size. A data struct of
+        // com.tide.game's reads its text and containers from `packet`, filling `had`'s.
+        internal static T Read(TideSchema schema, byte* bytes, uint stride, TidePacket packet, TideRunner runner, T had)
         {
             T value = default;
-            if (bytes == null || Index(schema) < 0 || (copies == null && !Unmanaged)) return value;
+            if (bytes == null || Index(schema) < 0) return value;
+            if (registered != null) return registered(bytes, packet, runner, had);
+            if (copies == null && !Unmanaged) return value;
             ref var start = ref UnsafeUtility.As<T, byte>(ref value);
             fixed (byte* into = &start)
             {

@@ -3,7 +3,7 @@ using System.Collections;
 using System.Diagnostics;
 using System.Reflection;
 using NUnit.Framework;
-using Tide;
+using Tide.Unity;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -58,7 +58,7 @@ public sealed class ScaleTests
         yield return Until(() => runner.State == TideSessionState.Connected && runner.Packet.InMatch, 10f);
         Assert.AreEqual(TideSessionState.Connected, runner.State);
         var crowd = Crowd;
-        Assert.IsTrue(runner.Send(new Tide.Game.Crowd { count = crowd }));
+        Assert.IsTrue(runner.Send(new Tide.Game.Authoring.Crowd { count = crowd }));
         yield return Until(() => Shown() > crowd, 60f);
         Assert.Greater(Shown(), crowd, "the crowd's balls and this machine's show");
         var rested = Time.realtimeSinceStartup + 6f;
@@ -72,7 +72,7 @@ public sealed class ScaleTests
         var showing = new double[frames];
         var medians = new double[3, 2];
         var sizes = new uint[3];
-        var balls = Object.FindObjectsByType<Tide.Game.Ball>();
+        var balls = Object.FindObjectsByType<Tide.Game.Authoring.Ball>();
         Assert.Greater(balls.Length, crowd);
         for (var pass = 0; pass < 3; pass++)
         {
@@ -124,16 +124,16 @@ public sealed class ScaleTests
         yield return Until(() => runner.State == TideSessionState.Connected && runner.Packet.InMatch, 10f);
         Assert.AreEqual(TideSessionState.Connected, runner.State);
         var crowd = Crowd;
-        Assert.IsTrue(runner.Send(new Tide.Game.Say { text = "héllo, wörld" }));
-        Assert.IsTrue(runner.Send(new Tide.Game.Crowd { count = crowd }));
+        Assert.IsTrue(runner.Send(new Tide.Game.Authoring.Say { text = "héllo, wörld" }));
+        Assert.IsTrue(runner.Send(new Tide.Game.Authoring.Crowd { count = crowd }));
         yield return Until(() => Shown() > crowd, 60f);
         Assert.Greater(Shown(), crowd, "the crowd's balls and this machine's show");
         // The balls land and lie still, and their bounces' events end
         var rested = Time.realtimeSinceStartup + 6f;
         while (Time.realtimeSinceStartup < rested) yield return null;
 
-        var extras = runner.Get<Tide.Game.Extras>();
-        var room = runner.Get<Tide.Game.Room>();
+        var extras = runner.Get<Tide.Game.Authoring.Extras>();
+        var room = runner.Get<Tide.Game.Authoring.Room>();
         Assert.IsNotNull(extras);
         Assert.AreEqual("héllo, wörld", extras.said);
         Assert.AreEqual(crowd, extras.crowd.Count, "the singleton's list of the crowd, GameObjects each");
@@ -204,7 +204,7 @@ public sealed class ScaleTests
                   $"the whole frame {(double)framed / frames:0.0}, none in {quiet} ({bytes / frames} bytes for both)");
 
         // The same objects as before, with the frame's values
-        Assert.AreSame(extras, runner.Get<Tide.Game.Extras>());
+        Assert.AreSame(extras, runner.Get<Tide.Game.Authoring.Extras>());
         Assert.AreSame(said, extras.said, "text that didn't change is the string it was");
         Assert.AreSame(list, extras.crowd, "a list is filled where it is");
         Assert.AreSame(speakers, extras.speakers);
@@ -220,14 +220,14 @@ public sealed class ScaleTests
         Assert.GreaterOrEqual(none, frames * 9 / 10, $"frames that made nothing new for the garbage collector ({most} objects at most, {(double)sum / frames:0.0} on average)");
 
         // And what changes is read as it changes
-        Assert.IsTrue(runner.Send(new Tide.Game.Say { text = "again" }));
+        Assert.IsTrue(runner.Send(new Tide.Game.Authoring.Say { text = "again" }));
         yield return Until(() => extras.said == "again", 10f);
         Assert.AreEqual("again", extras.said);
         Assert.AreEqual(2, extras.lines.Count);
         Assert.AreEqual("héllo, wörld", extras.lines[0]);
         Assert.AreEqual("again", extras.lines[1]);
         Assert.AreEqual(2, extras.board[3, 4]);
-        Assert.IsTrue(runner.Send(new Tide.Game.Crowd { count = 3 }));
+        Assert.IsTrue(runner.Send(new Tide.Game.Authoring.Crowd { count = 3 }));
         yield return Until(() => extras.crowd.Count == 3, 10f);
         Assert.AreEqual(3, extras.crowd.Count);
         yield return Until(() => Shown() < crowd, 10f);

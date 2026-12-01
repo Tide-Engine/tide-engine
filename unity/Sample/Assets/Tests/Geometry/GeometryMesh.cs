@@ -2,8 +2,8 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // A component of a Box3D mesh collider's rules, for GeometryTests
-[Tide.TideMesh("vertices", "indices", "scale", "offset")]
-public sealed class GeometryMesh : Tide.TideComponent
+[Tide.Unity.TideMesh("vertices", "indices", "scale", "offset")]
+public sealed class GeometryMesh : Tide.Unity.TideComponent
 {
     public List<Vector3> vertices = new List<Vector3>();
     public List<int> indices = new List<int>();
@@ -12,7 +12,7 @@ public sealed class GeometryMesh : Tide.TideComponent
 
     public override string TideName => "GeometryMesh";
 
-    protected override unsafe void ReadLive(byte* values, byte* locals, Tide.TidePacket packet, Tide.TideRunner runner)
+    protected override unsafe void ReadLive(byte* values, byte* locals, Tide.Unity.TidePacket packet, Tide.Unity.TideRunner runner)
     {
     }
 }

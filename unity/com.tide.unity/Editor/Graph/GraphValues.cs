@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Tide.Unity;
 
 namespace Tide.Editor
 {

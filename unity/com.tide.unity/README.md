@@ -76,9 +76,16 @@ project setting.
 While the editor is open, `tide unity` builds the game into `Library/Tide`
 whenever its files, or a prefab or scene holding Tide entities, change; its
 lines are in the Console, and clicking one selects what it's about. It also
-keeps `Packages/com.tide.game`: the game's schema, from which the package
-makes C# types of every Tide type (`Tide.Game.Health`). Keep that folder in
-source control, so a fresh clone compiles before tide has built anything.
+keeps `Packages/com.tide.game`: the game's schema, from which it writes the C# of
+every Tide type. Each type of the game's and its packages' has one plain C#
+struct, `Tide.Game.Health` (`Tide.Game.Box3D.Body`), its fields in the types of
+Tide's C# API (`Tide.Api`: `float3`, `Color`, `string`, `List<T>`,
+`Tide.Entity`), implementing `Tide.IComponent` (or `ISingleton`, `IEvent`...):
+what game code written in C# uses and what scripts read. Unity's side of each is
+in `Tide.Game.Authoring`: the component you add to a GameObject
+(`Tide.Game.Authoring.Health`), a singleton's and an event's class with their
+live values, a command's class to send. Keep that folder in source control, so a
+fresh clone compiles before tide has built anything.
 While the game's code doesn't build, its components still come from what it
 declares, so a component a new prefab needs is there before the code that
 spawns that prefab builds. A build in progress shows as a Tide task in the
@@ -86,10 +93,12 @@ editor's status bar, not in the Console.
 
 Some of Tide's types share a name with Unity's: Tide's `Transform`, `Time` and
 `Font`, or a package's, like Box3D's `Collider`. Neither is renamed or hidden.
-A script with `using Tide.Game;` beside `using UnityEngine;` writes the
-namespace of the one it means, `UnityEngine.Transform` or
-`Tide.Game.Transform`, as C# asks when a name is ambiguous, so everyone reading
-it knows which it is. Tide code does the same for its own names.
+A script with `using Tide;` beside `using UnityEngine;` writes the namespace of
+the one it means, `UnityEngine.Transform` or `Tide.Transform`, as C# asks when a
+name is ambiguous, so everyone reading it knows which it is; or puts
+`using Tide;` inside its namespace, which makes them Tide's. Tide code does the
+same for its own names. The package's own C# (`TideRunner`, `TideEntity`...) is
+in `Tide.Unity`, so `using Tide;` brings Tide's game-facing C# alone.
 
 Tide is where the game's types are declared; their C# follows them:
 
@@ -195,15 +204,19 @@ Studio open files by.
 
 Game code can also be written in C#, as an early prototype: structs with
 `Tide`'s marker interfaces (`IComponent`, `IInput`, `IScene`...) and static
-methods with `[System]`, `[On]` and `[View]`, in an assembly definition that
-references `Tide.Api` (the package's C# API, not referenced by default, as its
-`Time`, `Debug` and the like share names with `UnityEngine`'s). Unity compiles
-it, and the package's analyzer lowers it to Tide as it does: what Tide can't
-take is a compile error with its `TCS` id, at its line, as a C# error is, and
-the Tide goes in `Library/Tide/csharp`, which tide builds with the `.tide` files.
-Its types are your own structs: a script reads an entity's with
-`entity.Get<Body>()`, and authors one in a `TideEntity`'s list (Add Tide
-Component), as no component of tide's is written for them.
+methods with `[System]`, `[On]` and `[View]`, anywhere in Assets: every
+assembly references `Tide.Api`, the package's C# API, by itself (an assembly
+definition references it by name). Unity compiles it, and the package's
+analyzer lowers it to Tide as it does: what Tide can't take is a compile error
+with its `TCS` id, at its line, as a C# error is, and the Tide goes in
+`Library/Tide/csharp`, which tide builds with the `.tide` files. Its types are
+your own structs, which game C# shares with scripts: `entity.Get<Body>()`,
+`runner.Get<Score>()`, `runner.On<Hit>(...)`. They're authored with the
+component tide writes of each (Add Component > Tide), as a `.tide` file's are,
+and a script calls a command as game C# does,
+`entity.AsEntity().Push(Vector2.up)` (`using Tide.Unity;`). Types of `.tide`
+files and packages are `Tide.Game`'s structs (`Tide.Game.Box3D.Body`) in game C#
+too.
 `unity/CSharpSample` in Tide's repository is such a game.
 
 Select a `.tide` file to see, over its text, the last build's errors and
@@ -229,7 +242,8 @@ GameObject. Any other entity is shown by the first view rule that matches it: a
 Tide prefab's name, or a component it has, and the Unity prefab to show it
 with. An entity with Tide's `Transform` is placed by it. `TideEntity` on
 that GameObject reads the entity's components as Tide's views see them this
-frame: `entity.Get<Tide.Game.Health>()`. The same `TideEntity` holds its authored
+frame: `entity.Get<Tide.Game.Health>()`, the type's data struct (or the game's own C#
+struct, or a component's `Tide.Game.Authoring.Health.Value`). The same `TideEntity` holds its authored
 components and live binding; `Showing` says whether it is currently bound. Scripts
 can find it and subscribe to its events before the match starts. `TideRunner.Current.Send(command)`
 sends a command, as local code's call of it does.
@@ -271,7 +285,7 @@ The game's frame hands Unity what Unity reads of the match, and nothing else:
   prefab's or a scene's, or one a script added. Every shown entity that has
   it then has its component, with its values. One the game gives entities as
   it runs, which no GameObject has, isn't read until a script asks:
-  `runner.Read<Tide.Game.Stunned>()` once, or an entity's `Has`, `TryGet` or
+  `runner.Read<Tide.Game.Authoring.Stunned>()` once, or an entity's `Has`, `TryGet` or
   `Get` of its value.
 - **A singleton** is read once `runner.Get<T>()` asks for it, and **an event**
   while something hears it.
@@ -340,10 +354,10 @@ texture is this machine's, so nothing of it is in the match. Unity hands it
 over as it shows the entity's GameObject, a frame after the entity appears, so
 the field has no texture in the views' first frame of it: skip the draw until
 it has a size, as above. A script can set the field in Play
-(`GetComponent<Tide.Game.Card>().face = other;`), which Tide's views draw from
+(`GetComponent<Tide.Game.Authoring.Card>().face = other;`), which Tide's views draw from
 the next frame; a field left empty keeps the default its Tide declaration
 gives it. A singleton's local `Texture` field is set the same way from a
-script, `runner.Get<Tide.Game.Hud>().logo = texture;`, as a singleton has no
+script, `runner.Get<Tide.Game.Authoring.Hud>().logo = texture;`, as a singleton has no
 inspector. A player build keeps the textures as it keeps anything a prefab or
 a scene references. An image the game declares itself, `asset Texture logo =
 "logo.png";` in a `.tide` file, is Tide's own import of that file and draws in

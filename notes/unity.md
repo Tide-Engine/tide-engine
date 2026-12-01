@@ -1,3 +1,32 @@
+## One data struct a type, Unity's side in Tide.Game.Authoring, the runtime in Tide.Unity (2026-12-01, latest)
+
+Owner, through the lead: breaking changes are fine now; Tide.Api is auto-referenced; every type C# doesn't declare
+gets one struct game C# and scripts share. Supersedes, for what follows here, every earlier section's `Tide.Game.X`
+(a component's class), `Tide.Game.X.Value`, `using Tide;` for the runtime and `Tide.TideRunner`. Details:
+csharp-front-end.md, In Unity.
+
+- **com.tide.game** (`unity_code.c`): `TideGameData.cs` holds a plain struct of each type the game's `.tide` files and
+  packages declare, `Tide.Game[.Ns].X` (`Tide.Game.Box3D.Body`), implementing Tide's marker interface, its fields in
+  Tide.Api's types with `[Default]`s, and its reader (`Tide.Game.Authoring.TideGameData.Read<n>`, registered by
+  `TideTypes.Data<T>`). Everything that was `Tide.Game.X` (a component's `TideComponent`, a live singleton, an
+  event's and a command's class, a struct of Unity code's, the layouts and their `Value`) is `Tide.Game.Authoring.X`
+  now, for the C#'s declared types too, so a C# component has its Add Component entry and live values as a `.tide`
+  one's; enums stay `Tide.Game.X` (both sides use them). Component scripts keep their files and GUIDs, so prefabs and
+  scenes keep their components. The asmdef references Tide.Runtime, Tide.Api and Unity.Mathematics.
+- **The runtime is `Tide.Unity`**: Tide.Runtime's, Tide.Runtime.URP's and Tide.Runtime.CSharp's types (`TideRunner`,
+  `TideEntity`, `TideComponent`, `TideRead`, `TideConvert`...), so `using Tide;` brings the game's API alone.
+  Scripts write `using Tide.Unity;`; the editor's files have it. `Unity.X` inside `namespace Tide.*` now means
+  `Tide.Unity.X`: write `global::Unity...` there.
+- **Tide.Api is auto-referenced**, and Tide.Runtime.CSharp (`TideEntity.AsEntity()`, the commands' sink) too: game C#
+  can be plain Assets. The analyzer skips `Tide.*` assemblies.
+- **Reading by any type**: `TideEntity.Get/TryGet/Has<T>`, `TideRunner.Get<T>()` and `On<T>` take a data struct, the
+  game's own C# struct, a layout `Value`, or (Get, On) tide's classes; a data struct reads its text, entities and
+  containers through its reader (`TideValue<T>`, `TideData<T>`). `TideRead.HashSet` for a set's.
+- **The Sample**: its scripts and tests use `Tide.Unity` and `Tide.Game.Authoring.X` where they used `Tide` and
+  `Tide.Game.X`; its com.tide.game was written again; `TypeBoundaryTests` compiles com.tide.game against Tide.Api and
+  Unity.Mathematics too. EditMode 123/130 (6 skipped, the `-tide-command` test as before), PlayMode 25 passed with 43
+  GPU tests skipped under `-nographics` (two failed once and passed alone: `UntitledTests`' sharing violation on
+  `unity.json`, `TideInstalledAgainWhilePlayRuns`).
 ## Game code in C#: the analyzer, its Tide in the build, one type each (2026-12-01)
 
 The C# front end (`notes/csharp-front-end.md`, In Unity, which has the whole of it) reaches the package. What changed
@@ -19,7 +48,7 @@ here, all Claude's picks (Provisional) on the owner's choice of an analyzer:
   `TideLayout` (Runtime/TideLayout.cs) copies it whole where C# lays it out as the game's C does, else field by
   field by name. `GetComponent`, the live Inspector, `Get<S>()`, `On<E>()` and `Send(TideCommand)` don't apply to
   such types.
-- **Tide.Api stays `autoReferenced: false`**: its `Time`, `Debug` and the like would make every existing script with
+- **Tide.Api stayed `autoReferenced: false`** (auto-referenced since, the section above): its `Time`, `Debug` and the like would make every existing script with
   `using Tide;` and `using UnityEngine;` ambiguous. A game's C# is an asmdef referencing it. Tide.Runtime doesn't
   reference it (its own namespace is `Tide`).
 - **`Editor/TideCSharp.cs`**: an assembly referencing Tide.Api whose compile left nothing in `Library/Tide/csharp`

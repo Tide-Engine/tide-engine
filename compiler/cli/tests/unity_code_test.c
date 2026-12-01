@@ -47,7 +47,7 @@ TIDE_TEST(unity_code_writes_the_samples_package)
     TIDE_REQUIRE(unity_code_write(dir, schema, outline, NULL, 0));
     free(schema);
     static const char *const files[] = {
-        "TideGame.cs", "TideGame.cs.meta", "components.json", "Components/Ball.cs", "Components/Ball.cs.meta",
+        "TideGame.cs", "TideGame.cs.meta", "TideGameData.cs", "TideGameData.cs.meta", "components.json", "Components/Ball.cs", "Components/Ball.cs.meta",
         "Components/Owner.cs", "Components/Spinner.cs",
     };
     bool all_same = true;
@@ -76,11 +76,13 @@ TIDE_TEST(unity_code_writes_the_samples_package)
     sys_remove_tree(dir);
 }
 
-// A type the game's C# declares (its Tide from Library/Tide/csharp/, as the outline names its file) is a C# struct of
-// the project's already: no component script, class, layout or registration of it, and not in components.json. A type
-// of the .tide files holding one has its bytes there rather than naming a type com.tide.game hasn't. Here the Sample's
-// Spinner and Trail are taken as C#'s, and Ball, which holds a Trail, as Tide's.
-TIDE_TEST(unity_code_writes_no_csharp_of_the_games_csharp)
+// Each type has one data struct, which game C# and scripts share (TideGameData.cs: Tide.Game.Ball, its fields in Tide's
+// C# API's types, Tide's marker interface, [Default]s, read by a reader TideTypes.Data registers), and Unity's side in
+// Tide.Game.Authoring (the component Add Component offers, live singletons, events, commands). A type the game's C#
+// declares (its Tide from Library/Tide/csharp/, as the outline names its file) is the project's own struct: no data
+// struct, but Unity's side as any. Tide's own (no declaration in the outline) are Tide.Api's. Here the Sample's Spinner
+// and Trail are taken as C#'s, and Ball, which holds a Trail, as Tide's.
+TIDE_TEST(unity_code_writes_one_data_struct_a_type)
 {
     const char *base = sys_env("TEMP") ? sys_env("TEMP") : sys_env("TMPDIR") ? sys_env("TMPDIR") : "/tmp";
     char dir[1024], path[1024];
@@ -95,34 +97,56 @@ TIDE_TEST(unity_code_writes_no_csharp_of_the_games_csharp)
         "{\"declarations\": [\n"
         "  {\"kind\": \"component\", \"name\": \"Spinner\", \"file\": \"Library/Tide/csharp/Game.tide\", \"line\": 1, \"column\": 1},\n"
         "  {\"kind\": \"struct\", \"name\": \"Trail\", \"file\": \"Library/Tide/csharp/Game.tide\", \"line\": 7, \"column\": 1},\n"
-        "  {\"kind\": \"component\", \"name\": \"Ball\", \"file\": \"Tide/Bounce.tide\", \"line\": 9, \"column\": 1}\n"
+        "  {\"kind\": \"component\", \"name\": \"Ball\", \"file\": \"Tide/Bounce.tide\", \"line\": 9, \"column\": 1},\n"
+        "  {\"kind\": \"singleton\", \"name\": \"Extras\", \"file\": \"Tide/Bounce.tide\", \"line\": 30, \"column\": 1},\n"
+        "  {\"kind\": \"event\", \"name\": \"Bounced\", \"file\": \"Tide/Bounce.tide\", \"line\": 40, \"column\": 1},\n"
+        "  {\"kind\": \"command\", \"name\": \"Say\", \"file\": \"Tide/Bounce.tide\", \"line\": 50, \"column\": 1}\n"
         "]}\n";
-    // A script tide wrote of Spinner before its C# declared it goes
-    snprintf(path, sizeof path, "%s/Components", dir);
-    TIDE_REQUIRE(sys_mkdirs(path));
-    snprintf(path, sizeof path, "%s/Components/Spinner.cs", dir);
-    TIDE_REQUIRE(sys_write_text(path, "// Written when Spinner was declared in a .tide file\n"));
     TIDE_REQUIRE(unity_code_write(dir, schema, outline, NULL, 0));
     free(schema);
-    TIDE_CHECK(!sys_exists(path));
+    // Unity's side of every component, the C#'s too
+    snprintf(path, sizeof path, "%s/Components/Spinner.cs", dir);
+    char *spinner = sys_read_file(path, &size);
+    TIDE_CHECK(spinner && strstr(spinner, "namespace Tide.Game.Authoring\n") && strstr(spinner, "public sealed partial class Spinner : global::Tide.Unity.TideComponent"));
+    free(spinner);
     snprintf(path, sizeof path, "%s/Components/Ball.cs", dir);
     char *ball = sys_read_file(path, &size);
-    TIDE_CHECK(ball != NULL);
-    TIDE_CHECK(ball && !strstr(ball, "Tide.Game.Trail") && strstr(ball, "trail"));
+    TIDE_CHECK(ball && strstr(ball, "public sealed partial class Ball : global::Tide.Unity.TideComponent")
+               && strstr(ball, "global::Tide.Game.Authoring.Trail trail"));
     free(ball);
     snprintf(path, sizeof path, "%s/TideGame.cs", dir);
     char *types = sys_read_file(path, &size);
     TIDE_REQUIRE(types != NULL);
-    TIDE_CHECK(!strstr(types, "struct Trail") && !strstr(types, "\"Spinner\"") && !strstr(types, "Tide.Game.Spinner"));
-    TIDE_CHECK(strstr(types, "\"Ball\", typeof(global::Tide.Game.Ball)") != NULL);
+    TIDE_CHECK(strstr(types, "\"Ball\", typeof(global::Tide.Game.Authoring.Ball)") != NULL);
+    TIDE_CHECK(strstr(types, "\"Spinner\", typeof(global::Tide.Game.Authoring.Spinner)") != NULL);
+    TIDE_CHECK(strstr(types, "global::Tide.Unity.TideTypes.Data<global::Tide.Game.Ball>(\"Ball\", ") != NULL);
+    TIDE_CHECK(!strstr(types, "Data<global::Tide.Game.Spinner>") && !strstr(types, "Data<global::Tide.Game.Trail>"));
     free(types);
-    snprintf(path, sizeof path, "%s/components.json", dir);
-    char *components = sys_read_file(path, &size);
-    TIDE_CHECK(components && !strstr(components, "\"Spinner\"") && strstr(components, "\"Ball\""));
-    free(components);
+    // The data structs: Tide's, never the C#'s
+    snprintf(path, sizeof path, "%s/TideGameData.cs", dir);
+    char *data = sys_read_file(path, &size);
+    TIDE_REQUIRE(data != NULL);
+    TIDE_CHECK(strstr(data, "    public partial struct Ball : global::Tide.IComponent\n    {\n") != NULL);
+    TIDE_CHECK(strstr(data, "        public global::Unity.Mathematics.float3 velocity;\n") != NULL);
+    TIDE_CHECK(strstr(data, "        [global::Tide.Default(1f, 1f, 1f, 1f)] public global::UnityEngine.Color color;\n") != NULL
+               || strstr(data, "public global::UnityEngine.Color color;\n") != NULL);
+    TIDE_CHECK(strstr(data, "        [global::Tide.Local] public int heard;\n") != NULL);
+    TIDE_CHECK(strstr(data, "public partial struct Extras : global::Tide.ISingleton\n") != NULL);
+    TIDE_CHECK(strstr(data, "        public global::Tide.Entity bonus;\n") != NULL);
+    TIDE_CHECK(strstr(data, "        public string said;\n") != NULL);
+    TIDE_CHECK(strstr(data, "        public global::System.Collections.Generic.HashSet<global::Tide.PlayerID> speakers;\n") != NULL);
+    TIDE_CHECK(strstr(data, "        public global::System.Collections.Generic.List<global::Tide.Entity> crowd;\n") != NULL);
+    TIDE_CHECK(strstr(data, "public partial struct Bounced : global::Tide.IEvent\n") != NULL);
+    TIDE_CHECK(strstr(data, "public partial struct Say\n") != NULL);
+    // Its C# struct is the game's: no field naming it, and no struct of its
+    TIDE_CHECK(!strstr(data, "struct Spinner") && !strstr(data, "struct Trail") && !strstr(data, " trail;"));
+    // What reads them
+    TIDE_CHECK(strstr(data, "            into.said = v->said.Read(packet, into.said);\n") != NULL);
+    TIDE_CHECK(strstr(data, "            into.bonus = new global::Tide.Entity(v->bonus.birth, v->bonus.lineage);\n") != NULL);
+    TIDE_CHECK(strstr(data, "            into.velocity = global::Tide.Unity.TideConvert.Bits<global::UnityEngine.Vector3, global::Unity.Mathematics.float3>(v->velocity);\n") != NULL);
+    free(data);
     sys_remove_tree(dir);
 }
-
 // A build of the declarations alone (unity_code_add) leaves out what only code gives entities: the Sample's schema with
 // Owner no component of it. Owner's script stays, and TideGame.cs writes no struct Owner beside that class, which C#
 // refused (CS0261)
@@ -174,13 +198,13 @@ TIDE_TEST(unity_code_writes_a_packages_rules)
     TIDE_REQUIRE(spinner != NULL);
     TIDE_CHECK(strstr(spinner, "    [global::UnityEngine.AddComponentMenu(\"Tide/Spinner\")]\n"
                                "    [global::UnityEngine.DisallowMultipleComponent]\n"
-                               "    [global::UnityEngine.Icon(global::Tide.TideIcon.Component)]\n"
-                               "    [global::Tide.TideShape(\"sphere\", \"speed\", \"\", \"\")]\n") != NULL);
+                               "    [global::UnityEngine.Icon(global::Tide.Unity.TideIcon.Component)]\n"
+                               "    [global::Tide.Unity.TideShape(\"sphere\", \"speed\", \"\", \"\")]\n") != NULL);
     TIDE_CHECK(strstr(spinner, "        [global::UnityEngine.Tooltip(\"By the GameObject's scale, as a collider's size is\")]\n"
                                "        public float speed = 1f;\n") != NULL);
     TIDE_CHECK(strstr(spinner, "        [global::UnityEngine.HideInInspector] // Its package's own\n"
                                "        public int badge = 83;\n") != NULL);
-    TIDE_CHECK(strstr(spinner, "            speed = global::Tide.TideScale.Unscale(speed, transform, global::Tide.TideScale.By.LargestScale);\n") != NULL);
+    TIDE_CHECK(strstr(spinner, "            speed = global::Tide.Unity.TideScale.Unscale(speed, transform, global::Tide.Unity.TideScale.By.LargestScale);\n") != NULL);
     free(spinner);
     snprintf(path, sizeof path, "%s/Components/Owner.cs", dir);
     char *owner = sys_read_file(path, &size);
@@ -242,43 +266,43 @@ TIDE_TEST(unity_code_writes_a_physics_packages_rules)
     TIDE_CHECK(body && strstr(body, "public float gravityScale = 1f;") != NULL && strstr(body, "        public long id") == NULL);
     free(body);
     char *part = read_written(dir, "Components/Box3D/Part.cs");
-    TIDE_CHECK(part && strstr(part, "    [global::Tide.TidePart(\"of\")]\n") != NULL && strstr(part, "        public long box") == NULL);
+    TIDE_CHECK(part && strstr(part, "    [global::Tide.Unity.TidePart(\"of\")]\n") != NULL && strstr(part, "        public long box") == NULL);
     // ...and gives its body's GameObject itself, which the shapes beside it ask each frame
-    TIDE_CHECK(part && strstr(part, " : global::Tide.TideComponent, global::Tide.ITidePart\n") != NULL
-               && strstr(part, "        global::UnityEngine.GameObject global::Tide.ITidePart.TidePartOf => of;\n") != NULL);
+    TIDE_CHECK(part && strstr(part, " : global::Tide.Unity.TideComponent, global::Tide.Unity.ITidePart\n") != NULL
+               && strstr(part, "        global::UnityEngine.GameObject global::Tide.Unity.ITidePart.TidePartOf => of;\n") != NULL);
     free(part);
     char *sphere = read_written(dir, "Components/Box3D/Sphere.cs");
-    TIDE_CHECK(sphere && strstr(sphere, "            offset = global::Tide.TideParts.Placed(offset, this, global::Tide.TideScale.By.Scale);\n") != NULL
-               && strstr(sphere, "            radius = global::Tide.TideScale.Unscale(radius, transform, global::Tide.TideScale.By.LargestScale);\n") != NULL);
+    TIDE_CHECK(sphere && strstr(sphere, "            offset = global::Tide.Unity.TideParts.Placed(offset, this, global::Tide.Unity.TideScale.By.Scale);\n") != NULL
+               && strstr(sphere, "            radius = global::Tide.Unity.TideScale.Unscale(radius, transform, global::Tide.Unity.TideScale.By.LargestScale);\n") != NULL);
     free(sphere);
     char *mesh = read_written(dir, "Components/Box3D/MeshCollider.cs");
-    TIDE_CHECK(mesh && strstr(mesh, "    [global::Tide.TideMesh(\"vertices\", \"indices\", \"scale\", \"offset\")]\n") != NULL
+    TIDE_CHECK(mesh && strstr(mesh, "    [global::Tide.Unity.TideMesh(\"vertices\", \"indices\", \"scale\", \"offset\")]\n") != NULL
                && strstr(mesh, "public global::System.Collections.Generic.List<global::UnityEngine.Vector3> vertices") != NULL
-               && strstr(mesh, "            offset = global::Tide.TideParts.Placed(offset, this, global::Tide.TideScale.By.Scale);\n") != NULL);
+               && strstr(mesh, "            offset = global::Tide.Unity.TideParts.Placed(offset, this, global::Tide.Unity.TideScale.By.Scale);\n") != NULL);
     free(mesh);
     char *joint = read_written(dir, "Components/Box3D/Joint.cs");
-    TIDE_CHECK(joint && strstr(joint, "        [global::System.NonSerialized, global::Tide.TideReadBack] public global::UnityEngine.Vector3 force;\n") != NULL
-               && strstr(joint, "    [global::Tide.TideJoint(\"a\", \"b\", \"anchorA\", \"anchorB\", \"rotationA\", \"rotationB\")]\n") != NULL);
+    TIDE_CHECK(joint && strstr(joint, "        [global::System.NonSerialized, global::Tide.Unity.TideReadBack] public global::UnityEngine.Vector3 force;\n") != NULL
+               && strstr(joint, "    [global::Tide.Unity.TideJoint(\"a\", \"b\", \"anchorA\", \"anchorB\", \"rotationA\", \"rotationB\")]\n") != NULL);
     free(joint);
     char *joint2 = read_written(dir, "Components/Box2D/Joint.cs");
-    TIDE_CHECK(joint2 && strstr(joint2, "    [global::Tide.TideJoint(\"a\", \"b\", \"anchorA\", \"anchorB\", \"angleA\", \"angleB\")]\n") != NULL);
+    TIDE_CHECK(joint2 && strstr(joint2, "    [global::Tide.Unity.TideJoint(\"a\", \"b\", \"anchorA\", \"anchorB\", \"angleA\", \"angleB\")]\n") != NULL);
     free(joint2);
     char *field = read_written(dir, "Components/Box3D/HeightFieldCollider.cs");
-    TIDE_CHECK(field && strstr(field, "    [global::Tide.TideTerrain(\"heights\", \"holes\", \"columns\", \"rows\", \"scale\", "
+    TIDE_CHECK(field && strstr(field, "    [global::Tide.Unity.TideTerrain(\"heights\", \"holes\", \"columns\", \"rows\", \"scale\", "
                                       "\"minimumHeight\", \"maximumHeight\")]\n") != NULL
                && strstr(field, "public global::System.Collections.Generic.List<float> heights") != NULL);
     free(field);
     char *capsule = read_written(dir, "Components/Box2D/Capsule.cs");
-    TIDE_CHECK(capsule && strstr(capsule, "    [global::Tide.TideOutline(new[] { \"a\", \"b\" }, \"radius\", \"\", false, false)]\n") != NULL
-               && strstr(capsule, "            a = global::Tide.TideParts.Points(a, this);\n") != NULL
-               && strstr(capsule, "            radius = global::Tide.TideScale.Unscale(radius, transform, global::Tide.TideScale.By.LargestScaleXY);\n") != NULL);
+    TIDE_CHECK(capsule && strstr(capsule, "    [global::Tide.Unity.TideOutline(new[] { \"a\", \"b\" }, \"radius\", \"\", false, false)]\n") != NULL
+               && strstr(capsule, "            a = global::Tide.Unity.TideParts.Points(a, this);\n") != NULL
+               && strstr(capsule, "            radius = global::Tide.Unity.TideScale.Unscale(radius, transform, global::Tide.Unity.TideScale.By.LargestScaleXY);\n") != NULL);
     free(capsule);
     char *polygon = read_written(dir, "Components/Box2D/Polygon.cs");
-    TIDE_CHECK(polygon && strstr(polygon, "    [global::Tide.TideOutline(new[] { \"points\" }, \"radius\", \"\", true, true)]\n") != NULL
-               && strstr(polygon, "            points = global::Tide.TideParts.Points(points, this);\n") != NULL);
+    TIDE_CHECK(polygon && strstr(polygon, "    [global::Tide.Unity.TideOutline(new[] { \"points\" }, \"radius\", \"\", true, true)]\n") != NULL
+               && strstr(polygon, "            points = global::Tide.Unity.TideParts.Points(points, this);\n") != NULL);
     free(polygon);
     char *chain = read_written(dir, "Components/Box2D/Chain.cs");
-    TIDE_CHECK(chain && strstr(chain, "    [global::Tide.TideOutline(new[] { \"points\" }, \"\", \"loop\", false, false)]\n") != NULL);
+    TIDE_CHECK(chain && strstr(chain, "    [global::Tide.Unity.TideOutline(new[] { \"points\" }, \"\", \"loop\", false, false)]\n") != NULL);
     free(chain);
     // components.json: what the converter bakes, none of the native or read back fields (Value keeps the layout)
     char *map = read_written(dir, "components.json");

@@ -3,6 +3,7 @@ using UnityEditor;
 using UnityEditor.AssetImporters;
 using UnityEditor.Callbacks;
 using UnityEngine;
+using Tide.Unity;
 
 namespace Tide.Editor
 {

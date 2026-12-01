@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using NUnit.Framework;
-using Tide;
+using Tide.Unity;
 using Tide.Editor;
 using UnityEngine;
 

@@ -7,7 +7,7 @@ using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
 
-namespace Tide
+namespace Tide.Unity
 {
     // Draws what Tide's views drew with Tide's own renderer, inside Unity's
     // frame: the GPU calls it made (tide/embed.h's tide_embed_render) replayed

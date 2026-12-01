@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using NUnit.Framework;
-using Tide;
+using Tide.Unity;
 
 public unsafe class EntityPacketTests
 {

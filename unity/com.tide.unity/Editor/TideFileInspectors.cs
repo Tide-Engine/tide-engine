@@ -5,6 +5,7 @@ using System.Linq;
 using UnityEditor;
 using UnityEditor.AssetImporters;
 using UnityEngine;
+using Tide.Unity;
 
 namespace Tide.Editor
 {

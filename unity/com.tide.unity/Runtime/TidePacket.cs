@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace Tide
+namespace Tide.Unity
 {
     // What a section of a view packet holds (tide/embed.h, the view packet).
     public enum TideSectionKind : uint

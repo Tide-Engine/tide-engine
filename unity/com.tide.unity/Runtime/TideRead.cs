@@ -3,7 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Tide
+namespace Tide.Unity
 {
     // A view packet's lists, maps, sets, grids and arrays (tide/embed_game.h's STRINGS) as C#'s, each element made
     // Unity code's by `conv`: what the generated classes and structs read their fields with. Read into `into`, the
@@ -53,6 +53,17 @@ namespace Tide
             TideSet<C> into = null) where L : unmanaged
         {
             var set = into ?? new TideSet<C>();
+            set.Clear();
+            var count = Counted(packet, handle, (uint)sizeof(L), 0, out var keys, out _);
+            for (var i = 0; i < count; i++) set.Add(conv(((L*)keys)[i], packet, runner));
+            return set;
+        }
+
+        // A set as game C# has it (com.tide.game's data structs): C#'s own HashSet
+        public static HashSet<C> HashSet<L, C>(TidePacket packet, TideRunner runner, uint handle, Func<L, TidePacket, TideRunner, C> conv,
+            HashSet<C> into = null) where L : unmanaged
+        {
+            var set = into ?? new HashSet<C>();
             set.Clear();
             var count = Counted(packet, handle, (uint)sizeof(L), 0, out var keys, out _);
             for (var i = 0; i < count; i++) set.Add(conv(((L*)keys)[i], packet, runner));
