@@ -4,7 +4,10 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "Tide.Runtime",
-        "CSharpSample.Game"
+        "CSharpSample.Game",
+        "CSharpSample.Scripts",
+        "Tide.Runtime.CSharp",
+        "Tide.Api"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -127,6 +127,7 @@ typedef struct type {
     // Declared in the game's C# (its Tide from Library/Tide/csharp/): a C# struct of the project's own already, so no
     // C# is written of it, and a field of another type that holds one is that type's bytes alone
     bool csharp;
+    bool scripted; // Not a component in this schema, but its component script is kept (unity_code_add)
 } type;
 
 typedef struct enumeration {
@@ -1567,7 +1568,7 @@ static char *write_types(game *g, const json *schema)
     }
     for (int i = 0; i < g->type_count; i++) {
         const type *t = &g->types[i];
-        if (t->component || t->csharp) continue;
+        if (t->component || t->csharp || t->scripted) continue;
         open_namespace(&o, t->ns);
         if (t->base) write_class(&o, g, t, NULL);
         else if (t->live) write_struct(&o, g, t);
@@ -1693,6 +1694,21 @@ static bool rules_name_the_game(const game *g, const unity_mappings *m)
     return ok;
 }
 
+// A component's script, from Components/: its namespaces as folders, then its C# name
+static void script_of(out *relative, const type *t)
+{
+    if (t->ns) {
+        const size_t at = relative->n;
+        puts_(relative, t->ns);
+        for (char *c = relative->s + at; *c; c++) {
+            if (*c == '.') *c = '/';
+        }
+        puts_(relative, "/");
+    }
+    puts_(relative, t->cs[0] == '@' ? t->cs + 1 : t->cs);
+    puts_(relative, ".cs");
+}
+
 static bool write_code(const char *dir, const char *schema_text, const char *outline_text, const unity_package *packages,
                        const int package_count, const bool sweeps)
 {
@@ -1742,15 +1758,7 @@ static bool write_code(const char *dir, const char *schema_text, const char *out
         // TideEntity.Get<T>, with no class of tide's beside it
         if (!t->component || t->csharp) continue;
         out relative = {0};
-        if (t->ns) {
-            puts_(&relative, t->ns);
-            for (char *c = relative.s; *c; c++) {
-                if (*c == '.') *c = '/';
-            }
-            puts_(&relative, "/");
-        }
-        puts_(&relative, t->cs[0] == '@' ? t->cs + 1 : t->cs);
-        puts_(&relative, ".cs");
+        script_of(&relative, t);
         k.paths = realloc(k.paths, sizeof *k.paths * (size_t)(k.count + 1));
         if (!k.paths) abort();
         k.paths[k.count++] = copy(relative.s);
@@ -1792,6 +1800,18 @@ static bool write_code(const char *dir, const char *schema_text, const char *out
         jb_free(&values);
     }
     puts_(&map, g.enum_count ? "\n]}\n" : "]}\n");
+    // Adding alone (a build of the declarations, which leaves out what only code gives entities, Owner among them):
+    // a type whose component script stays is that class still, so TideGame.cs writes no struct of its name beside it
+    for (int i = 0; !sweeps && i < g.type_count; i++) {
+        type *t = &g.types[i];
+        if (t->component || t->csharp || t->base) continue;
+        out relative = {0};
+        script_of(&relative, t);
+        char *path = path_join(components, relative.s);
+        t->scripted = sys_exists(path);
+        free(path);
+        free(relative.s);
+    }
     char *types = write_types(&g, schema);
     char *types_path = path_join(dir, "TideGame.cs");
     write_if_changed(types_path, types, &failed);

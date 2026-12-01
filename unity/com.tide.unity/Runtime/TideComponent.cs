@@ -319,6 +319,14 @@ namespace Tide
             valueSize = sizeof(T);
         }
 
+        // The value as its bytes, laid out as the schema has it (TideRunner.SendCommand's)
+        internal void Raw(byte[] bytes)
+        {
+            if (value.Length < bytes.Length) value = new byte[Math.Max(bytes.Length, value.Length * 2)];
+            Buffer.BlockCopy(bytes, 0, value, 0, bytes.Length);
+            valueSize = bytes.Length;
+        }
+
         // The command's bytes, the first `size` of what's given: valid until the next command is written.
         internal byte[] Bytes(out int size)
         {
@@ -350,7 +358,7 @@ namespace Tide
     {
         public abstract bool Empty { get; }
         public abstract int Count { get; }
-        public abstract void Tell(TideEvent e, UnityEngine.Object context);
+        public abstract void Tell(object e, UnityEngine.Object context);
 
         // What `table` heard goes with its owner (a runner or a TideEntity destroyed with handlers still on it): its
         // events are heard by that much less
@@ -386,7 +394,7 @@ namespace Tide
         }
 
         // Adds or takes away `heard` in `table`'s handlers of `T`
-        public static void Listen<T>(Dictionary<Type, TideHearing> table, Action<T> heard, bool on) where T : TideEvent
+        public static void Listen<T>(Dictionary<Type, TideHearing> table, Action<T> heard, bool on)
         {
             if (heard == null) return;
             if (!table.TryGetValue(typeof(T), out var had))
@@ -416,13 +424,14 @@ namespace Tide
             return table.Count > 0 && table.ContainsKey(kind);
         }
 
-        public static void Tell(Dictionary<Type, TideHearing> table, Type kind, TideEvent e, UnityEngine.Object context)
+        public static void Tell(Dictionary<Type, TideHearing> table, Type kind, object e, UnityEngine.Object context)
         {
             if (table.Count > 0 && table.TryGetValue(kind, out var hearing)) hearing.Tell(e, context);
         }
     }
 
-    internal sealed class TideHearing<T> : TideHearing where T : TideEvent
+    // T: a TideEvent of tide's C#, or a struct the game's C# declares (TideTypes.ValueEvent)
+    internal sealed class TideHearing<T> : TideHearing
     {
         Action<T>[] handlers = Array.Empty<Action<T>>();
 
@@ -449,7 +458,7 @@ namespace Tide
             return true;
         }
 
-        public override void Tell(TideEvent e, UnityEngine.Object context)
+        public override void Tell(object e, UnityEngine.Object context)
         {
             var told = handlers;
             var typed = (T)e;
@@ -507,6 +516,34 @@ namespace Tide
         internal static Func<object> Maker(string name)
         {
             return name != null && makers.TryGetValue(name, out var make) ? make : null;
+        }
+
+        // An event the game's C# declares (a struct, with no class of tide's), as a handler of it is added: by its
+        // name and by its namespace's and name, as the lowering names it. The runner reads it from then on.
+        internal unsafe delegate object ValueReader(TideSchema schema, byte* bytes, uint size);
+
+        static readonly Dictionary<string, (Type kind, ValueReader read)> valueEvents = new Dictionary<string, (Type, ValueReader)>();
+
+        internal static void ValueEvent<T>()
+        {
+            if (!typeof(T).IsValueType || valueEvents.ContainsKey(TideValue<T>.Name)) return;
+            unsafe
+            {
+                ValueReader read = (schema, bytes, size) => TideValue<T>.Read(schema, bytes, size);
+                valueEvents[TideValue<T>.Name] = (typeof(T), read);
+                valueEvents[TideValue<T>.Qualified] = (typeof(T), read);
+            }
+            Version++;
+        }
+
+        internal static bool ValueEventOf(string name, out Type kind, out ValueReader read)
+        {
+            kind = null;
+            read = null;
+            if (name == null || !valueEvents.TryGetValue(name, out var found)) return false;
+            kind = found.kind;
+            read = found.read;
+            return true;
         }
     }
 }

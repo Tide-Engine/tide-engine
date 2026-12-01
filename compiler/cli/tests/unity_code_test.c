@@ -123,6 +123,36 @@ TIDE_TEST(unity_code_writes_no_csharp_of_the_games_csharp)
     sys_remove_tree(dir);
 }
 
+// A build of the declarations alone (unity_code_add) leaves out what only code gives entities: the Sample's schema with
+// Owner no component of it. Owner's script stays, and TideGame.cs writes no struct Owner beside that class, which C#
+// refused (CS0261)
+TIDE_TEST(unity_code_adds_no_struct_beside_a_kept_component)
+{
+    const char *base = sys_env("TEMP") ? sys_env("TEMP") : sys_env("TMPDIR") ? sys_env("TMPDIR") : "/tmp";
+    char dir[1024], path[1024];
+    snprintf(dir, sizeof dir, "%s/tide_unity_kept_test", base);
+    sys_remove_tree(dir);
+    TIDE_REQUIRE(sys_mkdirs(dir));
+    snprintf(path, sizeof path, "%s/schema.json", TIDE_UNITY_SAMPLE_PACKAGE);
+    size_t size = 0;
+    char *schema = sys_read_file(path, &size);
+    TIDE_REQUIRE(schema != NULL);
+    TIDE_REQUIRE(unity_code_write(dir, schema, NULL, NULL, 0));
+    char *listed = strstr(schema, "\"components\":[8,");
+    TIDE_REQUIRE(listed != NULL);
+    memcpy(listed + strlen("\"components\":["), "  ", 2); // [  9,...: Owner (type 8) no component
+    TIDE_REQUIRE(unity_code_add(dir, schema, NULL, NULL, 0));
+    free(schema);
+    snprintf(path, sizeof path, "%s/Components/Owner.cs", dir);
+    TIDE_CHECK(sys_exists(path));
+    snprintf(path, sizeof path, "%s/TideGame.cs", dir);
+    char *types = sys_read_file(path, &size);
+    TIDE_REQUIRE(types != NULL);
+    TIDE_CHECK(!strstr(types, "partial struct Owner"));
+    free(types);
+    sys_remove_tree(dir);
+}
+
 // A package's unity.json (tests/unity_rules) in the C# of its components: a field of its own hidden, a component of its
 // own kept from Add Component, a shape for the Scene view, and a field by the scale shown in Play divided by it. A
 // unity.json with rules tide doesn't read is an error.
