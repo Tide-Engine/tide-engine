@@ -54,11 +54,24 @@ namespace Balls
             var moved = ball != null && (now.position - first.position).magnitude > 10f;
             var tossed = thrower.tossed == 1 && thrower.last != default;
             var dropped = crate != null && fell < 9.5f && Mathf.Abs(glow - fell) < 0.5f;
+            // Local state a script writes: the ball's shade, which DrawBalls keeps as drawn, and one of Unity's textures
+            // for Skin, whose view reads its size, both the next frame
+            var look = ball != null ? ball.Get<Ball>() : default;
+            look.shade = 0.25f;
+            var face = new Texture2D(2, 2);
+            var set = ball != null && ball.Set(look) && runner != null && runner.Set(new Skin { face = face });
+            yield return null;
+            yield return null;
+            ball = Find(false);
+            var drawn = ball != null ? ball.Get<Ball>().drawn : 0f;
+            var seen = runner != null ? runner.Get<Skin>().seen.x : 0;
+            var wrote = set && Mathf.Approximately(drawn, 0.25f) && seen == 2;
             var ok = runner != null && runner.Running && moved && Mathf.Approximately(now.radius, 20f) && player != null && player.Mine &&
-                     Mathf.Approximately(mine.radius, 16f) && Mathf.Approximately(mine.velocity.x, 250f) && tossed && dropped && told > 0;
+                     Mathf.Approximately(mine.radius, 16f) && Mathf.Approximately(mine.velocity.x, 250f) && tossed && dropped && told > 0 && wrote;
             UnityEngine.Debug.Log($"Tide C# smoke: running {runner != null && runner.Running}, ball {now.position:F1} radius {now.radius} moved {moved}, " +
                                   $"player mine {player != null && player.Mine} radius {mine.radius} velocity {mine.velocity:F1}, tossed {thrower.tossed}, " +
-                                  $"crate at {fell:F2} glow {glow:F2}, bounces heard verified {told}: {(ok ? "PASS" : "FAIL")}");
+                                  $"crate at {fell:F2} glow {glow:F2}, bounces heard verified {told}, written: shade drawn {drawn} texture seen {seen}: " +
+                                  $"{(ok ? "PASS" : "FAIL")}");
             Application.Quit(ok ? 0 : 1);
         }
 

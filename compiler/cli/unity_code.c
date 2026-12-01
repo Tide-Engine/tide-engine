@@ -355,6 +355,7 @@ typedef enum ckind {
     CK_GRID,
     CK_ARRAY,
     CK_RESOURCE, // A rendering resource or another handle of this machine's (resources): in data structs alone
+    CK_OPTIONAL, // T?: its value, then a byte saying whether it has one (elem the value's), in data structs alone
 } ckind;
 
 typedef struct ctype {
@@ -437,6 +438,14 @@ static ctype *parse_ctype(game *g, const char *s, size_t n)
     while (n && *s == ' ') s++, n--;
     while (n && s[n - 1] == ' ') n--;
     ctype *t = new_ctype(g, CK_UNKNOWN, s, n);
+    if (n > 1 && s[n - 1] == '?') { // T?: its size is the field's (field_ctype), its value's then whether it has one
+        ctype *elem = parse_ctype(g, s, n - 1);
+        if (elem->kind != CK_UNKNOWN && elem->size > 0) {
+            t->kind = CK_OPTIONAL;
+            t->elem = elem;
+        }
+        return t;
+    }
     if (n > 2 && s[n - 1] == ']') { // An array: T[n], the last [] of T[a][b] its outer length
         size_t open = n - 1;
         while (open > 0 && s[open] != '[') open--;
@@ -522,6 +531,7 @@ static ctype *field_ctype(game *g, const field *f)
 {
     ctype *t = parse_ctype(g, f->type, strlen(f->type));
     if (t->kind == CK_RESOURCE) t->size = f->size;
+    if (t->kind == CK_OPTIONAL) t->size = f->size > t->elem->size ? f->size : 0;
     if (t->kind == CK_ENUM && f->size != 4) t->kind = CK_UNKNOWN;
     if (t->kind != CK_UNKNOWN && t->size != f->size) t->kind = CK_UNKNOWN;
     return t;
@@ -1601,9 +1611,28 @@ static bool put_data_conv(out *o, const game *g, const ctype *t, const char *exp
     snprintf(e, sizeof e, "e%d", depth);
     snprintf(p, sizeof p, "p%d", depth);
     snprintf(r, sizeof r, "r%d", depth);
-    // A T? keeps its value and whether it has one in a layout of Tide's: not read (C#'s Nullable lays out otherwise)
-    if (t->tide[0] && t->tide[strlen(t->tide) - 1] == '?') return false;
     switch (t->kind) {
+    case CK_OPTIONAL: {
+        // A T? keeps its value and then whether it has one (a byte), which C#'s Nullable lays out otherwise: C#'s T? of
+        // its value read where it has one, null where it hasn't. `expr` is its bytes (a fixed buffer). A value that's a
+        // reference (text, a container) fills `into`'s as a field's would.
+        char *layout = layout_cs(g, t->elem), *cs = data_cs(g, t->elem);
+        const bool reference = t->elem->kind == CK_STRING || t->elem->kind == CK_LIST || t->elem->kind == CK_SET
+                            || t->elem->kind == CK_MAP;
+        bool ok = layout && cs && t->size > t->elem->size;
+        if (ok) {
+            out inner = {0}, value = {0};
+            putf(&inner, "(*(%s*)%s)", layout, expr);
+            puts_(&value, "");
+            ok = put_data_conv(&value, g, t->elem, inner.s, packet, runner, depth, reference ? into : NULL);
+            if (ok) putf(o, "(%s[%u] != 0 ? (%s%s)%s : null)", expr, t->elem->size, cs, reference ? "" : "?", value.s);
+            free(inner.s);
+            free(value.s);
+        }
+        free(layout);
+        free(cs);
+        return ok;
+    }
     case CK_PRIM: {
         const char *laid = prims[t->prim].cs, *api = csharp_data_prim(prims[t->prim].tide, strlen(prims[t->prim].tide));
         if (strcmp(laid, api) == 0) puts_(o, expr);
@@ -1678,8 +1707,13 @@ static bool put_data_conv(out *o, const game *g, const ctype *t, const char *exp
         return ok;
     }
     case CK_RESOURCE:
-        // Unity's own objects are the runner's to say (the number tide_external_ref holds); Tide's resources are names
-        // inside the game library's renderer and mixer, which nothing in C# reads: left as made
+        // Unity's own objects are the runner's to say (the number tide_external_ref holds), and a Texture the Unity
+        // texture the runner handed it, if any; Tide's resources are names inside the game library's renderer and
+        // mixer, which nothing in C# reads: left as made
+        if (strcmp(t->tide, "Texture") == 0) {
+            putf(o, "global::Tide.Unity.TideGameWrite.Texture(%s, %s)", runner, expr);
+            return true;
+        }
         if (!unity_object(t)) return false;
         putf(o, "global::Tide.Unity.TideRunner.UnityObject<%s>(%s, *(ulong*)%s)", csharp_data_resource(t->tide, strlen(t->tide), NULL), runner,
              expr);
@@ -1705,6 +1739,206 @@ static bool put_data_conv(out *o, const game *g, const ctype *t, const char *exp
         free(cv);
         return ok;
     }
+    default: return false;
+    }
+}
+
+// The other way (scripts' Set, notes/unity.md): `src`, a data struct's value of `t` (a C# expression), written as lines
+// at `indent` into the layout at `at` (a byte* expression) for tide_embed_local_value, its text and containers into
+// the TideLocalWriter `w`. False, with nothing written, for what the local state takes no value of from here (a
+// LocalEntity, Tide's own structs and resources, which the game keeps as they are): the bytes there stay what the local
+// state has, a container's handle TideLocalWriter.Keep. `offset` is a local part's own field's place, -1 inside a
+// value: Unity's textures and objects of its own are handed over by it too (tide_embed_local_texture, _object).
+static bool put_data_write(out *o, const game *g, const ctype *t, const char *src, const char *at, const char *w, const char *indent,
+                           const int depth, const int64_t offset);
+static bool data_puts(const game *g, const type *t);
+static bool data_compares(const type *t);
+
+// A lambda making `t`'s value as the layout has it from a data struct's (a container's element: `L x = ...`), into
+// `o`: false where put_data_write writes none
+static bool put_data_element(out *o, const game *g, const ctype *t, const int depth)
+{
+    char *layout = layout_cs(g, t);
+    if (!layout && t->kind == CK_RESOURCE && unity_object(t)) layout = copy("ulong");
+    if (!layout) return false;
+    char e[16], w[16], x[16], at[32];
+    snprintf(e, sizeof e, "e%d", depth);
+    snprintf(w, sizeof w, "w%d", depth);
+    snprintf(x, sizeof x, "x%d", depth);
+    snprintf(at, sizeof at, "(byte*)&%s", x);
+    out body = {0};
+    puts_(&body, "");
+    const bool ok = put_data_write(&body, g, t, e, at, w, " ", depth + 1, -1);
+    if (ok) putf(o, "(%s, %s) => { var %s = default(%s);%s return %s; }", e, w, x, layout, body.s, x);
+    free(body.s);
+    free(layout);
+    return ok;
+}
+
+static bool put_data_write(out *o, const game *g, const ctype *t, const char *src, const char *at, const char *w, const char *indent,
+                           const int depth, const int64_t offset)
+{
+    const bool line = strcmp(indent, " ") != 0;
+    const char *end = line ? "\n" : "";
+    switch (t->kind) {
+    case CK_PRIM: {
+        const char *laid = prims[t->prim].cs, *api = csharp_data_prim(prims[t->prim].tide, strlen(prims[t->prim].tide));
+        if (strcmp(laid, api) == 0) putf(o, "%s*(%s*)%s = %s;%s", indent, laid, at, src, end);
+        else if (strcmp(prims[t->prim].tide, "char") == 0) putf(o, "%s*(int*)%s = %s;%s", indent, at, src, end);
+        else putf(o, "%s*(%s*)%s = global::Tide.Unity.TideConvert.Bits<%s, %s>(%s);%s", indent, laid, at, api, laid, src, end);
+        return true;
+    }
+    case CK_STRING: putf(o, "%s*(global::Tide.Unity.TideText*)%s = %s.Text(%s);%s", indent, at, w, src, end); return true;
+    case CK_ENTITY:
+        if (strcmp(t->tide, "LocalEntity") == 0) return false;
+        putf(o, "%s*(global::Tide.Unity.TideEntityId*)%s = new global::Tide.Unity.TideEntityId { birth = %s.birth, lineage = %s.lineage };%s",
+             indent, at, src, src, end);
+        return true;
+    case CK_ENUM: putf(o, "%s*(%s*)%s = (%s)%s;%s", indent, g->enums[t->ref].full, at, g->enums[t->ref].full, src, end); return true;
+    case CK_STRUCT:
+        if (!data_puts(g, &g->types[t->ref])) return false; // Tide's own (Random, Sound...): the game's to write
+        putf(o, "%sglobal::" AUTHORING ".TideGameData.Put%d(%s, %s, %s);%s", indent, t->ref, src, at, w, end);
+        return true;
+    case CK_LIST:
+    case CK_SET:
+    case CK_GRID: {
+        if (t->kind == CK_LIST && t->elem->kind == CK_STRING) {
+            putf(o, "%s*(global::Tide.Unity.TideList*)%s = %s.Texts(%s);%s", indent, at, w, src, end);
+            return true;
+        }
+        if (t->kind == CK_GRID && t->elem->kind != CK_PRIM && t->elem->kind != CK_ENTITY && t->elem->kind != CK_ENUM
+            && t->elem->kind != CK_STRUCT) return false;
+        char *layout = layout_cs(g, t->elem), *cs = data_cs(g, t->elem);
+        if (t->kind == CK_LIST && layout && cs && strcmp(layout, cs) == 0 && (t->elem->kind == CK_PRIM || t->elem->kind == CK_ENUM)) {
+            // Elements C# lays out as the game does: copied as they are
+            putf(o, "%s*(global::Tide.Unity.TideList*)%s = %s.List<%s>(%s);%s", indent, at, w, cs, src, end);
+            free(layout);
+            free(cs);
+            return true;
+        }
+        out element = {0};
+        puts_(&element, "");
+        const bool ok = layout && cs && put_data_element(&element, g, t->elem, depth);
+        if (ok && t->kind == CK_LIST) {
+            putf(o, "%s*(global::Tide.Unity.TideList*)%s = %s.List<%s, %s>(%s, %s);%s", indent, at, w, cs, layout, src, element.s, end);
+        } else if (ok && t->kind == CK_SET) {
+            putf(o, "%s*(global::Tide.Unity.TideMap*)%s = %s.Set<%s, %s>(%s, %s);%s", indent, at, w, cs, layout, src, element.s, end);
+        } else if (ok) {
+            putf(o, "%s*(global::Tide.Unity.TideGrid*)%s = global::Tide.Unity.TideGameWrite.Grid%d<%s, %s>(%s, %s, %s);%s", indent, at, t->dims,
+                 cs, layout, w, src, element.s, end);
+        }
+        free(layout);
+        free(cs);
+        free(element.s);
+        return ok;
+    }
+    case CK_MAP: {
+        char *lk = layout_cs(g, t->elem), *lv = layout_cs(g, t->value), *ck = data_cs(g, t->elem), *cv = data_cs(g, t->value);
+        out key = {0}, value = {0};
+        puts_(&key, "");
+        puts_(&value, "");
+        const bool ok = lk && lv && ck && cv && put_data_element(&key, g, t->elem, depth) && put_data_element(&value, g, t->value, depth);
+        if (ok) {
+            putf(o, "%s*(global::Tide.Unity.TideMap*)%s = %s.Map<%s, %s, %s, %s>(%s, %s, %s);%s", indent, at, w, ck, cv, lk, lv, src, key.s,
+                 value.s, end);
+        }
+        free(lk);
+        free(lv);
+        free(ck);
+        free(cv);
+        free(key.s);
+        free(value.s);
+        return ok;
+    }
+    case CK_ARRAY: {
+        char *layout = layout_cs(g, t->elem), *cs = data_cs(g, t->elem);
+        out element = {0};
+        puts_(&element, "");
+        const bool ok = layout && cs && put_data_element(&element, g, t->elem, depth);
+        if (ok) putf(o, "%s%s.Array<%s, %s>(%s, %s, %d, %s);%s", indent, w, cs, layout, src, at, t->length, element.s, end);
+        free(layout);
+        free(cs);
+        free(element.s);
+        return ok;
+    }
+    case CK_RESOURCE:
+        if (unity_object(t)) {
+            if (offset >= 0) putf(o, "%s*(ulong*)%s = %s.Object(%uu, %s);%s", indent, at, w, (unsigned)offset, src, end);
+            else putf(o, "%s*(ulong*)%s = %s.Object(%s);%s", indent, at, w, src, end);
+            return true;
+        }
+        // A local part's own Texture takes one of Unity's (handed over after the value); Tide's own resources, and a
+        // Texture inside a value, are the game's to make
+        if (strcmp(t->tide, "Texture") != 0 || offset < 0) return false;
+        putf(o, "%s%s.Texture(%uu, global::Tide.Unity.TideGameWrite.UnityTexture(%s));%s", indent, w, (unsigned)offset, src, end);
+        return true;
+    case CK_OPTIONAL: {
+        // Its value and a 1 where it has one; zeros where it hasn't (no text, empty containers)
+        char *cs = data_cs(g, t->elem);
+        char s[16];
+        snprintf(s, sizeof s, "s%d", depth);
+        out inner = {0};
+        puts_(&inner, "");
+        const bool ok = cs && t->size > t->elem->size && put_data_write(&inner, g, t->elem, s, at, w, " ", depth + 1, -1);
+        if (ok) {
+            putf(o, "%sif (%s is %s %s) {%s %s[%u] = 1; } else { for (var z%d = 0; z%d < %u; z%d++) %s[z%d] = 0; }%s", indent, src, cs, s,
+                 inner.s, at, t->elem->size, depth, depth, t->size, depth, at, depth, end);
+        }
+        free(cs);
+        free(inner.s);
+        return ok;
+    }
+    default: return false;
+    }
+}
+
+// Whether a data struct's values `a` and `b` of `t` are the same, as a C# expression into `o`: false for a value no
+// script changes (Tide's own structs and resources), which counts as the same.
+static bool put_data_same(out *o, const game *g, const ctype *t, const char *a, const char *b, const int depth)
+{
+    char x[16], y[16];
+    snprintf(x, sizeof x, "x%d", depth);
+    snprintf(y, sizeof y, "y%d", depth);
+    switch (t->kind) {
+    case CK_PRIM: putf(o, "%s.Equals(%s)", a, b); return true;
+    case CK_STRING: putf(o, "global::Tide.Unity.TideSame.Text(%s, %s)", a, b); return true;
+    case CK_ENTITY:
+        if (strcmp(t->tide, "LocalEntity") == 0) return false;
+        putf(o, "%s == %s", a, b);
+        return true;
+    case CK_ENUM: putf(o, "%s == %s", a, b); return true;
+    case CK_STRUCT:
+        if (!data_compares(&g->types[t->ref])) return false;
+        putf(o, "global::" AUTHORING ".TideGameData.Same%d(%s, %s)", t->ref, a, b);
+        return true;
+    case CK_SET: putf(o, "global::Tide.Unity.TideSame.Set(%s, %s)", a, b); return true;
+    case CK_LIST:
+    case CK_MAP:
+    case CK_GRID:
+    case CK_ARRAY:
+    case CK_OPTIONAL: {
+        const ctype *inner = t->kind == CK_MAP ? t->value : t->elem;
+        // A T? of text or a container is C#'s reference, null for none: compared as its value is
+        const bool reference = inner->kind == CK_STRING || inner->kind == CK_LIST || inner->kind == CK_SET || inner->kind == CK_MAP;
+        if (t->kind == CK_OPTIONAL && reference) return put_data_same(o, g, inner, a, b, depth);
+        out same = {0};
+        puts_(&same, "");
+        if (!put_data_same(&same, g, inner, x, y, depth + 1)) {
+            free(same.s);
+            same = (out){0};
+            puts_(&same, "true");
+        }
+        if (t->kind == CK_OPTIONAL) putf(o, "global::Tide.Unity.TideSame.Optional(%s, %s, (%s, %s) => %s)", a, b, x, y, same.s);
+        else if (t->kind == CK_GRID) putf(o, "global::Tide.Unity.TideGameWrite.SameGrid%d(%s, %s, (%s, %s) => %s)", t->dims, a, b, x, y, same.s);
+        else putf(o, "global::Tide.Unity.TideSame.%s(%s, %s, (%s, %s) => %s)", t->kind == CK_LIST ? "List" : t->kind == CK_MAP ? "Map" : "Array",
+                  a, b, x, y, same.s);
+        free(same.s);
+        return true;
+    }
+    case CK_RESOURCE:
+        if (!unity_object(t)) return false;
+        putf(o, "global::Tide.Unity.TideSame.Object(%s, %s)", a, b);
+        return true;
     default: return false;
     }
 }
@@ -1803,6 +2037,81 @@ static void put_data_reads(out *reader, game *g, const type *part)
     }
 }
 
+// Whether the outline says type `t` is local as a whole (a local singleton of the game's)
+static bool wholly_local(const game *g, const type *t)
+{
+    const json *declared = declared_type(g->outline, t->bare);
+    const json *local = declared ? json_get(declared, "local") : NULL;
+    return local && local->kind == JSON_TRUE;
+}
+
+// Whether a data struct's type has what scripts write (Put: a struct's, which values hold, or a local singleton's),
+// and what tells its values apart (Same: a struct's)
+static bool data_puts(const game *g, const type *t)
+{
+    return t->data && (strcmp(t->data, "struct") == 0 || strcmp(t->data, "shader") == 0 || wholly_local(g, t));
+}
+
+static bool data_compares(const type *t)
+{
+    return t->data && (strcmp(t->data, "struct") == 0 || strcmp(t->data, "shader") == 0);
+}
+
+// The lines writing each field the data struct of a type has of `part` (its match part or its local part) into that
+// part's layout at `into`, into `writer`: a local part's own Unity textures and objects handed over by their places
+static void put_data_writes(out *writer, game *g, const type *part, const bool local)
+{
+    for (int i = 0; i < part->field_count; i++) {
+        const field *f = &part->fields[i];
+        const ctype *ct = field_ctype(g, f);
+        char *cs = data_cs(g, ct);
+        if (!cs) continue;
+        out name = {0}, src = {0}, at = {0};
+        const csharp_out c = {out_put, &name};
+        puts_(&name, "");
+        csharp_data_word(&c, f->name, strlen(f->name));
+        putf(&src, "value.%s", name.s);
+        putf(&at, "(into + %u)", f->offset);
+        put_data_write(writer, g, ct, src.s, at.s, "writer", "            ", 0, local || wholly_local(g, part) ? (int64_t)f->offset : -1);
+        free(name.s);
+        free(src.s);
+        free(at.s);
+        free(cs);
+    }
+}
+
+// ...and the lines telling two values' fields of `part` apart: with `named`, the first that differs by its Tide name
+static void put_data_sames(out *o, game *g, const type *part, const bool named)
+{
+    for (int i = 0; i < part->field_count; i++) {
+        const field *f = &part->fields[i];
+        const ctype *ct = field_ctype(g, f);
+        char *cs = data_cs(g, ct);
+        if (!cs) continue;
+        out name = {0}, a = {0}, b = {0}, same = {0};
+        const csharp_out c = {out_put, &name};
+        puts_(&name, "");
+        csharp_data_word(&c, f->name, strlen(f->name));
+        putf(&a, "%s.%s", named ? "value" : "a", name.s);
+        putf(&b, "%s.%s", named ? "now" : "b", name.s);
+        puts_(&same, "");
+        if (put_data_same(&same, g, ct, a.s, b.s, 0)) {
+            if (named) {
+                putf(o, "            if (!(%s)) return \"", same.s);
+                put_escaped(o, f->name);
+                puts_(o, "\";\n");
+            } else {
+                putf(o, "            if (!(%s)) return false;\n", same.s);
+            }
+        }
+        free(name.s);
+        free(a.s);
+        free(b.s);
+        free(same.s);
+        free(cs);
+    }
+}
+
 static char *write_data(game *g)
 {
     out o = {0}, readers = {0};
@@ -1854,6 +2163,28 @@ static char *write_data(game *g)
             put_data_reads(&readers, g, &g->types[t->local]);
             puts_(&readers, "            return into;\n        }\n\n");
             free(local_layout);
+        }
+        // What scripts write of it (TideEntity.Set, TideRunner.Set): all of it, a struct's or a local singleton's, and a
+        // match component's or singleton's local fields, with what tells match fields apart
+        if (data_puts(g, t)) {
+            putf(&readers, "        internal static void Put%d(in %s value, byte* into, global::Tide.Unity.TideLocalWriter writer)\n        {\n",
+                 i, data);
+            put_data_writes(&readers, g, t, false);
+            puts_(&readers, "        }\n\n");
+        }
+        if (data_compares(t)) {
+            putf(&readers, "        internal static bool Same%d(in %s a, in %s b)\n        {\n", i, data, data);
+            put_data_sames(&readers, g, t, false);
+            puts_(&readers, "            return true;\n        }\n\n");
+        }
+        if (t->local >= 0) {
+            putf(&readers, "        internal static void PutLocal%d(in %s value, byte* into, global::Tide.Unity.TideLocalWriter writer)\n        {\n",
+                 i, data);
+            put_data_writes(&readers, g, &g->types[t->local], true);
+            puts_(&readers, "        }\n\n");
+            putf(&readers, "        internal static string Changed%d(in %s value, in %s now)\n        {\n", i, data, data);
+            put_data_sames(&readers, g, t, true);
+            puts_(&readers, "            return null;\n        }\n\n");
         }
         free(data);
         free(layout);
@@ -1910,6 +2241,15 @@ static char *write_types(game *g, const json *schema)
         putf(&o, "\", global::" AUTHORING ".TideGameData.Read%d", i);
         if (t->local >= 0) putf(&o, ", global::" AUTHORING ".TideGameData.ReadLocal%d", i);
         puts_(&o, ");\n");
+        // ...and what writes it, where scripts write any of it: a local singleton whole, a type's local fields
+        const bool whole = wholly_local(g, t);
+        if (whole || t->local >= 0) {
+            putf(&o, "            global::Tide.Unity.TideTypes.DataWrites<%s>(", data);
+            if (whole) putf(&o, "global::" AUTHORING ".TideGameData.Put%d, ", i);
+            else puts_(&o, "null, ");
+            if (t->local >= 0) putf(&o, "global::" AUTHORING ".TideGameData.PutLocal%d, global::" AUTHORING ".TideGameData.Changed%d);\n", i, i);
+            else puts_(&o, "null, null);\n");
+        }
         free(data);
     }
     puts_(&o, "        }\n    }\n}\n");

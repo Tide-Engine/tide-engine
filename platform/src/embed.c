@@ -1356,6 +1356,18 @@ bool tide_embed_local_object(tide_embed *e, const uint32_t type, const uint32_t 
     return true;
 }
 
+bool tide_embed_local_value(tide_embed *e, const uint32_t type, const uint64_t birth, const uint64_t lineage, const void *value,
+                            const uint32_t size)
+{
+    if (e != &the_embed || !running || !tide_run_game || !tide_run_local || !value || type > INT32_MAX) return false;
+    const tide_embed_game *embed = tide_run_game->embed;
+    if (!embed || !embed->write_local) return false;
+    if (!embed->write_local(tide_run_local, (int32_t)type, birth, lineage, value, size)) return false;
+    // ...and to the frames showing another tick now, whose views draw with their own local state
+    if (travel.local) embed->write_local(travel.local, (int32_t)type, birth, lineage, value, size);
+    return true;
+}
+
 // The frame's one-shots that are the other program's to play, out of what the frame recorded (tide_run_audio, which
 // stays as the frame left it until the next one starts)
 static tide_embed_sound *embed_sounds;

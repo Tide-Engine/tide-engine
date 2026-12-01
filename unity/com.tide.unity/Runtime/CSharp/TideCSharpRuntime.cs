@@ -12,6 +12,9 @@ namespace Tide.Unity
         static void Hook()
         {
             Commands.Sink = Submit;
+            // A Tide.Texture of a struct of the game's own C# holds one of Unity's textures, by Tide.Api's number
+            TideLayout.TextureNumber = UnityTextures.Of;
+            TideLayout.TextureOf = UnityTextures.At;
         }
 
         static void Submit(string command, Entity? entity, object[] values)

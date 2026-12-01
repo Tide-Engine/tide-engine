@@ -23,7 +23,7 @@ typedef struct tide_embed tide_embed;
 
 // What another language binds against: a change to anything here that it lays
 // out or calls changes the number, and tide_embed_abi says it.
-#define TIDE_EMBED_ABI 30u
+#define TIDE_EMBED_ABI 31u
 uint32_t tide_embed_abi(void);
 
 typedef struct tide_embed_desc {
@@ -364,6 +364,18 @@ bool tide_embed_local_texture(tide_embed *e, uint32_t type, uint32_t offset, uin
 // none. The game reads nothing of it: its draws and plays hand the number back (TIDE_EMBED_RENDER_EXTERNAL_DRAW,
 // tide_embed_sounds), so which kind of object a number is, is the other program's to keep. False as above.
 bool tide_embed_local_object(tide_embed *e, uint32_t type, uint32_t offset, uint64_t birth, uint64_t lineage, uint32_t object);
+
+// A value of the other program's into the game's local state, as its local code would write it: the whole of the
+// local fields `type` (the schema's: a match component's, of the entity `birth`/`lineage`, or a match singleton's,
+// with zeros), or of one of the game's local singletons (its own type, zeros). `value` is laid out as the view
+// packet lays that type out, `size` bytes with its text and containers after it as a command's are, each field
+// holding its entry's place + 1, 0 for empty, or 0xFFFFFFFF to leave the field as it is (tide/embed_game.h,
+// write_local, says the rest). The views of the next frame see it; a tick shown again by time travel has the local
+// state its own views made, so it's written there too while one is shown, and not kept for later ones. Fields that
+// hold Tide's rendering resources keep theirs (tide_embed_local_texture gives a Texture). False, with nothing
+// written, for what isn't such local state or isn't laid out as it says, outside a running game, or for a game
+// built without tidec's --embed.
+bool tide_embed_local_value(tide_embed *e, uint32_t type, uint64_t birth, uint64_t lineage, const void *value, uint32_t size);
 
 // The sounds of the other program's own that the last frame's local code played (Audio.Play of a
 // UnityEngine.AudioClip), for it to play through its own audio: `count` of them, in the order played. Valid until

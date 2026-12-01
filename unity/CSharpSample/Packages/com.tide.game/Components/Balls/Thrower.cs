@@ -10,6 +10,7 @@ namespace Tide.Authoring.Balls
     {
         public global::UnityEngine.GameObject last;
         public int tossed = 0;
+        [global::System.NonSerialized] public int glances;
 
         public override string TideName => "Balls.Thrower";
 
@@ -18,6 +19,11 @@ namespace Tide.Authoring.Balls
             var v = *(Value*)values;
             last = runner.GameObjectOf(v.last);
             tossed = v.tossed;
+            if (locals != null)
+            {
+                var l = *(global::Tide.Authoring.Balls.ThrowerLocal*)locals;
+                glances = l.glances;
+            }
         }
 
         // Tide's component Balls.Thrower, as the game's C lays it out

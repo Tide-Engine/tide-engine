@@ -1,3 +1,23 @@
+## Another program writes local state: embed ABI 31 (2026-12-01, later)
+
+Mine, a clear win under the 2026-11-17 rule (additive, inert where nothing calls it, no world, hash, snapshot or wire
+byte touched, tested; notes/unity.md, Scripts write local state). The boundary gained:
+
+- `tide_embed_game.write_local` (`engine/include/tide/embed_game.h`, a new last member, so `TIDE_HOST_SHAPE` changes
+  with the table's size and a library another tide built is refused): `tidec --embed` fills it with
+  `tide_embed_write_local` (`embed_codegen.inc`, `gen_embed_writes`), which writes a local part (a component's, by its
+  entity, a match singleton's) or a local singleton of the game's whole from the view packet's layout plus a command's
+  tail of text and containers, made in the scratch area and checked first, then put field by field through the
+  existing `tide_text_set`, `tide_list<n>_assign`, `tide_map<n>_assign` and `tide_grid_set` (and `tide_grid_new`,
+  `tide_grid_poke`, `tide_list_from`, `tide_map<n>_set`/`_add`, `tide_utf8_valid` to make them): no runtime function
+  is new. Rendering resources, Tide's own structs and LocalEntity keep what they have; a bool or char that's no value
+  becomes zero. It sets the local world's heaps for itself (`tide_text_use`) and puts back what was there.
+- `tide_embed_game.set_local` takes a local singleton's own Texture and Unity-object fields too (by offset, no entity),
+  as it took a local part's.
+- The platform's (the agent's): `tide_embed_local_value` (`tide/embed.h`, `embed.c`), into the running local state and
+  the one a tick shown again runs on; `TIDE_EMBED_ABI` 31; the CLI's export lists and the web program's
+  `tide_unity_local_value`.
+
 ## Local singletons in the view packet (2026-12-01)
 
 Mine, a clear win under the 2026-11-17 rule (additive, inert where nothing asks, tested; notes/unity.md, top

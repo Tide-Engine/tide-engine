@@ -15,6 +15,17 @@ namespace Tide.Game
 namespace Tide.Game
 {
     /// <summary>
+    /// <para>Tide's struct Pin, declared in Assets/Tide/Bounce.tide.</para>
+    /// </summary>
+    public partial struct Pin
+    {
+        public string label;
+        public int at;
+    }
+}
+namespace Tide.Game
+{
+    /// <summary>
     /// <para>Tide's struct PlateCorner, declared in Assets/Tide/Bounce.tide.</para>
     /// </summary>
     public partial struct PlateCorner
@@ -61,6 +72,10 @@ namespace Tide.Game
         [global::Tide.Local] public global::UnityEngine.Mesh badge;
         [global::Tide.Local] public global::UnityEngine.Material badgeLook;
         [global::Tide.Local] public global::UnityEngine.AudioClip chime;
+        [global::Tide.Local] public string note;
+        [global::Tide.Local] public global::System.Collections.Generic.List<int> steps;
+        [global::Tide.Local] public int? best;
+        [global::Tide.Local] public int noted;
     }
 }
 namespace Tide.Game
@@ -83,6 +98,31 @@ namespace Tide.Game
         public global::System.Collections.Generic.List<global::Tide.Entity> crowd;
         /// <summary>Every line said, in order</summary>
         public global::System.Collections.Generic.List<string> lines;
+    }
+}
+namespace Tide.Game
+{
+    /// <summary>
+    /// <para>Tide's singleton Notes, declared in Assets/Tide/Bounce.tide.</para>
+    /// </summary>
+    [global::Tide.Local]
+    public partial struct Notes : global::Tide.ISingleton
+    {
+        public int count;
+        public string title;
+        public global::System.Collections.Generic.List<string> lines;
+        public global::System.Collections.Generic.List<global::Tide.Game.Pin> pins;
+        public global::System.Collections.Generic.Dictionary<string, int> scores;
+        public global::System.Collections.Generic.HashSet<int> ids;
+        public global::Tide.Grid2<byte> cells;
+        public global::Unity.Mathematics.float3 at;
+        public global::Tide.Game.Mood mood;
+        public global::Tide.Entity ball;
+        public global::Tide.Game.Pin pinned;
+        public int? best;
+        public global::Tide.Texture face;
+        public int copied;
+        public global::Unity.Mathematics.int2 faceSize;
     }
 }
 namespace Tide.Game
@@ -246,7 +286,42 @@ namespace Tide.Authoring
             return into;
         }
 
-        internal static global::Tide.Game.PlateCorner Read6(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.PlateCorner had)
+        internal static void Put5(in global::Tide.Game.Trail value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(float*)(into + 0) = value.length;
+            *(global::UnityEngine.Color*)(into + 4) = value.tint;
+        }
+
+        internal static bool Same5(in global::Tide.Game.Trail a, in global::Tide.Game.Trail b)
+        {
+            if (!(a.length.Equals(b.length))) return false;
+            if (!(a.tint.Equals(b.tint))) return false;
+            return true;
+        }
+
+        internal static global::Tide.Game.Pin Read6(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Pin had)
+        {
+            var v = (global::Tide.Authoring.Pin.Value*)bytes;
+            var into = had;
+            into.label = v->label.Read(packet, into.label);
+            into.at = v->at;
+            return into;
+        }
+
+        internal static void Put6(in global::Tide.Game.Pin value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(global::Tide.Unity.TideText*)(into + 0) = writer.Text(value.label);
+            *(int*)(into + 8) = value.at;
+        }
+
+        internal static bool Same6(in global::Tide.Game.Pin a, in global::Tide.Game.Pin b)
+        {
+            if (!(global::Tide.Unity.TideSame.Text(a.label, b.label))) return false;
+            if (!(a.at.Equals(b.at))) return false;
+            return true;
+        }
+
+        internal static global::Tide.Game.PlateCorner Read7(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.PlateCorner had)
         {
             var v = (global::Tide.Authoring.PlateCorner.Value*)bytes;
             var into = had;
@@ -255,14 +330,27 @@ namespace Tide.Authoring
             return into;
         }
 
-        internal static global::Tide.Game.Main Read9(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Main had)
+        internal static void Put7(in global::Tide.Game.PlateCorner value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(global::UnityEngine.Vector3*)(into + 0) = global::Tide.Unity.TideConvert.Bits<global::Unity.Mathematics.float3, global::UnityEngine.Vector3>(value.position);
+            *(global::UnityEngine.Vector2*)(into + 12) = global::Tide.Unity.TideConvert.Bits<global::Unity.Mathematics.float2, global::UnityEngine.Vector2>(value.uv);
+        }
+
+        internal static bool Same7(in global::Tide.Game.PlateCorner a, in global::Tide.Game.PlateCorner b)
+        {
+            if (!(a.position.Equals(b.position))) return false;
+            if (!(a.uv.Equals(b.uv))) return false;
+            return true;
+        }
+
+        internal static global::Tide.Game.Main Read11(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Main had)
         {
             var v = (global::Tide.Authoring.Main*)bytes;
             var into = had;
             return into;
         }
 
-        internal static global::Tide.Game.Spinner Read10(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Spinner had)
+        internal static global::Tide.Game.Spinner Read12(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Spinner had)
         {
             var v = (global::Tide.Authoring.Spinner.Value*)bytes;
             var into = had;
@@ -272,7 +360,7 @@ namespace Tide.Authoring
             return into;
         }
 
-        internal static global::Tide.Game.Ball Read11(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Ball had)
+        internal static global::Tide.Game.Ball Read13(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Ball had)
         {
             var v = (global::Tide.Authoring.Ball.Value*)bytes;
             var into = had;
@@ -284,18 +372,46 @@ namespace Tide.Authoring
             return into;
         }
 
-        internal static global::Tide.Game.Ball ReadLocal11(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Ball had)
+        internal static global::Tide.Game.Ball ReadLocal13(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Ball had)
         {
             var v = (global::Tide.Authoring.BallLocal*)bytes;
             var into = had;
             into.heard = v->heard;
+            into.mark = global::Tide.Unity.TideGameWrite.Texture(runner, v->mark);
             into.badge = global::Tide.Unity.TideRunner.UnityObject<global::UnityEngine.Mesh>(runner, *(ulong*)v->badge);
             into.badgeLook = global::Tide.Unity.TideRunner.UnityObject<global::UnityEngine.Material>(runner, *(ulong*)v->badgeLook);
             into.chime = global::Tide.Unity.TideRunner.UnityObject<global::UnityEngine.AudioClip>(runner, *(ulong*)v->chime);
+            into.note = v->note.Read(packet, into.note);
+            into.steps = global::Tide.Unity.TideRead.List<int, int>(packet, runner, v->steps.handle, (e0, p0, r0) => e0, into.steps);
+            into.best = (v->best[4] != 0 ? (int?)(*(int*)v->best) : null);
+            into.noted = v->noted;
             return into;
         }
 
-        internal static global::Tide.Game.Extras Read18(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Extras had)
+        internal static void PutLocal13(in global::Tide.Game.Ball value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(int*)(into + 0) = value.heard;
+            writer.Texture(8u, global::Tide.Unity.TideGameWrite.UnityTexture(value.mark));
+            *(ulong*)(into + 56) = writer.Object(56u, value.badge);
+            *(ulong*)(into + 64) = writer.Object(64u, value.badgeLook);
+            *(ulong*)(into + 72) = writer.Object(72u, value.chime);
+            *(global::Tide.Unity.TideText*)(into + 80) = writer.Text(value.note);
+            *(global::Tide.Unity.TideList*)(into + 88) = writer.List<int>(value.steps);
+            if (value.best is int s0) { *(int*)(into + 96) = s0; (into + 96)[4] = 1; } else { for (var z0 = 0; z0 < 8; z0++) (into + 96)[z0] = 0; }
+            *(int*)(into + 104) = value.noted;
+        }
+
+        internal static string Changed13(in global::Tide.Game.Ball value, in global::Tide.Game.Ball now)
+        {
+            if (!(value.velocity.Equals(now.velocity))) return "velocity";
+            if (!(value.color.Equals(now.color))) return "color";
+            if (!(value.seat.Equals(now.seat))) return "seat";
+            if (!(value.bounces.Equals(now.bounces))) return "bounces";
+            if (!(global::Tide.Authoring.TideGameData.Same5(value.trail, now.trail))) return "trail";
+            return null;
+        }
+
+        internal static global::Tide.Game.Extras Read20(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Extras had)
         {
             var v = (global::Tide.Authoring.Extras.Value*)bytes;
             var into = had;
@@ -310,7 +426,48 @@ namespace Tide.Authoring
             return into;
         }
 
-        internal static global::Tide.Game.Room Read19(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Room had)
+        internal static global::Tide.Game.Notes Read21(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Notes had)
+        {
+            var v = (global::Tide.Authoring.Notes.Value*)bytes;
+            var into = had;
+            into.count = v->count;
+            into.title = v->title.Read(packet, into.title);
+            into.lines = global::Tide.Unity.TideRead.Texts(packet, v->lines.handle, into.lines);
+            into.pins = global::Tide.Unity.TideRead.List<global::Tide.Authoring.Pin.Value, global::Tide.Game.Pin>(packet, runner, v->pins.handle, (e0, p0, r0) => global::Tide.Authoring.TideGameData.Read6((byte*)&e0, p0, r0, default), into.pins);
+            into.scores = global::Tide.Unity.TideRead.Map<global::Tide.Unity.TideText, int, string, int>(packet, runner, v->scores.handle, (k0, p0, r0) => k0.Read(p0), (e0, p0, r0) => e0, into.scores);
+            into.ids = global::Tide.Unity.TideRead.HashSet<int, int>(packet, runner, v->ids.handle, (e0, p0, r0) => e0, into.ids);
+            into.cells = global::Tide.Unity.TideGameRead.Grid2<byte, byte>(packet, runner, v->cells.handle, (e0, p0, r0) => e0, into.cells);
+            into.at = global::Tide.Unity.TideConvert.Bits<global::UnityEngine.Vector3, global::Unity.Mathematics.float3>(v->at);
+            into.mood = v->mood;
+            into.ball = new global::Tide.Entity(v->ball.birth, v->ball.lineage);
+            into.pinned = global::Tide.Authoring.TideGameData.Read6((byte*)&v->pinned, packet, runner, into.pinned);
+            into.best = (v->best[4] != 0 ? (int?)(*(int*)v->best) : null);
+            into.face = global::Tide.Unity.TideGameWrite.Texture(runner, v->face);
+            into.copied = v->copied;
+            into.faceSize = global::Tide.Unity.TideConvert.Bits<global::UnityEngine.Vector2Int, global::Unity.Mathematics.int2>(v->faceSize);
+            return into;
+        }
+
+        internal static void Put21(in global::Tide.Game.Notes value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(int*)(into + 0) = value.count;
+            *(global::Tide.Unity.TideText*)(into + 8) = writer.Text(value.title);
+            *(global::Tide.Unity.TideList*)(into + 16) = writer.Texts(value.lines);
+            *(global::Tide.Unity.TideList*)(into + 24) = writer.List<global::Tide.Game.Pin, global::Tide.Authoring.Pin.Value>(value.pins, (e0, w0) => { var x0 = default(global::Tide.Authoring.Pin.Value); global::Tide.Authoring.TideGameData.Put6(e0, (byte*)&x0, w0); return x0; });
+            *(global::Tide.Unity.TideMap*)(into + 32) = writer.Map<string, int, global::Tide.Unity.TideText, int>(value.scores, (e0, w0) => { var x0 = default(global::Tide.Unity.TideText); *(global::Tide.Unity.TideText*)(byte*)&x0 = w0.Text(e0); return x0; }, (e0, w0) => { var x0 = default(int); *(int*)(byte*)&x0 = e0; return x0; });
+            *(global::Tide.Unity.TideMap*)(into + 64) = writer.Set<int, int>(value.ids, (e0, w0) => { var x0 = default(int); *(int*)(byte*)&x0 = e0; return x0; });
+            *(global::Tide.Unity.TideGrid*)(into + 96) = global::Tide.Unity.TideGameWrite.Grid2<byte, byte>(writer, value.cells, (e0, w0) => { var x0 = default(byte); *(byte*)(byte*)&x0 = e0; return x0; });
+            *(global::UnityEngine.Vector3*)(into + 104) = global::Tide.Unity.TideConvert.Bits<global::Unity.Mathematics.float3, global::UnityEngine.Vector3>(value.at);
+            *(global::Tide.Game.Mood*)(into + 116) = (global::Tide.Game.Mood)value.mood;
+            *(global::Tide.Unity.TideEntityId*)(into + 120) = new global::Tide.Unity.TideEntityId { birth = value.ball.birth, lineage = value.ball.lineage };
+            global::Tide.Authoring.TideGameData.Put6(value.pinned, (into + 136), writer);
+            if (value.best is int s0) { *(int*)(into + 152) = s0; (into + 152)[4] = 1; } else { for (var z0 = 0; z0 < 8; z0++) (into + 152)[z0] = 0; }
+            writer.Texture(160u, global::Tide.Unity.TideGameWrite.UnityTexture(value.face));
+            *(int*)(into + 208) = value.copied;
+            *(global::UnityEngine.Vector2Int*)(into + 212) = global::Tide.Unity.TideConvert.Bits<global::Unity.Mathematics.int2, global::UnityEngine.Vector2Int>(value.faceSize);
+        }
+
+        internal static global::Tide.Game.Room Read22(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Room had)
         {
             var v = (global::Tide.Authoring.Room.Value*)bytes;
             var into = had;
@@ -319,16 +476,22 @@ namespace Tide.Authoring
             return into;
         }
 
-        internal static global::Tide.Game.Plates Read20(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Plates had)
+        internal static global::Tide.Game.Plates Read23(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Plates had)
         {
             var v = (global::Tide.Authoring.Plates.Value*)bytes;
             var into = had;
-            into.corners = global::Tide.Unity.TideRead.List<global::Tide.Authoring.PlateCorner.Value, global::Tide.Game.PlateCorner>(packet, runner, v->corners.handle, (e0, p0, r0) => global::Tide.Authoring.TideGameData.Read6((byte*)&e0, p0, r0, default), into.corners);
+            into.corners = global::Tide.Unity.TideRead.List<global::Tide.Authoring.PlateCorner.Value, global::Tide.Game.PlateCorner>(packet, runner, v->corners.handle, (e0, p0, r0) => global::Tide.Authoring.TideGameData.Read7((byte*)&e0, p0, r0, default), into.corners);
             into.faces = global::Tide.Unity.TideRead.List<int, int>(packet, runner, v->faces.handle, (e0, p0, r0) => e0, into.faces);
             return into;
         }
 
-        internal static global::Tide.Game.Badge Read21(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Badge had)
+        internal static void Put23(in global::Tide.Game.Plates value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(global::Tide.Unity.TideList*)(into + 0) = writer.List<global::Tide.Game.PlateCorner, global::Tide.Authoring.PlateCorner.Value>(value.corners, (e0, w0) => { var x0 = default(global::Tide.Authoring.PlateCorner.Value); global::Tide.Authoring.TideGameData.Put7(e0, (byte*)&x0, w0); return x0; });
+            *(global::Tide.Unity.TideList*)(into + 8) = writer.List<int>(value.faces);
+        }
+
+        internal static global::Tide.Game.Badge Read24(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Badge had)
         {
             var v = (global::Tide.Authoring.Badge.Value*)bytes;
             var into = had;
@@ -336,7 +499,12 @@ namespace Tide.Authoring
             return into;
         }
 
-        internal static global::Tide.Game.Depths Read22(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Depths had)
+        internal static void Put24(in global::Tide.Game.Badge value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(bool*)(into + 24) = value.made;
+        }
+
+        internal static global::Tide.Game.Depths Read25(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Depths had)
         {
             var v = (global::Tide.Authoring.Depths.Value*)bytes;
             var into = had;
@@ -344,7 +512,12 @@ namespace Tide.Authoring
             return into;
         }
 
-        internal static global::Tide.Game.Roll Read27(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Roll had)
+        internal static void Put25(in global::Tide.Game.Depths value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(bool*)(into + 48) = value.made;
+        }
+
+        internal static global::Tide.Game.Roll Read30(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Roll had)
         {
             var v = (global::Tide.Authoring.Roll.Value*)bytes;
             var into = had;
@@ -353,7 +526,7 @@ namespace Tide.Authoring
             return into;
         }
 
-        internal static global::Tide.Game.Say Read28(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Say had)
+        internal static global::Tide.Game.Say Read31(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Say had)
         {
             var v = (global::Tide.Authoring.Say.Value*)bytes;
             var into = had;
@@ -361,7 +534,7 @@ namespace Tide.Authoring
             return into;
         }
 
-        internal static global::Tide.Game.Crowd Read29(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Crowd had)
+        internal static global::Tide.Game.Crowd Read32(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Crowd had)
         {
             var v = (global::Tide.Authoring.Crowd.Value*)bytes;
             var into = had;
@@ -369,7 +542,7 @@ namespace Tide.Authoring
             return into;
         }
 
-        internal static global::Tide.Game.Toss Read30(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Toss had)
+        internal static global::Tide.Game.Toss Read33(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Toss had)
         {
             var v = (global::Tide.Authoring.Toss.Value*)bytes;
             var into = had;
@@ -377,7 +550,7 @@ namespace Tide.Authoring
             return into;
         }
 
-        internal static global::Tide.Game.ShowBonus Read31(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.ShowBonus had)
+        internal static global::Tide.Game.ShowBonus Read34(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.ShowBonus had)
         {
             var v = (global::Tide.Authoring.ShowBonus.Value*)bytes;
             var into = had;
@@ -386,7 +559,7 @@ namespace Tide.Authoring
             return into;
         }
 
-        internal static global::Tide.Game.Paint Read32(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Paint had)
+        internal static global::Tide.Game.Paint Read35(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Paint had)
         {
             var v = (global::Tide.Authoring.Paint.Value*)bytes;
             var into = had;
@@ -394,7 +567,7 @@ namespace Tide.Authoring
             return into;
         }
 
-        internal static global::Tide.Game.Bounced Read34(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Bounced had)
+        internal static global::Tide.Game.Bounced Read37(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Bounced had)
         {
             var v = (global::Tide.Authoring.Bounced.Value*)bytes;
             var into = had;

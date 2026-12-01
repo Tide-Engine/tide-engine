@@ -57,11 +57,12 @@ namespace Tide.Unity
         delegate* unmanaged[Cdecl]<IntPtr, byte> viewAgainFn;
         delegate* unmanaged[Cdecl]<IntPtr, uint, uint, ulong, ulong, uint, uint, uint, uint, uint, byte> localTextureFn;
         delegate* unmanaged[Cdecl]<IntPtr, uint, uint, ulong, ulong, uint, byte> localObjectFn;
+        delegate* unmanaged[Cdecl]<IntPtr, uint, ulong, ulong, void*, uint, byte> localValueFn;
         delegate* unmanaged[Cdecl]<IntPtr, uint*, TideEmbedSound*> soundsFn;
         delegate* unmanaged[Cdecl]<uint> abiFn;
 
         // What tide/embed.h's TIDE_EMBED_ABI says: a library that says otherwise was built by another tide.
-        public const uint Abi = 30;
+        public const uint Abi = 31;
 
         public static string LibraryName =>
             Application.platform == RuntimePlatform.Android ? AndroidLibrary
@@ -245,6 +246,7 @@ namespace Tide.Unity
             viewAgainFn = (delegate* unmanaged[Cdecl]<IntPtr, byte>)Find("tide_embed_view_again");
             localTextureFn = (delegate* unmanaged[Cdecl]<IntPtr, uint, uint, ulong, ulong, uint, uint, uint, uint, uint, byte>)Find("tide_embed_local_texture");
             localObjectFn = (delegate* unmanaged[Cdecl]<IntPtr, uint, uint, ulong, ulong, uint, byte>)Find("tide_embed_local_object");
+            localValueFn = (delegate* unmanaged[Cdecl]<IntPtr, uint, ulong, ulong, void*, uint, byte>)Find("tide_embed_local_value");
             soundsFn = (delegate* unmanaged[Cdecl]<IntPtr, uint*, TideEmbedSound*>)Find("tide_embed_sounds");
             if (createFn == null || destroyFn == null || frameFn == null || statusFn == null || requestFn == null || backgroundFn == null
                 || cameraFn == null || renderFn == null || renderResetFn == null || renderFormatsFn == null || renderReadFn == null
@@ -252,7 +254,7 @@ namespace Tide.Unity
                 || viewFn == null || schemaFn == null || commandFn == null || drawFn == null || audioFn == null || microphoneFn == null
                 || travelFn == null || travelKeepFn == null || pauseFn == null || stepFn == null || showFn == null
                 || continueFn == null || recordingFn == null || replayFn == null || replayEndFn == null || logFn == null || viewWantFn == null || viewAgainFn == null
-                || localTextureFn == null || localObjectFn == null || soundsFn == null)
+                || localTextureFn == null || localObjectFn == null || localValueFn == null || soundsFn == null)
             {
                 Debug.LogError($"Tide: {LibraryName} lacks some of tide/embed.h's functions: rebuild it with this tide.");
                 return false;
@@ -328,6 +330,8 @@ namespace Tide.Unity
                                       (filter & 255) | (wrap & 255) << 8);
         public byte LocalObject(IntPtr embed, uint type, uint offset, ulong birth, ulong lineage, uint item) =>
             (byte)TideWebLocalObject(type, offset, (uint)birth, (uint)(birth >> 32), (uint)lineage, (uint)(lineage >> 32), item);
+        public byte LocalValue(IntPtr embed, uint type, ulong birth, ulong lineage, void* value, uint size) =>
+            (byte)TideWebLocalValue(type, (uint)birth, (uint)(birth >> 32), (uint)lineage, (uint)(lineage >> 32), value, size);
         public TideEmbedSound* Sounds(IntPtr embed, uint* count) => TideWebSounds(count);
 
         [DllImport("__Internal")] static extern IntPtr TideWebCreate(TideEmbedDesc* desc);
@@ -358,6 +362,7 @@ namespace Tide.Unity
         [DllImport("__Internal")] static extern void TideWebReplayEnd();
         [DllImport("__Internal")] static extern int TideWebLocalTexture(uint type, uint offset, uint birthLow, uint birthHigh, uint lineageLow, uint lineageHigh, uint image, uint width, uint height, uint sampling);
         [DllImport("__Internal")] static extern int TideWebLocalObject(uint type, uint offset, uint birthLow, uint birthHigh, uint lineageLow, uint lineageHigh, uint item);
+        [DllImport("__Internal")] static extern int TideWebLocalValue(uint type, uint birthLow, uint birthHigh, uint lineageLow, uint lineageHigh, void* value, uint size);
         [DllImport("__Internal")] static extern TideEmbedSound* TideWebSounds(uint* count);
 
         // Tide's program on the page: it loads beside Unity's (TideWebBuild put it in the page), and starts when
@@ -404,6 +409,8 @@ namespace Tide.Unity
             tide_embed_local_texture(embed, type, offset, birth, lineage, image, width, height, filter, wrap);
         public byte LocalObject(IntPtr embed, uint type, uint offset, ulong birth, ulong lineage, uint item) =>
             tide_embed_local_object(embed, type, offset, birth, lineage, item);
+        public byte LocalValue(IntPtr embed, uint type, ulong birth, ulong lineage, void* value, uint size) =>
+            tide_embed_local_value(embed, type, birth, lineage, value, size);
         public TideEmbedSound* Sounds(IntPtr embed, uint* count) => tide_embed_sounds(embed, count);
 
         // tide/embed.h's functions and the game's table (the generated library.c), by their own names: the player's
@@ -442,6 +449,7 @@ namespace Tide.Unity
         [DllImport("__Internal")] static extern byte tide_embed_view_again(IntPtr embed);
         [DllImport("__Internal")] static extern byte tide_embed_local_texture(IntPtr embed, uint type, uint offset, ulong birth, ulong lineage, uint image, uint width, uint height, uint filter, uint wrap);
         [DllImport("__Internal")] static extern byte tide_embed_local_object(IntPtr embed, uint type, uint offset, ulong birth, ulong lineage, uint item);
+        [DllImport("__Internal")] static extern byte tide_embed_local_value(IntPtr embed, uint type, ulong birth, ulong lineage, void* value, uint size);
         [DllImport("__Internal")] static extern TideEmbedSound* tide_embed_sounds(IntPtr embed, uint* count);
 
         // The game linked into the player: its table, and its pack from the player's files, where Tide's build
@@ -510,6 +518,9 @@ namespace Tide.Unity
         // tide_embed_local_object: one of Unity's meshes, materials or sounds into a local field of its type
         public byte LocalObject(IntPtr embed, uint type, uint offset, ulong birth, ulong lineage, uint item) =>
             localObjectFn(embed, type, offset, birth, lineage, item);
+        // tide_embed_local_value: a script's value into the game's local state (TideRunner.Set, TideEntity.Set)
+        public byte LocalValue(IntPtr embed, uint type, ulong birth, ulong lineage, void* value, uint size) =>
+            localValueFn(embed, type, birth, lineage, value, size);
         // tide_embed_sounds: the frame's plays of Unity's own sounds, once
         public TideEmbedSound* Sounds(IntPtr embed, uint* count) => soundsFn(embed, count);
 #endif

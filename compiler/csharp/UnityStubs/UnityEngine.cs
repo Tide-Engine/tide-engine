@@ -340,4 +340,7 @@ namespace UnityEngine
     public sealed class Mesh { }
     public sealed class Material { }
     public sealed class AudioClip { }
+    // ...and its textures, which a script hands a data struct's Texture field (Tide.Api's Tide.Unity.cs)
+    public class Texture { }
+    public class Texture2D : Texture { }
 }

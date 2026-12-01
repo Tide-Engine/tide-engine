@@ -5,7 +5,7 @@ namespace Tide.Game
     // What this game's C# was made from: a view packet of another build isn't read by it.
     public static class TideGameSchema
     {
-        public const string Hash = "F1066AC6521B79C5";
+        public const string Hash = "F4E6E4D9568AEDA6";
         public const string Game = "Bounce";
         public const int TickRate = 30;
         public static readonly string[] Scenes = {  };
@@ -27,22 +27,29 @@ namespace Tide.Game
             global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "UnityEngine.LoadedScenes", typeof(global::Tide.Authoring.UnityEngine.LoadedScenes), () => new global::Tide.Authoring.UnityEngine.LoadedScenes());
             global::Tide.Unity.TideTypes.Register(TideGameSchema.Hash, "Bounced", typeof(global::Tide.Authoring.Bounced), () => new global::Tide.Authoring.Bounced());
             global::Tide.Unity.TideTypes.Data<global::Tide.Game.Trail>("Trail", global::Tide.Authoring.TideGameData.Read5);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.PlateCorner>("PlateCorner", global::Tide.Authoring.TideGameData.Read6);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Main>("Main", global::Tide.Authoring.TideGameData.Read9);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Spinner>("Spinner", global::Tide.Authoring.TideGameData.Read10);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Ball>("Ball", global::Tide.Authoring.TideGameData.Read11, global::Tide.Authoring.TideGameData.ReadLocal11);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Extras>("Extras", global::Tide.Authoring.TideGameData.Read18);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Room>("Room", global::Tide.Authoring.TideGameData.Read19);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Plates>("Plates", global::Tide.Authoring.TideGameData.Read20);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Badge>("Badge", global::Tide.Authoring.TideGameData.Read21);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Depths>("Depths", global::Tide.Authoring.TideGameData.Read22);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Roll>("Roll", global::Tide.Authoring.TideGameData.Read27);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Say>("Say", global::Tide.Authoring.TideGameData.Read28);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Crowd>("Crowd", global::Tide.Authoring.TideGameData.Read29);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Toss>("Toss", global::Tide.Authoring.TideGameData.Read30);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.ShowBonus>("ShowBonus", global::Tide.Authoring.TideGameData.Read31);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Paint>("Paint", global::Tide.Authoring.TideGameData.Read32);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Bounced>("Bounced", global::Tide.Authoring.TideGameData.Read34);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Pin>("Pin", global::Tide.Authoring.TideGameData.Read6);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.PlateCorner>("PlateCorner", global::Tide.Authoring.TideGameData.Read7);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Main>("Main", global::Tide.Authoring.TideGameData.Read11);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Spinner>("Spinner", global::Tide.Authoring.TideGameData.Read12);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Ball>("Ball", global::Tide.Authoring.TideGameData.Read13, global::Tide.Authoring.TideGameData.ReadLocal13);
+            global::Tide.Unity.TideTypes.DataWrites<global::Tide.Game.Ball>(null, global::Tide.Authoring.TideGameData.PutLocal13, global::Tide.Authoring.TideGameData.Changed13);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Extras>("Extras", global::Tide.Authoring.TideGameData.Read20);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Notes>("Notes", global::Tide.Authoring.TideGameData.Read21);
+            global::Tide.Unity.TideTypes.DataWrites<global::Tide.Game.Notes>(global::Tide.Authoring.TideGameData.Put21, null, null);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Room>("Room", global::Tide.Authoring.TideGameData.Read22);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Plates>("Plates", global::Tide.Authoring.TideGameData.Read23);
+            global::Tide.Unity.TideTypes.DataWrites<global::Tide.Game.Plates>(global::Tide.Authoring.TideGameData.Put23, null, null);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Badge>("Badge", global::Tide.Authoring.TideGameData.Read24);
+            global::Tide.Unity.TideTypes.DataWrites<global::Tide.Game.Badge>(global::Tide.Authoring.TideGameData.Put24, null, null);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Depths>("Depths", global::Tide.Authoring.TideGameData.Read25);
+            global::Tide.Unity.TideTypes.DataWrites<global::Tide.Game.Depths>(global::Tide.Authoring.TideGameData.Put25, null, null);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Roll>("Roll", global::Tide.Authoring.TideGameData.Read30);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Say>("Say", global::Tide.Authoring.TideGameData.Read31);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Crowd>("Crowd", global::Tide.Authoring.TideGameData.Read32);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Toss>("Toss", global::Tide.Authoring.TideGameData.Read33);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.ShowBonus>("ShowBonus", global::Tide.Authoring.TideGameData.Read34);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Paint>("Paint", global::Tide.Authoring.TideGameData.Read35);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Bounced>("Bounced", global::Tide.Authoring.TideGameData.Read37);
         }
     }
 }
@@ -152,6 +159,27 @@ namespace Tide.Game
         Ended = 5,
         Kicked = 6,
         Banned = 7,
+    }
+}
+namespace Tide.Game
+{
+    /// <summary>
+    /// This machine's alone, which a script writes whole (WriteTests: TideRunner.Set), every kind of value a field holds,
+    /// and Noting copies what Tide's views read of it: the count doubled, the texture's size
+    /// <para>Tide's enum Mood, declared in Assets/Tide/Bounce.tide.</para>
+    /// </summary>
+    public enum Mood : int
+    {
+        /// <summary>
+        /// This machine's alone, which a script writes whole (WriteTests: TideRunner.Set), every kind of value a field holds,
+        /// and Noting copies what Tide's views read of it: the count doubled, the texture's size
+        /// </summary>
+        Calm = 0,
+        /// <summary>
+        /// This machine's alone, which a script writes whole (WriteTests: TideRunner.Set), every kind of value a field holds,
+        /// and Noting copies what Tide's views read of it: the count doubled, the texture's size
+        /// </summary>
+        Keen = 1,
     }
 }
 namespace Tide.Authoring
@@ -511,6 +539,44 @@ namespace Tide.Authoring
 }
 namespace Tide.Authoring
 {
+    // Tide's struct Pin, as Unity code has it
+    /// <summary>
+    /// <para>Tide's struct Pin, declared in Assets/Tide/Bounce.tide.</para>
+    /// </summary>
+    [global::System.Serializable]
+    public unsafe partial struct Pin
+    {
+        public string label;
+        public int at;
+
+        public static Pin From(Value v, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, Pin had = default)
+        {
+            var s = had;
+            s.label = v.label.Read(packet, s.label);
+            s.at = v.at;
+            return s;
+        }
+
+        public Value Pack(global::Tide.Unity.TideCommandWriter writer)
+        {
+            var v = new Value();
+            v.label = writer.Text(label);
+            v.at = at;
+            return v;
+        }
+
+        // Tide's struct Pin, as the game's C lays it out
+        [global::Tide.Unity.TideType("Pin")]
+        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 16)]
+        public unsafe partial struct Value
+        {
+            [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Tide.Unity.TideText label;
+            [global::System.Runtime.InteropServices.FieldOffset(8)] public int at;
+        }
+    }
+}
+namespace Tide.Authoring
+{
     // Tide's struct PlateCorner, as Unity code has it
     /// <summary>
     /// <para>Tide's struct PlateCorner, declared in Assets/Tide/Bounce.tide.</para>
@@ -544,6 +610,41 @@ namespace Tide.Authoring
         {
             [global::System.Runtime.InteropServices.FieldOffset(0)] public global::UnityEngine.Vector3 position;
             [global::System.Runtime.InteropServices.FieldOffset(12)] public global::UnityEngine.Vector2 uv;
+        }
+    }
+}
+namespace Tide.Authoring
+{
+    // Tide's struct int?, as Unity code has it
+    [global::System.Serializable]
+    public unsafe partial struct intOptional
+    {
+        public int value;
+        public bool ok;
+
+        public static intOptional From(Value v, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, intOptional had = default)
+        {
+            var s = had;
+            s.value = v.value;
+            s.ok = v.ok;
+            return s;
+        }
+
+        public Value Pack(global::Tide.Unity.TideCommandWriter writer)
+        {
+            var v = new Value();
+            v.value = value;
+            v.ok = ok;
+            return v;
+        }
+
+        // Tide's struct int?, as the game's C lays it out
+        [global::Tide.Unity.TideType("int?")]
+        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 8)]
+        public unsafe partial struct Value
+        {
+            [global::System.Runtime.InteropServices.FieldOffset(0)] public int value;
+            [global::System.Runtime.InteropServices.FieldOffset(4)] public bool ok;
         }
     }
 }
@@ -740,6 +841,85 @@ namespace Tide.Authoring
             [global::System.Runtime.InteropServices.FieldOffset(88)] public global::Tide.Unity.TideGrid board;
             [global::System.Runtime.InteropServices.FieldOffset(96)] public global::Tide.Unity.TideList crowd;
             [global::System.Runtime.InteropServices.FieldOffset(104)] public global::Tide.Unity.TideList lines;
+        }
+    }
+}
+namespace Tide.Authoring
+{
+    // Tide's struct Notes, as Unity code has it
+    /// <summary>
+    /// <para>Tide's struct Notes, declared in Assets/Tide/Bounce.tide.</para>
+    /// </summary>
+    [global::System.Serializable]
+    public unsafe partial struct Notes
+    {
+        public int count;
+        public string title;
+        public global::System.Collections.Generic.List<string> lines;
+        public global::System.Collections.Generic.List<global::Tide.Authoring.Pin> pins;
+        [global::System.NonSerialized] public global::System.Collections.Generic.Dictionary<string, int> scores;
+        public global::Tide.Unity.TideSet<int> ids;
+        [global::System.NonSerialized] public global::Tide.Unity.TideGrid2<byte> cells;
+        public global::UnityEngine.Vector3 at;
+        public global::Tide.Game.Mood mood;
+        public global::UnityEngine.GameObject ball;
+        public global::Tide.Authoring.Pin pinned;
+        public int copied;
+        public global::UnityEngine.Vector2Int faceSize;
+
+        public static Notes From(Value v, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, Notes had = default)
+        {
+            var s = had;
+            s.count = v.count;
+            s.title = v.title.Read(packet, s.title);
+            s.lines = global::Tide.Unity.TideRead.Texts(packet, v.lines.handle, s.lines);
+            s.pins = global::Tide.Unity.TideRead.List<global::Tide.Authoring.Pin.Value, global::Tide.Authoring.Pin>(packet, runner, v.pins.handle, (e0, p0, r0) => global::Tide.Authoring.Pin.From(e0, p0, r0), s.pins);
+            s.scores = global::Tide.Unity.TideRead.Map<global::Tide.Unity.TideText, int, string, int>(packet, runner, v.scores.handle, (k0, p0, r0) => k0.Read(p0), (e0, p0, r0) => e0, s.scores);
+            s.ids = global::Tide.Unity.TideRead.Set<int, int>(packet, runner, v.ids.handle, (e0, p0, r0) => e0, s.ids);
+            s.cells = global::Tide.Unity.TideRead.Grid2<byte, byte>(packet, runner, v.cells.handle, (e0, p0, r0) => e0, s.cells);
+            s.at = v.at;
+            s.mood = v.mood;
+            s.ball = runner.GameObjectOf(v.ball);
+            s.pinned = global::Tide.Authoring.Pin.From(v.pinned, packet, runner, s.pinned);
+            s.copied = v.copied;
+            s.faceSize = v.faceSize;
+            return s;
+        }
+
+        public Value Pack(global::Tide.Unity.TideCommandWriter writer)
+        {
+            var v = new Value();
+            v.count = count;
+            v.title = writer.Text(title);
+            v.at = at;
+            v.mood = mood;
+            v.ball = writer.Entity(ball);
+            v.pinned = pinned.Pack(writer);
+            v.copied = copied;
+            v.faceSize = faceSize;
+            return v;
+        }
+
+        // Tide's struct Notes, as the game's C lays it out
+        [global::Tide.Unity.TideType("Notes")]
+        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 224)]
+        public unsafe partial struct Value
+        {
+            [global::System.Runtime.InteropServices.FieldOffset(0)] public int count;
+            [global::System.Runtime.InteropServices.FieldOffset(8)] public global::Tide.Unity.TideText title;
+            [global::System.Runtime.InteropServices.FieldOffset(16)] public global::Tide.Unity.TideList lines;
+            [global::System.Runtime.InteropServices.FieldOffset(24)] public global::Tide.Unity.TideList pins;
+            [global::System.Runtime.InteropServices.FieldOffset(32)] public global::Tide.Unity.TideMap scores;
+            [global::System.Runtime.InteropServices.FieldOffset(64)] public global::Tide.Unity.TideMap ids;
+            [global::System.Runtime.InteropServices.FieldOffset(96)] public global::Tide.Unity.TideGrid cells;
+            [global::System.Runtime.InteropServices.FieldOffset(104)] public global::UnityEngine.Vector3 at;
+            [global::System.Runtime.InteropServices.FieldOffset(116)] public global::Tide.Game.Mood mood;
+            [global::System.Runtime.InteropServices.FieldOffset(120)] public global::Tide.Unity.TideEntityId ball;
+            [global::System.Runtime.InteropServices.FieldOffset(136)] public global::Tide.Authoring.Pin.Value pinned;
+            [global::System.Runtime.InteropServices.FieldOffset(152)] public fixed byte best[8]; // int?: its bytes
+            [global::System.Runtime.InteropServices.FieldOffset(160)] public fixed byte face[48]; // Texture: its bytes
+            [global::System.Runtime.InteropServices.FieldOffset(208)] public int copied;
+            [global::System.Runtime.InteropServices.FieldOffset(212)] public global::UnityEngine.Vector2Int faceSize;
         }
     }
 }
@@ -949,7 +1129,7 @@ namespace Tide.Authoring
 {
     // Tide's local Ball's local fields
     [global::Tide.Unity.TideType("Ball", true)]
-    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 80)]
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 112)]
     public unsafe partial struct BallLocal
     {
         [global::System.Runtime.InteropServices.FieldOffset(0)] public int heard;
@@ -957,6 +1137,10 @@ namespace Tide.Authoring
         [global::System.Runtime.InteropServices.FieldOffset(56)] public fixed byte badge[8]; // UnityEngine.Mesh: its bytes
         [global::System.Runtime.InteropServices.FieldOffset(64)] public fixed byte badgeLook[8]; // UnityEngine.Material: its bytes
         [global::System.Runtime.InteropServices.FieldOffset(72)] public fixed byte chime[8]; // UnityEngine.AudioClip: its bytes
+        [global::System.Runtime.InteropServices.FieldOffset(80)] public global::Tide.Unity.TideText note;
+        [global::System.Runtime.InteropServices.FieldOffset(88)] public global::Tide.Unity.TideList steps;
+        [global::System.Runtime.InteropServices.FieldOffset(96)] public fixed byte best[8]; // int?: its bytes
+        [global::System.Runtime.InteropServices.FieldOffset(104)] public int noted;
     }
 }
 namespace Tide.Authoring

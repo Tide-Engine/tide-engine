@@ -611,9 +611,20 @@ singleton as views see it this frame, a local singleton too),
 `runner.On<Tide.Game.Hit>(hit => ...)`. A data struct has the type's local
 fields as well as its match fields, a grid's size and cells
 (`extras.board[3, 4]`), and Unity's own meshes, materials and clips a local
-field holds; Tide's textures, render targets, fonts and sounds are fields of it
-that game C# names, which a script reads as nothing. Reading one every frame
-makes nothing new once its lists are there, as below.
+field holds, and a local `Texture` the Unity texture it was handed; Tide's own
+textures, render targets, fonts and sounds are fields of it that game C# names,
+which a script reads as nothing. Reading one every frame makes nothing new once
+its lists are there, as below.
+A script writes this machine's state through the same structs:
+`entity.Set(health)` writes the local fields of the entity's component, and
+`runner.Set(skin)` a local singleton whole (`new Tide.Game.Skin { face =
+myTexture2D }`, a Unity texture Tide's views draw) or a match singleton's local
+fields, every kind of value they hold: text, lists, maps, sets, grids, `T?`,
+structs and Unity's objects. A match field given another value than the match has
+is left as it is and said in the Console, as the match changes through commands,
+and `Set` returns false. Tide's views see a write from the next frame (this
+frame's ran before scripts' `Update`), and `Get` reads it at once. Writing every
+frame makes nothing new for the garbage collector.
 The rest of the game is C# too: `runner.On` hears the match's events as the
 game's local handlers do, as soon as this machine has them, and
 `runner.OnVerified` once the server confirms them, with an entity's own view
@@ -706,7 +717,9 @@ every local field, so the match and other machines have nothing of it, and it
 has no texture until Unity shows the entity's GameObject, a frame after the
 entity appears: `if (card.face.size.x == 0) return;` skips the draw until
 then. A script sets it in Play, and a singleton's from
-`runner.Get<Tide.Authoring.Hud>().logo`. Such a value exists in a Unity project
+`runner.Get<Tide.Authoring.Hud>().logo`; a local singleton's, which has no
+component, through its data struct, `runner.Set(new Tide.Game.Hud { logo =
+myTexture2D })`. Such a value exists in a Unity project
 alone; `asset Texture logo = "logo.png";` in a `.tide` file is Tide's own
 import of the file, which every host draws. Unity's meshes, materials and
 sounds are local fields of types of their own, `UnityEngine.Mesh`,

@@ -40,6 +40,10 @@ namespace Tide.Authoring
         [global::UnityEngine.Tooltip("One of Unity's own, which Tide's code hands back to Unity to draw or play: this machine's, never the match's")]
         public global::UnityEngine.AudioClip chime;
         [global::System.NonSerialized] global::UnityEngine.Object tideGiven_chime;
+        /// <summary>What a script writes of it (WriteTests: TideEntity.Set), which Noted counts</summary>
+        [global::System.NonSerialized] public string note;
+        [global::System.NonSerialized] public global::System.Collections.Generic.List<int> steps;
+        [global::System.NonSerialized] public int noted;
 
         public override string TideName => "Ball";
 
@@ -55,6 +59,9 @@ namespace Tide.Authoring
             {
                 var l = *(global::Tide.Authoring.BallLocal*)locals;
                 heard = l.heard;
+                note = l.note.Read(packet, note);
+                steps = global::Tide.Unity.TideRead.List<int, int>(packet, runner, l.steps.handle, (e0, p0, r0) => e0, steps);
+                noted = l.noted;
             }
         }
 

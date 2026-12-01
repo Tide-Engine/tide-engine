@@ -130,6 +130,17 @@ namespace Balls
 
 `runner.Get<Score>()` reads a singleton as views see it this frame, and `runner.On<Hit>(hit => ...)` hears an event as the game's local handlers do; `runner.On<Hit>((hit, heard) => ...)` also has its tick, whether it's verified and the GameObject it was sent to. Reading a struct every frame makes nothing new for the garbage collector: its lists are the ones the last read filled, so copy what should outlast the frame. Add Component > Tide offers a component for each of your component structs, as for a `.tide` file's, to put on a prefab or in a scene and set in the inspector.
 
+A script writes this machine's state through the same structs. `entity.Set(value)` writes the `[Local]` fields of the entity's component, and `runner.Set(value)` a `[Local]` singleton whole, or a match singleton's `[Local]` fields:
+
+```csharp
+var ball = entity.Get<Ball>();
+ball.shade = 0.5f;                       // [Local] public float shade;
+entity.Set(ball);
+runner.Set(new Skin { face = myTexture2D }); // [Local] public struct Skin : ISingleton { public Texture face; }
+```
+
+The match is everyone's, so its fields change through a command alone: a match field you give another value than the match has is left as it is, and the Console says which and to write a `[Command]` instead (`Set` returns false). What you write is seen by Tide's views from the next frame, as this frame's views ran before your `Update`, and by `Get` at once. A `Texture` field takes one of Unity's textures, which Tide's views draw as any texture, and reads back as it (`(UnityEngine.Texture)skin.face`); one holding none leaves what Tide's code put there. Writing every frame makes nothing new for the garbage collector. A struct of your own C# writes its plain fields (numbers, vectors, entities, enums, its structs' and Textures); a `.tide` file's writes text, lists, maps, sets, grids and `T?` too.
+
 What a `.tide` file or a package declares is a struct of `Tide.Game` in C#, with Tide's fields: `ref Tide.Game.Glow glow` in a system, `Spawn(new Tide.Game.Box3D.Body { position = new float3(0, 10, 0) }, new Tide.Game.Box3D.Sphere())`, and `entity.Get<Tide.Game.Box3D.Body>()` in a script. `using Box3D = Tide.Game.Box3D;` makes it `Box3D.Body`, as Tide writes it. A script reads its local fields, its grids' cells and a local singleton the same way. Unity's own side of each type (the component Add Component offers, and the classes `runner.Send` takes) is in `Tide.Authoring`.
 
 A package's functions are statics of a class named like its namespace: with `using Tide.Game.Particles;`, which is Tide's `using Particles;`, `Particles.Burst(ref emitter, 70, Spark)` calls the package's `Particles.Burst`, and `Emitter`, `Particle` and the package's other types are named alone. Where a function takes a function that changes its arguments (Tide's `Func<mut Particle, mut Random, void>`), C# has a delegate for it, and a method or a lambda with `ref` parameters fits it: `(ref Particle particle, ref Random random) => SparkAt(ref particle, ref random, position)`.

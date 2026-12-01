@@ -27,13 +27,28 @@ namespace Balls
         [Default(20f)] public float radius;
     }
 
-    public struct Ball : IComponent { }
+    // A ball's: how this machine shades it, which a script sets (Painter: TideEntity.Set) and DrawBalls draws and copies
+    public struct Ball : IComponent
+    {
+        [Local] public float shade;
+        [Local] public float drawn;
+    }
 
-    // A player's: the last ball it tossed
+    // A player's: the last ball it tossed, and how often this machine's script looked at it (Painter)
     public struct Thrower : IComponent
     {
         public Entity last;
         public int tossed;
+        [Local] public int glances;
+    }
+
+    // This machine's: one of Unity's textures, which a script hands over (Painter: TideRunner.Set), and its size as
+    // Tide's view reads it, drawing it
+    [Local]
+    public struct Skin : ISingleton
+    {
+        public Texture face;
+        public int2 seen;
     }
 
     public struct Bounces : ISingleton
@@ -114,9 +129,20 @@ namespace Balls
             body.position += by * 10;
         }
 
-        [View, With(typeof(Ball))]
-        static void DrawBalls(in Body body) =>
-            Draw.Circle(body.position, body.radius, Color.red);
+        // Bigger as a script shades it, which it keeps as drawn
+        [View]
+        static void DrawBalls(in Body body, ref Ball ball)
+        {
+            ball.drawn = ball.shade;
+            Draw.Circle(body.position, body.radius * (1 + ball.shade), Color.red);
+        }
+
+        [View]
+        static void Skinning(ref Skin skin)
+        {
+            skin.seen = skin.face.size;
+            if (skin.seen.x > 0) Draw.Sprite(skin.face, new float2(0, 0), new float2(32, 32));
+        }
 
         [View]
         static void DrawPlayers(in Body body, in Owner owner, in Session session)

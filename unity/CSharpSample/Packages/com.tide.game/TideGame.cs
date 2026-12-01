@@ -5,7 +5,7 @@ namespace Tide.Game
     // What this game's C# was made from: a view packet of another build isn't read by it.
     public static class TideGameSchema
     {
-        public const string Hash = "F03B7413D16F4FEA";
+        public const string Hash = "660918DB7FCE4BAD";
         public const string Game = "";
         public const int TickRate = 0;
         public static readonly string[] Scenes = {  };
@@ -94,9 +94,9 @@ namespace Tide.Game
             global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.WheelJoint>("Box3D.WheelJoint", global::Tide.Authoring.TideGameData.Read48);
             global::Tide.Unity.TideTypes.Data<global::Tide.Game.Glow>("Glow", global::Tide.Authoring.TideGameData.Read49);
             global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Physics>("Box3D.Physics", global::Tide.Authoring.TideGameData.Read60);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Touched>("Box3D.Touched", global::Tide.Authoring.TideGameData.Read69);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Parted>("Box3D.Parted", global::Tide.Authoring.TideGameData.Read70);
-            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Hit>("Box3D.Hit", global::Tide.Authoring.TideGameData.Read71);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Touched>("Box3D.Touched", global::Tide.Authoring.TideGameData.Read72);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Parted>("Box3D.Parted", global::Tide.Authoring.TideGameData.Read73);
+            global::Tide.Unity.TideTypes.Data<global::Tide.Game.Box3D.Hit>("Box3D.Hit", global::Tide.Authoring.TideGameData.Read74);
         }
     }
 }
@@ -1830,6 +1830,38 @@ namespace Tide.Authoring.UnityEngine
 }
 namespace Tide.Authoring.Balls
 {
+    // Tide's struct Balls.Skin, as Unity code has it
+    [global::System.Serializable]
+    public unsafe partial struct Skin
+    {
+        public global::UnityEngine.Vector2Int seen;
+
+        public static Skin From(Value v, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, Skin had = default)
+        {
+            var s = had;
+            s.seen = v.seen;
+            return s;
+        }
+
+        public Value Pack(global::Tide.Unity.TideCommandWriter writer)
+        {
+            var v = new Value();
+            v.seen = seen;
+            return v;
+        }
+
+        // Tide's struct Balls.Skin, as the game's C lays it out
+        [global::Tide.Unity.TideType("Balls.Skin")]
+        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 56)]
+        public unsafe partial struct Value
+        {
+            [global::System.Runtime.InteropServices.FieldOffset(0)] public fixed byte face[48]; // Texture: its bytes
+            [global::System.Runtime.InteropServices.FieldOffset(48)] public global::UnityEngine.Vector2Int seen;
+        }
+    }
+}
+namespace Tide.Authoring.Balls
+{
     // Tide's singleton Balls.Bounces, as Tide's views see it this frame: TideRunner.Get (TideSingleton)
     public sealed partial class Bounces : global::Tide.Unity.TideSingleton
     {
@@ -1885,6 +1917,27 @@ namespace Tide.Authoring
         [global::System.Runtime.InteropServices.FieldOffset(52)] public int seq13;
         [global::System.Runtime.InteropServices.FieldOffset(56)] public int seq14;
         [global::System.Runtime.InteropServices.FieldOffset(60)] public int seq15;
+    }
+}
+namespace Tide.Authoring.Balls
+{
+    // Tide's local Balls.Ball's local fields
+    [global::Tide.Unity.TideType("Balls.Ball", true)]
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 8)]
+    public unsafe partial struct BallLocal
+    {
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public float shade;
+        [global::System.Runtime.InteropServices.FieldOffset(4)] public float drawn;
+    }
+}
+namespace Tide.Authoring.Balls
+{
+    // Tide's local Balls.Thrower's local fields
+    [global::Tide.Unity.TideType("Balls.Thrower", true)]
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 4)]
+    public unsafe partial struct ThrowerLocal
+    {
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public int glances;
     }
 }
 namespace Tide.Authoring.Balls

@@ -1725,6 +1725,270 @@ TIDE_TEST(embed_containers)
     tide_embed_destroy(e);
 }
 
+// A value for tide_embed_local_value as the other program writes one: its bytes, then what follows them (a count, its
+// {offset, length} entries, their bytes), each entry's handle its place + 1
+typedef struct given_value {
+    uint8_t held[8192];
+    uint32_t held_size;
+    uint32_t entries[64][2];
+    uint32_t count;
+} given_value;
+
+static uint32_t given_entry(given_value *g, const void *bytes, const uint32_t size)
+{
+    TIDE_CHECK(g->count < 64u && g->held_size + size <= sizeof g->held);
+    if (g->count >= 64u || g->held_size + size > sizeof g->held) return 0u;
+    memcpy(g->held + g->held_size, bytes, size);
+    g->entries[g->count][0] = g->held_size;
+    g->entries[g->count][1] = size;
+    g->held_size += size;
+    return ++g->count;
+}
+
+static uint32_t given_text(given_value *g, const char *text)
+{
+    return given_entry(g, text, (uint32_t)strlen(text));
+}
+
+// `value` (`size` bytes) and what follows it into `out`: the whole size
+static uint32_t given_bytes(const given_value *g, const void *value, const uint32_t size, uint8_t *out)
+{
+    memcpy(out, value, size);
+    memcpy(out + size, &g->count, 4);
+    memcpy(out + size + 4u, g->entries, (size_t)g->count * 8u);
+    memcpy(out + size + 4u + g->count * 8u, g->held, g->held_size);
+    return size + 4u + g->count * 8u + g->held_size;
+}
+
+// The text a packet's handle names, compared with `text`
+static bool packet_text(const uint8_t *p, const uint32_t size, const tide_handle handle, const char *text)
+{
+    uint32_t length = 0;
+    const uint8_t *at = strings_entry(p, size, handle, &length);
+    return at && length == strlen(text) && memcmp(at, text, length) == 0;
+}
+
+// The other program writes local state as local code would (tide_embed_local_value): a local singleton of the game's
+// whole, its text, lists of text and of structs, a map, a set, a grid in chunks of another size and of its own, T?
+// fields, a nested struct and an array, which the next frame's views see (Desking doubles the count) and the packet
+// has; text it leaves (TIDE_EMBED_KEEP) as it was, a Texture as it was whatever it's given, a bool or a char that's
+// no value its zero; a component's local fields by its entity; and everything refused leaves everything as it was.
+TIDE_TEST(embed_local_values_are_written)
+{
+    char *argv[] = {program};
+    tide_embed *e = start(1, argv);
+    TIDE_REQUIRE(e != NULL);
+    frames(e, 10, NULL);
+    const int32_t desk_type = type_named("Desk");
+    TIDE_REQUIRE(desk_type >= 0);
+    const uint64_t hash = tide_game_api.hash;
+
+    given_value g = {0};
+    Desk d;
+    memset(&d, 0, sizeof d);
+    d.count = 21;
+    d.title.at = 0xFFFFFFFFu; // Left as it is: "desk"
+    tide_text words[2] = {{given_text(&g, "alpha")}, {given_text(&g, "beta")}};
+    d.words.at = given_entry(&g, words, sizeof words);
+    Note note;
+    memset(&note, 0, sizeof note);
+    note.text.at = given_text(&g, "a note");
+    note.at = 4;
+    d.notes.at = given_entry(&g, &note, sizeof note);
+    uint8_t scores[8u + 2u * sizeof(tide_text) + 8u] = {0};
+    const uint32_t two = 2u;
+    memcpy(scores, &two, 4);
+    tide_text keys[2] = {{given_text(&g, "a")}, {given_text(&g, "bb")}};
+    memcpy(scores + 8u, keys, sizeof keys);
+    const int32_t score_values[2] = {1, 2};
+    memcpy(scores + 8u + sizeof keys, score_values, sizeof score_values);
+    const uint32_t scores_handle = given_entry(&g, scores, sizeof scores);
+    memcpy(&d.scores, &scores_handle, 4);
+    uint8_t ids[16] = {0};
+    const int32_t id_values[2] = {3, 5};
+    memcpy(ids, &two, 4);
+    memcpy(ids + 8u, id_values, sizeof id_values);
+    const uint32_t ids_handle = given_entry(&g, ids, sizeof ids);
+    memcpy(&d.ids, &ids_handle, 4);
+    // A grid in chunks of 2 by 2, which isn't the game's: its one chunk at (2, 3) has cells (4, 6) and (5, 7)
+    uint8_t cells[48 + 16 + 8] = {0};
+    const int32_t head[12] = {2, 1, 1, 1, 0, 10, 10, 0, 1, 0, 0, 0};
+    memcpy(cells, head, sizeof head);
+    const int32_t place[3] = {2, 3, 0};
+    memcpy(cells + 48, place, sizeof place);
+    cells[48 + 16 + 0] = 1;
+    cells[48 + 16 + 3] = 9;
+    d.cells.at = given_entry(&g, cells, sizeof cells);
+    const uint8_t seven = 7;
+    memcpy(&d.on, &seven, 1); // No bool's: false
+    d.letter = 0xD800;        // Half a UTF-16 pair: no character
+    d.best.ok = true;
+    d.best.value = 5;
+    d.maybe.ok = true;
+    d.maybe.value.at = given_text(&g, "maybe");
+    d.pinned.text.at = given_text(&g, "pin");
+    d.pinned.at = 8;
+    d.row.at[0] = 1;
+    d.row.at[1] = 2;
+    d.row.at[2] = 3;
+    memset(&d.face, 0xAB, sizeof d.face); // Whatever it's given, a Texture keeps what it has
+    static uint8_t bytes[16384];
+    const uint32_t size = given_bytes(&g, &d, sizeof d, bytes);
+    TIDE_CHECK(tide_embed_local_value(e, (uint32_t)desk_type, 0, 0, bytes, size));
+    frames(e, 1, NULL);
+
+    uint32_t psize = 0, count = 0, length = 0;
+    const uint8_t *p = tide_embed_view(e, &psize);
+    const uint8_t *at = section(p, psize, TIDE_PACKET_SINGLETON, desk_type, &count, NULL);
+    TIDE_REQUIRE(at != NULL && count == 1u);
+    Desk read;
+    memcpy(&read, at, sizeof read);
+    TIDE_CHECK(read.count == 21 && read.copied == 42); // The view saw it, the frame after
+    TIDE_CHECK(packet_text(p, psize, read.title.at, "desk"));
+    const uint8_t *list = strings_entry(p, psize, read.words.at, &length);
+    TIDE_REQUIRE(list && length == 2u * sizeof(tide_text));
+    tide_text word[2];
+    memcpy(word, list, sizeof word);
+    TIDE_CHECK(packet_text(p, psize, word[0].at, "alpha") && packet_text(p, psize, word[1].at, "beta"));
+    list = strings_entry(p, psize, read.notes.at, &length);
+    TIDE_REQUIRE(list && length == sizeof(Note));
+    Note note_read;
+    memcpy(&note_read, list, sizeof note_read);
+    TIDE_CHECK(note_read.at == 4 && packet_text(p, psize, note_read.text.at, "a note"));
+    uint32_t handle;
+    memcpy(&handle, &read.scores, sizeof handle);
+    const uint8_t *map = strings_entry(p, psize, handle, &length);
+    TIDE_REQUIRE(map && length == sizeof scores && u32_at(map, 0) == 2u);
+    tide_text key[2];
+    memcpy(key, map + 8u, sizeof key);
+    TIDE_CHECK(packet_text(p, psize, key[0].at, "a") && packet_text(p, psize, key[1].at, "bb"));
+    TIDE_CHECK(u32_at(map, 8u + sizeof key) == 1u && u32_at(map, 12u + sizeof key) == 2u);
+    memcpy(&handle, &read.ids, sizeof handle);
+    const uint8_t *set = strings_entry(p, psize, handle, &length);
+    TIDE_CHECK(set && length == 16u && u32_at(set, 0) == 2u && u32_at(set, 8) == 3u && u32_at(set, 12) == 5u);
+    // The grid, as the game keeps it: its size, and the two cells in the one chunk of its own they're in
+    const uint8_t *grid = strings_entry(p, psize, read.cells.at, &length);
+    TIDE_REQUIRE(grid && length >= 48u + 16u);
+    TIDE_CHECK(u32_at(grid, 20) == 10u && u32_at(grid, 24) == 10u && u32_at(grid, 32) == 1u);
+    const uint32_t sx = u32_at(grid, 8), sy = u32_at(grid, 12);
+    TIDE_CHECK(sx >= 3u && sy >= 3u); // Chunks of the game's own, which hold both cells
+    TIDE_CHECK(grid[48u + 16u + (4u | 6u << sx)] == 1u && grid[48u + 16u + (5u | 7u << sx)] == 9u);
+    uint8_t on;
+    memcpy(&on, &read.on, 1);
+    TIDE_CHECK(on == 0u && read.letter == 0);
+    TIDE_CHECK(read.best.ok && read.best.value == 5);
+    TIDE_CHECK(read.maybe.ok && packet_text(p, psize, read.maybe.value.at, "maybe"));
+    TIDE_CHECK(read.pinned.at == 8 && packet_text(p, psize, read.pinned.text.at, "pin"));
+    TIDE_CHECK(read.row.at[0] == 1 && read.row.at[1] == 2 && read.row.at[2] == 3);
+    tide_texture_ref none;
+    memset(&none, 0, sizeof none);
+    TIDE_CHECK(memcmp(&read.face, &none, sizeof none) == 0);
+    TIDE_CHECK(tide_game_api.hash == hash);
+    // The local singleton's Texture takes the other program's image as a local part's does, and a write of the rest
+    // after it leaves it
+    const uint32_t face_at = (uint32_t)offsetof(Desk, face);
+    TIDE_CHECK(!tide_embed_local_texture(e, (uint32_t)desk_type, face_at, 1, 1, 7, 64, 32, 0, 0)); // A singleton's: no entity
+    TIDE_CHECK(!tide_embed_local_texture(e, (uint32_t)desk_type, (uint32_t)offsetof(Desk, count), 0, 0, 7, 64, 32, 0, 0));
+    TIDE_CHECK(tide_embed_local_texture(e, (uint32_t)desk_type, face_at, 0, 0, 7, 64, 32, 0, 0));
+    TIDE_CHECK(tide_embed_local_value(e, (uint32_t)desk_type, 0, 0, bytes, size));
+    frames(e, 2, NULL);
+    p = tide_embed_view(e, &psize);
+    at = section(p, psize, TIDE_PACKET_SINGLETON, desk_type, &count, NULL);
+    TIDE_REQUIRE(at != NULL);
+    memcpy(&read, at, sizeof read);
+    TIDE_CHECK(read.seen.x == 64 && read.seen.y == 32 && read.count == 21);
+
+    // Refused, each leaving all of it as it was: text that isn't UTF-8, a handle past what follows, too few bytes, a
+    // type that's no local state, a grid that isn't one, and a component's local fields with no entity
+    given_value bad = {0};
+    Desk wrong = d;
+    wrong.count = 99;
+    wrong.title.at = given_text(&bad, "\xC3");
+    wrong.words.at = 0;
+    wrong.notes.at = 0;
+    memset(&wrong.scores, 0, sizeof wrong.scores);
+    memset(&wrong.ids, 0, sizeof wrong.ids);
+    wrong.cells.at = 0;
+    wrong.maybe.ok = false;
+    wrong.maybe.value.at = 0;
+    wrong.pinned.text.at = 0;
+    uint32_t n = given_bytes(&bad, &wrong, sizeof wrong, bytes);
+    TIDE_CHECK(!tide_embed_local_value(e, (uint32_t)desk_type, 0, 0, bytes, n));
+    wrong.title.at = 7u;
+    n = given_bytes(&bad, &wrong, sizeof wrong, bytes);
+    TIDE_CHECK(!tide_embed_local_value(e, (uint32_t)desk_type, 0, 0, bytes, n));
+    TIDE_CHECK(!tide_embed_local_value(e, (uint32_t)desk_type, 0, 0, bytes, (uint32_t)sizeof wrong - 1u));
+    TIDE_CHECK(!tide_embed_local_value(e, (uint32_t)type_named("Counter"), 0, 0, bytes, n));
+    TIDE_CHECK(!tide_embed_local_value(e, 1000000u, 0, 0, bytes, n));
+    wrong.title.at = 0;
+    const int32_t bad_head[12] = {3, 1, 1, 1, 0, 10, 10, 0, 1, 0, 0, 0}; // A Grid3's, for a Grid2
+    uint8_t bad_cells[48 + 16 + 8] = {0};
+    memcpy(bad_cells, bad_head, sizeof bad_head);
+    given_value bad_grid = {0};
+    wrong.cells.at = given_entry(&bad_grid, bad_cells, sizeof bad_cells);
+    n = given_bytes(&bad_grid, &wrong, sizeof wrong, bytes);
+    TIDE_CHECK(!tide_embed_local_value(e, (uint32_t)desk_type, 0, 0, bytes, n));
+    frames(e, 1, NULL);
+    p = tide_embed_view(e, &psize);
+    at = section(p, psize, TIDE_PACKET_SINGLETON, desk_type, &count, NULL);
+    TIDE_REQUIRE(at != NULL);
+    memcpy(&read, at, sizeof read);
+    TIDE_CHECK(read.count == 21 && packet_text(p, psize, read.title.at, "desk") && read.pinned.at == 8);
+
+    // A grid in the game's own chunks, copied whole: the cell (1, 2) of the chunk at the start
+    const uint32_t chunk_bytes = 1u << (sx + sy);
+    static uint8_t own[48 + 16 + 8192];
+    memset(own, 0, sizeof own);
+    const int32_t own_head[12] = {2, 1, (int32_t)sx, (int32_t)sy, 0, 0, 0, 0, 1, 0, 0, 0};
+    memcpy(own, own_head, sizeof own_head);
+    own[48 + 16 + (1u | 2u << sx)] = 7;
+    given_value whole = {0};
+    Desk again = d;
+    memset(&again, 0, sizeof again);
+    again.count = 3;
+    again.title.at = given_text(&whole, "titled");
+    again.cells.at = given_entry(&whole, own, 48u + 16u + chunk_bytes);
+    n = given_bytes(&whole, &again, sizeof again, bytes);
+    TIDE_CHECK(tide_embed_local_value(e, (uint32_t)desk_type, 0, 0, bytes, n));
+    frames(e, 1, NULL);
+    p = tide_embed_view(e, &psize);
+    at = section(p, psize, TIDE_PACKET_SINGLETON, desk_type, &count, NULL);
+    TIDE_REQUIRE(at != NULL);
+    memcpy(&read, at, sizeof read);
+    TIDE_CHECK(read.count == 3 && read.copied == 6 && packet_text(p, psize, read.title.at, "titled"));
+    TIDE_CHECK(read.words.at == 0 && !read.best.ok && !read.maybe.ok); // Empty, as given
+    grid = strings_entry(p, psize, read.cells.at, &length);
+    TIDE_REQUIRE(grid && length >= 48u + 16u + chunk_bytes);
+    TIDE_CHECK(u32_at(grid, 20) == 0u && u32_at(grid, 32) == 1u && grid[48u + 16u + (1u | 2u << sx)] == 7u);
+
+    // A component's local fields, by its entity: text and a number, the Textures and the other program's objects
+    // in it left (Faces reads the text's length)
+    const uint8_t *rows = NULL;
+    TIDE_REQUIRE(section(p, psize, TIDE_PACKET_COMPONENT, type_named("Counter"), &count, &rows) && count == 1u);
+    uint64_t entity[2];
+    memcpy(entity, p + TIDE_PACKET_HEADER + u32_at(rows, 0) * TIDE_PACKET_ENTITY, sizeof entity);
+    const int32_t locals = type_named("Counter local");
+    TIDE_REQUIRE(locals >= 0);
+    const uint32_t local_size = tide_game_layout.types[locals].size;
+    static uint8_t local_value[1024];
+    TIDE_REQUIRE(local_size <= sizeof local_value);
+    memset(local_value, 0, sizeof local_value);
+    given_value counter_given = {0};
+    const int32_t drawn = 41;
+    memcpy(local_value + local_field(locals, "drawn"), &drawn, sizeof drawn);
+    const uint64_t given_note = given_text(&counter_given, "given");
+    memcpy(local_value + local_field(locals, "note"), &given_note, sizeof given_note);
+    memset(local_value + local_field(locals, "face"), 0xCD, sizeof(tide_texture_ref));
+    n = given_bytes(&counter_given, local_value, local_size, bytes);
+    TIDE_CHECK(!tide_embed_local_value(e, (uint32_t)locals, 0, 0, bytes, n)); // No entity
+    TIDE_CHECK(tide_embed_local_value(e, (uint32_t)locals, entity[0], entity[1], bytes, n));
+    frames(e, 1, NULL);
+    TIDE_CHECK(faced_note == 5 && faced_face.x == 0);
+    TIDE_CHECK(tide_game_api.hash == hash);
+    tide_embed_destroy(e);
+    TIDE_CHECK(!tide_embed_local_value(e, (uint32_t)desk_type, 0, 0, bytes, size)); // No embed
+}
+
 // Whether what tide_embed_log gives now has a record of `kind` whose text holds `part`: its records are walked
 // as the other program walks them.
 static bool said(const uint32_t kind, const char *part)

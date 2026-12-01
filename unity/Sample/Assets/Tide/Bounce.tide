@@ -140,6 +140,51 @@ component Ball
     local UnityEngine.Mesh badge;
     local UnityEngine.Material badgeLook;
     local UnityEngine.AudioClip chime;
+    // What a script writes of it (WriteTests: TideEntity.Set), which Noted counts
+    local string note;
+    local List<int> steps;
+    local int? best;
+    local int noted;
+}
+
+view Noted(mut Ball ball)
+{
+    ball.noted = ball.note.length + ball.steps.count;
+}
+
+// This machine's alone, which a script writes whole (WriteTests: TideRunner.Set), every kind of value a field holds,
+// and Noting copies what Tide's views read of it: the count doubled, the texture's size
+enum Mood { Calm, Keen }
+
+struct Pin
+{
+    string label;
+    int at;
+}
+
+local singleton Notes
+{
+    int count;
+    string title = "notes";
+    List<string> lines;
+    List<Pin> pins;
+    Map<string, int> scores;
+    Set<int> ids;
+    Grid2<byte> cells;
+    float3 at;
+    Mood mood;
+    Entity ball;
+    Pin pinned;
+    int? best;
+    Texture face;
+    int copied;
+    int2 faceSize;
+}
+
+view Noting(mut Notes notes)
+{
+    notes.copied = notes.count * 2;
+    notes.faceSize = notes.face.size;
 }
 
 // A ball hitting the floor: C# hears it as local handlers do (TideRunner.On, OnVerified, the ball's TideEntity.On)

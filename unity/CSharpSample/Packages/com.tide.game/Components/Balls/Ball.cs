@@ -8,11 +8,19 @@ namespace Tide.Authoring.Balls
     [global::UnityEngine.Icon(global::Tide.Unity.TideIcon.Component)]
     public sealed partial class Ball : global::Tide.Unity.TideComponent
     {
+        [global::System.NonSerialized] public float shade;
+        [global::System.NonSerialized] public float drawn;
 
         public override string TideName => "Balls.Ball";
 
         protected override unsafe void ReadLive(byte* values, byte* locals, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner)
         {
+            if (locals != null)
+            {
+                var l = *(global::Tide.Authoring.Balls.BallLocal*)locals;
+                shade = l.shade;
+                drawn = l.drawn;
+            }
         }
 
         // Tide's component Balls.Ball, as the game's C lays it out

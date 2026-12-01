@@ -904,6 +904,19 @@ namespace Tide.Authoring
             return into;
         }
 
+        internal static void Put6(in global::Tide.Game.Box3D.QueryFilter value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(long*)(into + 0) = value.category;
+            *(long*)(into + 8) = value.mask;
+        }
+
+        internal static bool Same6(in global::Tide.Game.Box3D.QueryFilter a, in global::Tide.Game.Box3D.QueryFilter b)
+        {
+            if (!(a.category.Equals(b.category))) return false;
+            if (!(a.mask.Equals(b.mask))) return false;
+            return true;
+        }
+
         internal static global::Tide.Game.Box3D.RayHit Read7(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.RayHit had)
         {
             var v = (global::Tide.Authoring.Box3D.RayHit.Value*)bytes;
@@ -916,6 +929,25 @@ namespace Tide.Authoring
             return into;
         }
 
+        internal static void Put7(in global::Tide.Game.Box3D.RayHit value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(global::Tide.Unity.TideEntityId*)(into + 0) = new global::Tide.Unity.TideEntityId { birth = value.entity.birth, lineage = value.entity.lineage };
+            *(global::Tide.Unity.TideEntityId*)(into + 16) = new global::Tide.Unity.TideEntityId { birth = value.part.birth, lineage = value.part.lineage };
+            *(global::UnityEngine.Vector3*)(into + 32) = global::Tide.Unity.TideConvert.Bits<global::Unity.Mathematics.float3, global::UnityEngine.Vector3>(value.point);
+            *(global::UnityEngine.Vector3*)(into + 44) = global::Tide.Unity.TideConvert.Bits<global::Unity.Mathematics.float3, global::UnityEngine.Vector3>(value.normal);
+            *(float*)(into + 56) = value.fraction;
+        }
+
+        internal static bool Same7(in global::Tide.Game.Box3D.RayHit a, in global::Tide.Game.Box3D.RayHit b)
+        {
+            if (!(a.entity == b.entity)) return false;
+            if (!(a.part == b.part)) return false;
+            if (!(a.point.Equals(b.point))) return false;
+            if (!(a.normal.Equals(b.normal))) return false;
+            if (!(a.fraction.Equals(b.fraction))) return false;
+            return true;
+        }
+
         internal static global::Tide.Game.Box3D.ShapeRecord Read8(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.ShapeRecord had)
         {
             var v = (global::Tide.Authoring.Box3D.ShapeRecord.Value*)bytes;
@@ -926,6 +958,25 @@ namespace Tide.Authoring
             into.source = global::Tide.Unity.TideRead.List<byte, byte>(packet, runner, v->source.handle, (e0, p0, r0) => e0, into.source);
             into.kind = v->kind;
             return into;
+        }
+
+        internal static void Put8(in global::Tide.Game.Box3D.ShapeRecord value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(global::Tide.Unity.TideEntityId*)(into + 0) = new global::Tide.Unity.TideEntityId { birth = value.owner.birth, lineage = value.owner.lineage };
+            *(long*)(into + 16) = value.body;
+            *(long*)(into + 24) = value.shape;
+            *(global::Tide.Unity.TideList*)(into + 32) = writer.List<byte>(value.source);
+            *(int*)(into + 40) = value.kind;
+        }
+
+        internal static bool Same8(in global::Tide.Game.Box3D.ShapeRecord a, in global::Tide.Game.Box3D.ShapeRecord b)
+        {
+            if (!(a.owner == b.owner)) return false;
+            if (!(a.body.Equals(b.body))) return false;
+            if (!(a.shape.Equals(b.shape))) return false;
+            if (!(global::Tide.Unity.TideSame.List(a.source, b.source, (x0, y0) => x0.Equals(y0)))) return false;
+            if (!(a.kind.Equals(b.kind))) return false;
+            return true;
         }
 
         internal static global::Tide.Game.Box3D.ShapeSlots Read9(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.ShapeSlots had)
@@ -941,6 +992,27 @@ namespace Tide.Authoring
             return into;
         }
 
+        internal static void Put9(in global::Tide.Game.Box3D.ShapeSlots value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(int*)(into + 0) = value.box;
+            *(int*)(into + 4) = value.sphere;
+            *(int*)(into + 8) = value.capsule;
+            *(int*)(into + 12) = value.mesh;
+            *(int*)(into + 16) = value.hull;
+            *(int*)(into + 20) = value.heightField;
+        }
+
+        internal static bool Same9(in global::Tide.Game.Box3D.ShapeSlots a, in global::Tide.Game.Box3D.ShapeSlots b)
+        {
+            if (!(a.box.Equals(b.box))) return false;
+            if (!(a.sphere.Equals(b.sphere))) return false;
+            if (!(a.capsule.Equals(b.capsule))) return false;
+            if (!(a.mesh.Equals(b.mesh))) return false;
+            if (!(a.hull.Equals(b.hull))) return false;
+            if (!(a.heightField.Equals(b.heightField))) return false;
+            return true;
+        }
+
         internal static global::Tide.Game.Box3D.ShapeChange Read10(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.ShapeChange had)
         {
             var v = (global::Tide.Authoring.Box3D.ShapeChange.Value*)bytes;
@@ -952,6 +1024,27 @@ namespace Tide.Authoring
             into.kind = v->kind;
             into.sensor = v->sensor;
             return into;
+        }
+
+        internal static void Put10(in global::Tide.Game.Box3D.ShapeChange value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(global::Tide.Unity.TideEntityId*)(into + 0) = new global::Tide.Unity.TideEntityId { birth = value.owner.birth, lineage = value.owner.lineage };
+            *(long*)(into + 16) = value.body;
+            *(long*)(into + 24) = value.before;
+            *(long*)(into + 32) = value.after;
+            *(int*)(into + 40) = value.kind;
+            *(bool*)(into + 44) = value.sensor;
+        }
+
+        internal static bool Same10(in global::Tide.Game.Box3D.ShapeChange a, in global::Tide.Game.Box3D.ShapeChange b)
+        {
+            if (!(a.owner == b.owner)) return false;
+            if (!(a.body.Equals(b.body))) return false;
+            if (!(a.before.Equals(b.before))) return false;
+            if (!(a.after.Equals(b.after))) return false;
+            if (!(a.kind.Equals(b.kind))) return false;
+            if (!(a.sensor.Equals(b.sensor))) return false;
+            return true;
         }
 
         internal static global::Tide.Game.Box3D.Contact Read11(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.Contact had)
@@ -966,6 +1059,25 @@ namespace Tide.Authoring
             return into;
         }
 
+        internal static void Put11(in global::Tide.Game.Box3D.Contact value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(long*)(into + 0) = value.a;
+            *(long*)(into + 8) = value.b;
+            *(long*)(into + 16) = value.shapeA;
+            *(long*)(into + 24) = value.shapeB;
+            *(bool*)(into + 32) = value.began;
+        }
+
+        internal static bool Same11(in global::Tide.Game.Box3D.Contact a, in global::Tide.Game.Box3D.Contact b)
+        {
+            if (!(a.a.Equals(b.a))) return false;
+            if (!(a.b.Equals(b.b))) return false;
+            if (!(a.shapeA.Equals(b.shapeA))) return false;
+            if (!(a.shapeB.Equals(b.shapeB))) return false;
+            if (!(a.began.Equals(b.began))) return false;
+            return true;
+        }
+
         internal static global::Tide.Game.Box3D.Strike Read12(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.Strike had)
         {
             var v = (global::Tide.Authoring.Box3D.Strike.Value*)bytes;
@@ -976,6 +1088,25 @@ namespace Tide.Authoring
             into.normal = global::Tide.Unity.TideConvert.Bits<global::UnityEngine.Vector3, global::Unity.Mathematics.float3>(v->normal);
             into.speed = v->speed;
             return into;
+        }
+
+        internal static void Put12(in global::Tide.Game.Box3D.Strike value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(long*)(into + 0) = value.a;
+            *(long*)(into + 8) = value.b;
+            *(global::UnityEngine.Vector3*)(into + 16) = global::Tide.Unity.TideConvert.Bits<global::Unity.Mathematics.float3, global::UnityEngine.Vector3>(value.point);
+            *(global::UnityEngine.Vector3*)(into + 28) = global::Tide.Unity.TideConvert.Bits<global::Unity.Mathematics.float3, global::UnityEngine.Vector3>(value.normal);
+            *(float*)(into + 40) = value.speed;
+        }
+
+        internal static bool Same12(in global::Tide.Game.Box3D.Strike a, in global::Tide.Game.Box3D.Strike b)
+        {
+            if (!(a.a.Equals(b.a))) return false;
+            if (!(a.b.Equals(b.b))) return false;
+            if (!(a.point.Equals(b.point))) return false;
+            if (!(a.normal.Equals(b.normal))) return false;
+            if (!(a.speed.Equals(b.speed))) return false;
+            return true;
         }
 
         internal static global::Tide.Game.Box3D.Found Read13(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.Found had)
@@ -990,6 +1121,25 @@ namespace Tide.Authoring
             return into;
         }
 
+        internal static void Put13(in global::Tide.Game.Box3D.Found value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(long*)(into + 0) = value.body;
+            *(long*)(into + 8) = value.shape;
+            *(global::UnityEngine.Vector3*)(into + 16) = global::Tide.Unity.TideConvert.Bits<global::Unity.Mathematics.float3, global::UnityEngine.Vector3>(value.point);
+            *(global::UnityEngine.Vector3*)(into + 28) = global::Tide.Unity.TideConvert.Bits<global::Unity.Mathematics.float3, global::UnityEngine.Vector3>(value.normal);
+            *(float*)(into + 40) = value.fraction;
+        }
+
+        internal static bool Same13(in global::Tide.Game.Box3D.Found a, in global::Tide.Game.Box3D.Found b)
+        {
+            if (!(a.body.Equals(b.body))) return false;
+            if (!(a.shape.Equals(b.shape))) return false;
+            if (!(a.point.Equals(b.point))) return false;
+            if (!(a.normal.Equals(b.normal))) return false;
+            if (!(a.fraction.Equals(b.fraction))) return false;
+            return true;
+        }
+
         internal static global::Tide.Game.Box3D.Sensors Read14(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.Sensors had)
         {
             var v = (global::Tide.Authoring.Box3D.Sensors.Value*)bytes;
@@ -1001,6 +1151,23 @@ namespace Tide.Authoring
             return into;
         }
 
+        internal static void Put14(in global::Tide.Game.Box3D.Sensors value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(long*)(into + 0) = value.box;
+            *(long*)(into + 8) = value.sphere;
+            *(long*)(into + 16) = value.capsule;
+            *(long*)(into + 24) = value.hull;
+        }
+
+        internal static bool Same14(in global::Tide.Game.Box3D.Sensors a, in global::Tide.Game.Box3D.Sensors b)
+        {
+            if (!(a.box.Equals(b.box))) return false;
+            if (!(a.sphere.Equals(b.sphere))) return false;
+            if (!(a.capsule.Equals(b.capsule))) return false;
+            if (!(a.hull.Equals(b.hull))) return false;
+            return true;
+        }
+
         internal static global::Tide.Game.Box3D.Copy Read15(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.Copy had)
         {
             var v = (global::Tide.Authoring.Box3D.Copy.Value*)bytes;
@@ -1008,6 +1175,19 @@ namespace Tide.Authoring
             into.body = v->body;
             into.tick = v->tick;
             return into;
+        }
+
+        internal static void Put15(in global::Tide.Game.Box3D.Copy value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(long*)(into + 0) = value.body;
+            *(int*)(into + 8) = value.tick;
+        }
+
+        internal static bool Same15(in global::Tide.Game.Box3D.Copy a, in global::Tide.Game.Box3D.Copy b)
+        {
+            if (!(a.body.Equals(b.body))) return false;
+            if (!(a.tick.Equals(b.tick))) return false;
+            return true;
         }
 
         internal static global::Tide.Game.Box3D.CopyPart Read16(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.CopyPart had)
@@ -1020,6 +1200,21 @@ namespace Tide.Authoring
             return into;
         }
 
+        internal static void Put16(in global::Tide.Game.Box3D.CopyPart value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(global::Tide.Unity.TideEntityId*)(into + 0) = new global::Tide.Unity.TideEntityId { birth = value.of.birth, lineage = value.of.lineage };
+            *(long*)(into + 16) = value.body;
+            *(int*)(into + 24) = value.tick;
+        }
+
+        internal static bool Same16(in global::Tide.Game.Box3D.CopyPart a, in global::Tide.Game.Box3D.CopyPart b)
+        {
+            if (!(a.of == b.of)) return false;
+            if (!(a.body.Equals(b.body))) return false;
+            if (!(a.tick.Equals(b.tick))) return false;
+            return true;
+        }
+
         internal static global::Tide.Game.Box3D.Span Read17(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.Span had)
         {
             var v = (global::Tide.Authoring.Box3D.Span.Value*)bytes;
@@ -1027,6 +1222,19 @@ namespace Tide.Authoring
             into.lo = global::Tide.Unity.TideConvert.Bits<global::UnityEngine.Vector3, global::Unity.Mathematics.float3>(v->lo);
             into.hi = global::Tide.Unity.TideConvert.Bits<global::UnityEngine.Vector3, global::Unity.Mathematics.float3>(v->hi);
             return into;
+        }
+
+        internal static void Put17(in global::Tide.Game.Box3D.Span value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(global::UnityEngine.Vector3*)(into + 0) = global::Tide.Unity.TideConvert.Bits<global::Unity.Mathematics.float3, global::UnityEngine.Vector3>(value.lo);
+            *(global::UnityEngine.Vector3*)(into + 12) = global::Tide.Unity.TideConvert.Bits<global::Unity.Mathematics.float3, global::UnityEngine.Vector3>(value.hi);
+        }
+
+        internal static bool Same17(in global::Tide.Game.Box3D.Span a, in global::Tide.Game.Box3D.Span b)
+        {
+            if (!(a.lo.Equals(b.lo))) return false;
+            if (!(a.hi.Equals(b.hi))) return false;
+            return true;
         }
 
         internal static global::Tide.Game.Box3D.Collider Read18(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.Collider had)
@@ -1050,6 +1258,43 @@ namespace Tide.Authoring
             return into;
         }
 
+        internal static void Put18(in global::Tide.Game.Box3D.Collider value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(long*)(into + 0) = value.body;
+            *(long*)(into + 8) = value.shape;
+            *(global::Tide.Unity.TideEntityId*)(into + 16) = new global::Tide.Unity.TideEntityId { birth = value.entity.birth, lineage = value.entity.lineage };
+            *(global::Tide.Unity.TideEntityId*)(into + 32) = new global::Tide.Unity.TideEntityId { birth = value.part.birth, lineage = value.part.lineage };
+            *(int*)(into + 48) = value.snaps;
+            *(global::UnityEngine.Vector3*)(into + 52) = global::Tide.Unity.TideConvert.Bits<global::Unity.Mathematics.float3, global::UnityEngine.Vector3>(value.position);
+            *(global::UnityEngine.Quaternion*)(into + 64) = global::Tide.Unity.TideConvert.Bits<global::Unity.Mathematics.quaternion, global::UnityEngine.Quaternion>(value.rotation);
+            writer.Array<global::Unity.Mathematics.float3, global::UnityEngine.Vector3>(value.points, (into + 80), 8, (e0, w0) => { var x0 = default(global::UnityEngine.Vector3); *(global::UnityEngine.Vector3*)(byte*)&x0 = global::Tide.Unity.TideConvert.Bits<global::Unity.Mathematics.float3, global::UnityEngine.Vector3>(e0); return x0; });
+            *(int*)(into + 176) = value.count;
+            *(float*)(into + 180) = value.radius;
+            *(bool*)(into + 184) = value.sensor;
+            *(int*)(into + 188) = value.geometry;
+            *(long*)(into + 192) = value.category;
+            *(long*)(into + 200) = value.mask;
+        }
+
+        internal static bool Same18(in global::Tide.Game.Box3D.Collider a, in global::Tide.Game.Box3D.Collider b)
+        {
+            if (!(a.body.Equals(b.body))) return false;
+            if (!(a.shape.Equals(b.shape))) return false;
+            if (!(a.entity == b.entity)) return false;
+            if (!(a.part == b.part)) return false;
+            if (!(a.snaps.Equals(b.snaps))) return false;
+            if (!(a.position.Equals(b.position))) return false;
+            if (!(a.rotation.Equals(b.rotation))) return false;
+            if (!(global::Tide.Unity.TideSame.Array(a.points, b.points, (x0, y0) => x0.Equals(y0)))) return false;
+            if (!(a.count.Equals(b.count))) return false;
+            if (!(a.radius.Equals(b.radius))) return false;
+            if (!(a.sensor.Equals(b.sensor))) return false;
+            if (!(a.geometry.Equals(b.geometry))) return false;
+            if (!(a.category.Equals(b.category))) return false;
+            if (!(a.mask.Equals(b.mask))) return false;
+            return true;
+        }
+
         internal static global::Tide.Game.Box3D.HullGeometry Read19(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.HullGeometry had)
         {
             var v = (global::Tide.Authoring.Box3D.HullGeometry.Value*)bytes;
@@ -1059,6 +1304,23 @@ namespace Tide.Authoring
             into.count = v->count;
             into.faces = v->faces;
             return into;
+        }
+
+        internal static void Put19(in global::Tide.Game.Box3D.HullGeometry value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            writer.Array<global::Unity.Mathematics.float3, global::UnityEngine.Vector3>(value.points, (into + 0), 128, (e0, w0) => { var x0 = default(global::UnityEngine.Vector3); *(global::UnityEngine.Vector3*)(byte*)&x0 = global::Tide.Unity.TideConvert.Bits<global::Unity.Mathematics.float3, global::UnityEngine.Vector3>(e0); return x0; });
+            writer.Array<global::Unity.Mathematics.float4, global::UnityEngine.Vector4>(value.planes, (into + 1536), 128, (e0, w0) => { var x0 = default(global::UnityEngine.Vector4); *(global::UnityEngine.Vector4*)(byte*)&x0 = global::Tide.Unity.TideConvert.Bits<global::Unity.Mathematics.float4, global::UnityEngine.Vector4>(e0); return x0; });
+            *(int*)(into + 3584) = value.count;
+            *(int*)(into + 3588) = value.faces;
+        }
+
+        internal static bool Same19(in global::Tide.Game.Box3D.HullGeometry a, in global::Tide.Game.Box3D.HullGeometry b)
+        {
+            if (!(global::Tide.Unity.TideSame.Array(a.points, b.points, (x0, y0) => x0.Equals(y0)))) return false;
+            if (!(global::Tide.Unity.TideSame.Array(a.planes, b.planes, (x0, y0) => x0.Equals(y0)))) return false;
+            if (!(a.count.Equals(b.count))) return false;
+            if (!(a.faces.Equals(b.faces))) return false;
+            return true;
         }
 
         internal static global::Tide.Game.Box3D.HistoryFrame Read20(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.HistoryFrame had)
@@ -1071,6 +1333,21 @@ namespace Tide.Authoring
             return into;
         }
 
+        internal static void Put20(in global::Tide.Game.Box3D.HistoryFrame value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(int*)(into + 0) = value.tick;
+            *(global::Tide.Unity.TideList*)(into + 8) = writer.List<global::Tide.Game.Box3D.Collider, global::Tide.Authoring.Box3D.Collider.Value>(value.colliders, (e0, w0) => { var x0 = default(global::Tide.Authoring.Box3D.Collider.Value); global::Tide.Authoring.TideGameData.Put18(e0, (byte*)&x0, w0); return x0; });
+            *(global::Tide.Unity.TideList*)(into + 16) = writer.List<global::Tide.Game.Box3D.HullGeometry, global::Tide.Authoring.Box3D.HullGeometry.Value>(value.hulls, (e0, w0) => { var x0 = default(global::Tide.Authoring.Box3D.HullGeometry.Value); global::Tide.Authoring.TideGameData.Put19(e0, (byte*)&x0, w0); return x0; });
+        }
+
+        internal static bool Same20(in global::Tide.Game.Box3D.HistoryFrame a, in global::Tide.Game.Box3D.HistoryFrame b)
+        {
+            if (!(a.tick.Equals(b.tick))) return false;
+            if (!(global::Tide.Unity.TideSame.List(a.colliders, b.colliders, (x0, y0) => global::Tide.Authoring.TideGameData.Same18(x0, y0)))) return false;
+            if (!(global::Tide.Unity.TideSame.List(a.hulls, b.hulls, (x0, y0) => global::Tide.Authoring.TideGameData.Same19(x0, y0)))) return false;
+            return true;
+        }
+
         internal static global::Tide.Game.Box3D.SceneBounds Read21(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.SceneBounds had)
         {
             var v = (global::Tide.Authoring.Box3D.SceneBounds.Value*)bytes;
@@ -1079,6 +1356,21 @@ namespace Tide.Authoring
             into.max = global::Tide.Unity.TideConvert.Bits<global::UnityEngine.Vector3, global::Unity.Mathematics.float3>(v->max);
             into.valid = v->valid;
             return into;
+        }
+
+        internal static void Put21(in global::Tide.Game.Box3D.SceneBounds value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(global::UnityEngine.Vector3*)(into + 0) = global::Tide.Unity.TideConvert.Bits<global::Unity.Mathematics.float3, global::UnityEngine.Vector3>(value.min);
+            *(global::UnityEngine.Vector3*)(into + 12) = global::Tide.Unity.TideConvert.Bits<global::Unity.Mathematics.float3, global::UnityEngine.Vector3>(value.max);
+            *(bool*)(into + 24) = value.valid;
+        }
+
+        internal static bool Same21(in global::Tide.Game.Box3D.SceneBounds a, in global::Tide.Game.Box3D.SceneBounds b)
+        {
+            if (!(a.min.Equals(b.min))) return false;
+            if (!(a.max.Equals(b.max))) return false;
+            if (!(a.valid.Equals(b.valid))) return false;
+            return true;
         }
 
         internal static global::Tide.Game.Box3D.SceneNode Read22(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.SceneNode had)
@@ -1092,6 +1384,23 @@ namespace Tide.Authoring
             return into;
         }
 
+        internal static void Put22(in global::Tide.Game.Box3D.SceneNode value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(global::UnityEngine.Vector3*)(into + 0) = global::Tide.Unity.TideConvert.Bits<global::Unity.Mathematics.float3, global::UnityEngine.Vector3>(value.min);
+            *(global::UnityEngine.Vector3*)(into + 12) = global::Tide.Unity.TideConvert.Bits<global::Unity.Mathematics.float3, global::UnityEngine.Vector3>(value.max);
+            *(int*)(into + 24) = value.collider;
+            *(int*)(into + 28) = value.next;
+        }
+
+        internal static bool Same22(in global::Tide.Game.Box3D.SceneNode a, in global::Tide.Game.Box3D.SceneNode b)
+        {
+            if (!(a.min.Equals(b.min))) return false;
+            if (!(a.max.Equals(b.max))) return false;
+            if (!(a.collider.Equals(b.collider))) return false;
+            if (!(a.next.Equals(b.next))) return false;
+            return true;
+        }
+
         internal static global::Tide.Game.Box3D.Query Read23(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.Query had)
         {
             var v = (global::Tide.Authoring.Box3D.Query.Value*)bytes;
@@ -1102,6 +1411,21 @@ namespace Tide.Authoring
             return into;
         }
 
+        internal static void Put23(in global::Tide.Game.Box3D.Query value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(global::Tide.Unity.TideList*)(into + 0) = writer.List<global::Tide.Game.Box3D.Collider, global::Tide.Authoring.Box3D.Collider.Value>(value.colliders, (e0, w0) => { var x0 = default(global::Tide.Authoring.Box3D.Collider.Value); global::Tide.Authoring.TideGameData.Put18(e0, (byte*)&x0, w0); return x0; });
+            *(global::Tide.Unity.TideList*)(into + 8) = writer.List<global::Tide.Game.Box3D.SceneNode, global::Tide.Authoring.Box3D.SceneNode.Value>(value.nodes, (e0, w0) => { var x0 = default(global::Tide.Authoring.Box3D.SceneNode.Value); global::Tide.Authoring.TideGameData.Put22(e0, (byte*)&x0, w0); return x0; });
+            *(global::Tide.Unity.TideList*)(into + 16) = writer.List<global::Tide.Game.Box3D.HullGeometry, global::Tide.Authoring.Box3D.HullGeometry.Value>(value.hulls, (e0, w0) => { var x0 = default(global::Tide.Authoring.Box3D.HullGeometry.Value); global::Tide.Authoring.TideGameData.Put19(e0, (byte*)&x0, w0); return x0; });
+        }
+
+        internal static bool Same23(in global::Tide.Game.Box3D.Query a, in global::Tide.Game.Box3D.Query b)
+        {
+            if (!(global::Tide.Unity.TideSame.List(a.colliders, b.colliders, (x0, y0) => global::Tide.Authoring.TideGameData.Same18(x0, y0)))) return false;
+            if (!(global::Tide.Unity.TideSame.List(a.nodes, b.nodes, (x0, y0) => global::Tide.Authoring.TideGameData.Same22(x0, y0)))) return false;
+            if (!(global::Tide.Unity.TideSame.List(a.hulls, b.hulls, (x0, y0) => global::Tide.Authoring.TideGameData.Same19(x0, y0)))) return false;
+            return true;
+        }
+
         internal static global::Tide.Game.Box3D.SceneHit Read24(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.SceneHit had)
         {
             var v = (global::Tide.Authoring.Box3D.SceneHit.Value*)bytes;
@@ -1109,6 +1433,19 @@ namespace Tide.Authoring
             into.shape = v->shape;
             into.hit = global::Tide.Authoring.TideGameData.Read7((byte*)&v->hit, packet, runner, into.hit);
             return into;
+        }
+
+        internal static void Put24(in global::Tide.Game.Box3D.SceneHit value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(long*)(into + 0) = value.shape;
+            global::Tide.Authoring.TideGameData.Put7(value.hit, (into + 8), writer);
+        }
+
+        internal static bool Same24(in global::Tide.Game.Box3D.SceneHit a, in global::Tide.Game.Box3D.SceneHit b)
+        {
+            if (!(a.shape.Equals(b.shape))) return false;
+            if (!(global::Tide.Authoring.TideGameData.Same7(a.hit, b.hit))) return false;
+            return true;
         }
 
         internal static global::Tide.Game.Box3D.SceneLeaf Read25(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.SceneLeaf had)
@@ -1121,6 +1458,21 @@ namespace Tide.Authoring
             return into;
         }
 
+        internal static void Put25(in global::Tide.Game.Box3D.SceneLeaf value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            global::Tide.Authoring.TideGameData.Put21(value.bounds, (into + 0), writer);
+            *(int*)(into + 28) = value.collider;
+            *(float*)(into + 32) = value.key;
+        }
+
+        internal static bool Same25(in global::Tide.Game.Box3D.SceneLeaf a, in global::Tide.Game.Box3D.SceneLeaf b)
+        {
+            if (!(global::Tide.Authoring.TideGameData.Same21(a.bounds, b.bounds))) return false;
+            if (!(a.collider.Equals(b.collider))) return false;
+            if (!(a.key.Equals(b.key))) return false;
+            return true;
+        }
+
         internal static global::Tide.Game.Box3D.SceneBranch Read26(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.SceneBranch had)
         {
             var v = (global::Tide.Authoring.Box3D.SceneBranch.Value*)bytes;
@@ -1128,6 +1480,19 @@ namespace Tide.Authoring
             into.first = v->first;
             into.count = v->count;
             return into;
+        }
+
+        internal static void Put26(in global::Tide.Game.Box3D.SceneBranch value, byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(int*)(into + 0) = value.first;
+            *(int*)(into + 4) = value.count;
+        }
+
+        internal static bool Same26(in global::Tide.Game.Box3D.SceneBranch a, in global::Tide.Game.Box3D.SceneBranch b)
+        {
+            if (!(a.first.Equals(b.first))) return false;
+            if (!(a.count.Equals(b.count))) return false;
+            return true;
         }
 
         internal static global::Tide.Game.Box3D.Body Read29(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.Body had)
@@ -1508,7 +1873,7 @@ namespace Tide.Authoring
             return into;
         }
 
-        internal static global::Tide.Game.Box3D.Touched Read69(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.Touched had)
+        internal static global::Tide.Game.Box3D.Touched Read72(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.Touched had)
         {
             var v = (global::Tide.Authoring.Box3D.Touched.Value*)bytes;
             var into = had;
@@ -1518,7 +1883,7 @@ namespace Tide.Authoring
             return into;
         }
 
-        internal static global::Tide.Game.Box3D.Parted Read70(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.Parted had)
+        internal static global::Tide.Game.Box3D.Parted Read73(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.Parted had)
         {
             var v = (global::Tide.Authoring.Box3D.Parted.Value*)bytes;
             var into = had;
@@ -1528,7 +1893,7 @@ namespace Tide.Authoring
             return into;
         }
 
-        internal static global::Tide.Game.Box3D.Hit Read71(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.Hit had)
+        internal static global::Tide.Game.Box3D.Hit Read74(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, global::Tide.Game.Box3D.Hit had)
         {
             var v = (global::Tide.Authoring.Box3D.Hit.Value*)bytes;
             var into = had;

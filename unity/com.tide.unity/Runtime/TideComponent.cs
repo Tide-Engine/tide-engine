@@ -566,6 +566,16 @@ namespace Tide.Unity
             Version++;
         }
 
+        // ...and what writes it into the local state (TideEntity.Set, TideRunner.Set): all of it, a local singleton's
+        // (`write`), or its local fields (`writeLocal`), with what tells its match fields apart (`changed`)
+        public static void DataWrites<T>(TideDataWriter<T> write, TideDataWriter<T> writeLocal, TideDataChanged<T> changed)
+        {
+            TideData<T>.Write = write;
+            TideData<T>.WriteLocal = writeLocal;
+            TideData<T>.Changed = changed;
+            Version++;
+        }
+
         // An event the game's C# declares, or a data struct of com.tide.game's, as a handler of it is added: by its Tide
         // name (and a C#-declared one's namespace's and name, as the lowering names it). The runner reads it from then on.
         internal unsafe delegate object ValueReader(TideSchema schema, byte* bytes, uint size, TidePacket packet, TideRunner runner);

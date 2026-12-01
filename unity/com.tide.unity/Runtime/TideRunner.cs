@@ -526,6 +526,12 @@ namespace Tide.Unity
         internal bool GiveObject(int type, uint offset, TideEntityId entity, UnityEngine.Object item)
         {
             if (embed == IntPtr.Zero || type < 0) return false;
+            return library.LocalObject(embed, (uint)type, offset, entity.birth, entity.lineage, ObjectNumber(item)) != 0;
+        }
+
+        // The number Tide knows one of Unity's objects by (0 for none), given one the first time
+        internal uint ObjectNumber(UnityEngine.Object item)
+        {
             uint id = 0;
             if (item != null && !objectIds.TryGetValue(item, out id))
             {
@@ -533,7 +539,20 @@ namespace Tide.Unity
                 id = (uint)objects.Count;
                 objectIds[item] = id;
             }
-            return library.LocalObject(embed, (uint)type, offset, entity.birth, entity.lineage, id) != 0;
+            return id;
+        }
+
+        // The Unity texture a local Texture field holds (the game's C's tide_texture_ref at `reference`, 48 bytes), as
+        // the runner handed it over; null for one of Tide's own, or none
+        public static Texture UnityTexture(TideRunner runner, byte* reference)
+        {
+            if (runner == null || reference == null) return null;
+            var pixels = IntPtr.Size == 8 ? *(ulong*)reference : *(uint*)reference;
+            var height = *(int*)(reference + IntPtr.Size + 4);
+            var named = *(ulong*)(reference + 16);
+            var target = *(ulong*)(reference + 24);
+            if (pixels != 0 || target != 0 || height != -3) return null; // TIDE_TEXTURE_EXTERNAL
+            return runner.ExternalOf((uint)(named & ((1u << 28) - 1u)));
         }
 
         static bool IsHidden()
@@ -836,6 +855,7 @@ namespace Tide.Unity
             var bytes = library.View(embed, &size);
             frames++;
             packetSerial++;
+            written = false;
             if (!Packet.Read(bytes, size))
             {
                 Show(false);
@@ -1110,6 +1130,12 @@ namespace Tide.Unity
         bool Ask(int type)
         {
             if (Schema == null || (uint)type >= (uint)asked.Length) return false;
+            if (written)
+            {
+                // A script wrote local state since the packet in hand was: what's read now has it
+                written = false;
+                Reread();
+            }
             type = ownerOf[type];
             if (!asked[type])
             {
@@ -1239,7 +1265,7 @@ namespace Tide.Unity
         {
             var read = TideValue<T>.Read(Schema, bytes, stride, Packet, this, had);
             var local = TideValue<T>.LocalIndex(Schema);
-            if (local >= 0) read = TideValue<T>.ReadLocal(Packet.Singleton((uint)local, out _, true), Packet, this, read);
+            if (local >= 0) read = TideValue<T>.ReadLocal(Packet.Singleton((uint)local, out var localStride, true), localStride, Packet, this, read);
             return read;
         }
 
@@ -1851,7 +1877,7 @@ namespace Tide.Unity
             value = TideValue<T>.Read(Schema, bytes, Schema.types[type].size, Packet, this, value);
             var local = TideValue<T>.LocalIndex(Schema);
             var localRow = local >= 0 ? Row(local, entity) : -1;
-            if (localRow >= 0) value = TideValue<T>.ReadLocal(Packet.Row((uint)local, localRow, out _, true), Packet, this, value);
+            if (localRow >= 0) value = TideValue<T>.ReadLocal(Packet.Row((uint)local, localRow, out _, true), Schema.types[local].size, Packet, this, value);
             return true;
         }
 
@@ -1860,6 +1886,152 @@ namespace Tide.Unity
         {
             var type = TideValue<T>.Index(Schema);
             return type >= 0 && Ask(type) && Row(type, entity) >= 0;
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------
+        // Scripts writing local state (tide_embed_local_value): a data struct's local fields, or a local singleton whole,
+        // as local code writes them. The match changes through commands alone, so a match field given another value than
+        // the match has is left as the match has it, and said in the Console. Tide's views see what's written in the
+        // next frame (this frame's ran before scripts' Update, the runner's being first), and what reads it here from
+        // then on has it (the packet is written again for the next read).
+
+        TideLocalWriter localWriter;
+        bool written; // A write since the packet in hand: the next read writes it again
+        readonly Dictionary<Type, object> now = new Dictionary<Type, object>(); // Of TideKept<T>: the match's values a write is told apart from
+
+        // The singleton `T` written: a local singleton of the game's whole, or a match singleton's local fields ([Local]).
+        // False, saying why in the Console, where nothing or not all of it was written: no match running, a type that's
+        // no singleton of the running build's, one with nothing local, or a match field given another value.
+        public bool Set<T>(T value)
+        {
+            if (!Writing<T>(out var type, this)) return false;
+            var laid = Schema.types[type];
+            if (TideValue<T>.WhollyLocal)
+            {
+                if (laid.kind != "struct" || Array.IndexOf(Schema.singletons, type) >= 0)
+                {
+                    Debug.LogError($"Tide: {TideValue<T>.TideName} isn't a local singleton of the running build's, so Set<{typeof(T).Name}> wrote nothing", this);
+                    return false;
+                }
+                if (!Writable<T>(true)) return false;
+                Ask(type);
+                uint stride = 0;
+                var current = Packet.InMatch ? Packet.Singleton((uint)type, out stride) : null;
+                return WriteLocal(type, type, default, value, current != null && stride == laid.size ? current : null, true, null);
+            }
+            if (laid.kind != "singleton")
+            {
+                Debug.LogError($"Tide: {TideValue<T>.TideName} isn't a singleton of the running build's (it's a {laid.kind}): an entity's component is set through its TideEntity, entity.Set<{typeof(T).Name}>(...)", this);
+                return false;
+            }
+            var local = TideValue<T>.LocalIndex(Schema);
+            if (local < 0) return NothingLocal<T>();
+            if (!Writable<T>(false)) return false;
+            uint valuesStride = 0;
+            var values = Ask(type) && Packet.InMatch ? Packet.Singleton((uint)type, out valuesStride) : null;
+            if (values == null)
+            {
+                Debug.LogWarning($"Tide: Set<{typeof(T).Name}> was called with no match running, so it wrote nothing", this);
+                return false;
+            }
+            // Read into a value of its own, so what `value` holds (a list it read before, say) stays as it is
+            var kept = Now<T>();
+            kept.Value = ReadSingletonValue(type, values, valuesStride, kept.Value);
+            var changed = MatchChanged(value, kept.Value);
+            var bytes = Packet.Singleton((uint)local, out var localStride, true);
+            return WriteLocal(type, local, default, value, bytes != null && localStride == Schema.types[local].size ? bytes : null, false, changed);
+        }
+
+        TideKept<T> Now<T>()
+        {
+            if (!now.TryGetValue(typeof(T), out var held)) now[typeof(T)] = held = new TideKept<T>();
+            return (TideKept<T>)held;
+        }
+
+        bool Writable<T>(bool whole)
+        {
+            if (TideValue<T>.Writes(whole)) return true;
+            Debug.LogError($"Tide: {typeof(T).Name} can't be written from a script: Set takes a data struct of com.tide.game's (Tide.Game.X), or a struct of the game's own C# whose fields are plain values", this);
+            return false;
+        }
+
+        // ...and an entity's component `T` (TideEntity.Set): its local fields, the entity's
+        internal bool SetComponent<T>(TideEntity view, int entity, TideEntityId id, in T value)
+        {
+            if (!Writing<T>(out var type, view)) return false;
+            var laid = Schema.types[type];
+            if (TideValue<T>.WhollyLocal || laid.kind != "component")
+            {
+                Debug.LogError(TideValue<T>.WhollyLocal
+                    ? $"Tide: {TideValue<T>.TideName} is a local component, which only local entities have, and a TideEntity shows a match entity: Set<{typeof(T).Name}> wrote nothing"
+                    : $"Tide: {TideValue<T>.TideName} isn't a component of the running build's (it's a {laid.kind}), so Set<{typeof(T).Name}> wrote nothing", view);
+                return false;
+            }
+            var local = TideValue<T>.LocalIndex(Schema);
+            if (local < 0) return NothingLocal<T>();
+            if (!Writable<T>(false)) return false;
+            if (!Ask(type) || Row(type, entity) < 0)
+            {
+                Debug.LogError($"Tide: {view.name}'s entity has no {TideValue<T>.TideName} this frame, so Set<{typeof(T).Name}> wrote nothing", view);
+                return false;
+            }
+            // Read into a value of its own, so what `value` holds (a list it read before, say) stays as it is
+            var kept = Now<T>();
+            Find(entity, ref kept.Value);
+            var changed = MatchChanged(value, kept.Value);
+            var localRow = Row(local, entity);
+            var bytes = localRow >= 0 ? Packet.Row((uint)local, localRow, out _, true) : null;
+            return WriteLocal(type, local, id, value, bytes, false, changed);
+        }
+
+        // Whether `T` can be written now, with its schema type
+        bool Writing<T>(out int type, UnityEngine.Object context)
+        {
+            type = -1;
+            if (embed == IntPtr.Zero || Schema == null)
+            {
+                Debug.LogWarning($"Tide: Set<{typeof(T).Name}> was called with no game running, so it wrote nothing", context);
+                return false;
+            }
+            type = TideValue<T>.Index(Schema);
+            if (type < 0)
+            {
+                Debug.LogError($"Tide: {typeof(T).Name} is no type of the running build's, so Set wrote nothing", context);
+                return false;
+            }
+            return true;
+        }
+
+        bool NothingLocal<T>()
+        {
+            Debug.LogError($"Tide: {TideValue<T>.TideName} has no local fields, so Set<{typeof(T).Name}> has nothing to write: its fields are the match's, which change through a command (a [Command] method of the game's C#, which a script calls)", this);
+            return false;
+        }
+
+        // Which of `value`'s match fields differs from what the match has (`had`, read this frame): its name, or null
+        static string MatchChanged<T>(in T value, in T had) => TideValue<T>.Changed(value, had);
+
+        // `value` written into the local fields `local` (the schema's type), whose bytes now are `current` (null for
+        // none), of the entity `id` (none for a singleton): all of it where `whole`, else its local fields. `changed`
+        // is a match field given another value, said as the error it is once the local fields are written.
+        bool WriteLocal<T>(int type, int local, TideEntityId id, in T value, byte* current, bool whole, string changed)
+        {
+            localWriter ??= new TideLocalWriter(this);
+            var laid = Schema.types[local];
+            var into = localWriter.Begin(current, (int)laid.size, Schema, laid);
+            TideValue<T>.Write(value, into, laid.size, localWriter, whole);
+            var bytes = localWriter.Bytes(out var size);
+            var ok = library.LocalValue(embed, (uint)local, id.birth, id.lineage, bytes, size) != 0;
+            if (!ok) Debug.LogError($"Tide: the game took none of the {TideValue<T>.TideName} a script set: a text that isn't UTF-8, or a value of another build's", this);
+            for (var i = 0; ok && i < localWriter.TextureCount; i++) Give(local, localWriter.TextureOffsets[i], id, localWriter.Textures[i]);
+            for (var i = 0; ok && i < localWriter.ObjectCount; i++) GiveObject(local, localWriter.ObjectOffsets[i], id, localWriter.Objects[i]);
+            written |= ok;
+            if (changed != null)
+            {
+                Debug.LogError($"Tide: {TideValue<T>.TideName}.{changed} is the match's, which a script changes through a command: Set wrote {TideValue<T>.TideName}'s local fields and left {changed} as the match has it. Write a [Command] method that changes it, and call that.", this);
+                return false;
+            }
+            return ok;
         }
 
         // A singleton's value this frame, or false outside a match.

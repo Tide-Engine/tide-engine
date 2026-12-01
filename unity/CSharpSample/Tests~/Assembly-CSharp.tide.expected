@@ -9,12 +9,23 @@ namespace Balls
         float radius = 20;
     }
 
-    component Ball { }
+    component Ball
+    {
+        local float shade;
+        local float drawn;
+    }
 
     component Thrower
     {
         Entity last;
         int tossed;
+        local int glances;
+    }
+
+    local singleton Skin
+    {
+        Texture face;
+        int2 seen;
     }
 
     singleton Bounces
@@ -98,9 +109,16 @@ namespace Balls
         body.position += by * 10;
     }
 
-    view DrawBalls(Body body, with Ball)
+    view DrawBalls(Body body, mut Ball ball)
     {
-        Draw.Circle(body.position, body.radius, Color(1, 0, 0, 1));
+        ball.drawn = ball.shade;
+        Draw.Circle(body.position, body.radius * (1 + ball.shade), Color(1, 0, 0, 1));
+    }
+
+    view Skinning(mut Skin skin)
+    {
+        skin.seen = skin.face.size;
+        if (skin.seen.x > 0) Draw.Sprite(skin.face, float2(0, 0), float2(32, 32));
     }
 
     view DrawPlayers(Body body, Owner owner, Session session)

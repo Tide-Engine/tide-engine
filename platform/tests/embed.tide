@@ -177,6 +177,34 @@ view Glancing(mut Glance glance)
     if (glance.first.count < 3) glance.first.Add(glance.frames);
 }
 
+// This machine's, which the other program writes whole (tide_embed_local_value, embed_local_values_are_written): each
+// kind of value a field holds, and a view that copies what it was given
+local singleton Desk
+{
+    int count;
+    string title = "desk";
+    List<string> words;
+    List<Note> notes;
+    Map<string, int> scores;
+    Set<int> ids;
+    Grid2<byte> cells;
+    bool on;
+    char letter;
+    int? best;
+    string? maybe;
+    Note pinned;
+    int[3] row;
+    Texture face; // Kept: the other program's own image goes through tide_embed_local_texture
+    int copied;
+    int2 seen;
+}
+
+view Desking(mut Desk desk)
+{
+    desk.copied = desk.count * 2;
+    desk.seen = desk.face.size;
+}
+
 // What the other program plays (tide_embed_audio): a square wave a quarter loud while B is held, and the microphone
 // while M is (tide_embed_microphone)
 local singleton Speaker

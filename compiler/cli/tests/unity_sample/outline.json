@@ -1,6 +1,14 @@
 {
   "declarations": [
     {
+      "kind": "asset",
+      "name": "bonk",
+      "file": "Tide/Bounce.tide",
+      "line": 11,
+      "column": 12,
+      "doc": "Heard as a ball lands: Tide's audio plays through Unity's (TideAudio)"
+    },
+    {
       "kind": "scene",
       "name": "Main",
       "file": "Tide/Bounce.tide",
@@ -181,6 +189,34 @@
       ]
     },
     {
+      "kind": "system",
+      "name": "Spinning",
+      "file": "Tide/Bounce.tide",
+      "line": 96,
+      "column": 8,
+      "doc": "Bonus's totem stands still: Unity's scenes are Tide's, and a system can leave one's entities out",
+      "perEntity": true,
+      "access": [
+        {
+          "name": "Spinner"
+        },
+        {
+          "name": "Transform",
+          "writes": true
+        },
+        {
+          "name": "Time"
+        }
+      ],
+      "without": [
+        "scene UnityEngine.Scenes.Sample.Bonus"
+      ],
+      "stage": 1,
+      "alongside": [
+        "Rolling"
+      ]
+    },
+    {
       "kind": "input",
       "name": "Roll",
       "file": "Tide/Bounce.tide",
@@ -285,6 +321,179 @@
           "type": "UnityEngine.AudioClip",
           "line": 142,
           "local": true
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "line": 144,
+          "local": true,
+          "doc": "What a script writes of it (WriteTests: TideEntity.Set), which Noted counts"
+        },
+        {
+          "name": "steps",
+          "type": "List<int>",
+          "line": 145,
+          "local": true
+        },
+        {
+          "name": "best",
+          "type": "int?",
+          "line": 146,
+          "local": true
+        },
+        {
+          "name": "noted",
+          "type": "int",
+          "line": 147,
+          "local": true
+        }
+      ]
+    },
+    {
+      "kind": "view",
+      "name": "Noted",
+      "file": "Tide/Bounce.tide",
+      "line": 150,
+      "column": 6,
+      "perEntity": true,
+      "access": [
+        {
+          "name": "Ball",
+          "writes": true
+        }
+      ]
+    },
+    {
+      "kind": "enum",
+      "name": "Mood",
+      "file": "Tide/Bounce.tide",
+      "line": 157,
+      "column": 6,
+      "doc": "This machine's alone, which a script writes whole (WriteTests: TideRunner.Set), every kind of value a field holds,\nand Noting copies what Tide's views read of it: the count doubled, the texture's size",
+      "members": [
+        "Calm",
+        "Keen"
+      ],
+      "memberDocs": [
+        "This machine's alone, which a script writes whole (WriteTests: TideRunner.Set), every kind of value a field holds,\nand Noting copies what Tide's views read of it: the count doubled, the texture's size",
+        "This machine's alone, which a script writes whole (WriteTests: TideRunner.Set), every kind of value a field holds,\nand Noting copies what Tide's views read of it: the count doubled, the texture's size"
+      ]
+    },
+    {
+      "kind": "struct",
+      "name": "Pin",
+      "file": "Tide/Bounce.tide",
+      "line": 159,
+      "column": 8,
+      "fields": [
+        {
+          "name": "label",
+          "type": "string",
+          "line": 161
+        },
+        {
+          "name": "at",
+          "type": "int",
+          "line": 162
+        }
+      ]
+    },
+    {
+      "kind": "singleton",
+      "name": "Notes",
+      "file": "Tide/Bounce.tide",
+      "line": 165,
+      "column": 17,
+      "local": true,
+      "fields": [
+        {
+          "name": "count",
+          "type": "int",
+          "line": 167
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "line": 168,
+          "text": "notes"
+        },
+        {
+          "name": "lines",
+          "type": "List<string>",
+          "line": 169
+        },
+        {
+          "name": "pins",
+          "type": "List<Pin>",
+          "line": 170
+        },
+        {
+          "name": "scores",
+          "type": "Map<string, int>",
+          "line": 171
+        },
+        {
+          "name": "ids",
+          "type": "Set<int>",
+          "line": 172
+        },
+        {
+          "name": "cells",
+          "type": "Grid2<byte>",
+          "line": 173
+        },
+        {
+          "name": "at",
+          "type": "float3",
+          "line": 174
+        },
+        {
+          "name": "mood",
+          "type": "Mood",
+          "line": 175
+        },
+        {
+          "name": "ball",
+          "type": "Entity",
+          "line": 176
+        },
+        {
+          "name": "pinned",
+          "type": "Pin",
+          "line": 177
+        },
+        {
+          "name": "best",
+          "type": "int?",
+          "line": 178
+        },
+        {
+          "name": "face",
+          "type": "Texture",
+          "line": 179
+        },
+        {
+          "name": "copied",
+          "type": "int",
+          "line": 180
+        },
+        {
+          "name": "faceSize",
+          "type": "int2",
+          "line": 181
+        }
+      ]
+    },
+    {
+      "kind": "view",
+      "name": "Noting",
+      "file": "Tide/Bounce.tide",
+      "line": 184,
+      "column": 6,
+      "access": [
+        {
+          "name": "Notes",
+          "writes": true
         }
       ]
     },
@@ -292,14 +501,14 @@
       "kind": "event",
       "name": "Bounced",
       "file": "Tide/Bounce.tide",
-      "line": 146,
+      "line": 191,
       "column": 7,
       "doc": "A ball hitting the floor: C# hears it as local handlers do (TideRunner.On, OnVerified, the ball's TideEntity.On)",
       "fields": [
         {
           "name": "speed",
           "type": "float",
-          "line": 148
+          "line": 193
         }
       ],
       "localHandlers": [
@@ -307,17 +516,33 @@
       ]
     },
     {
+      "kind": "localHandler",
+      "name": "Heard",
+      "file": "Tide/Bounce.tide",
+      "line": 196,
+      "column": 30,
+      "local": true,
+      "perEntity": true,
+      "event": "Bounced",
+      "access": [
+        {
+          "name": "Ball",
+          "writes": true
+        }
+      ]
+    },
+    {
       "kind": "command",
       "name": "Paint",
       "file": "Tide/Bounce.tide",
-      "line": 159,
+      "line": 204,
       "column": 22,
       "doc": "Sent to a ball: TideRunner.Send(new Paint { ... }, ballGameObject) in C#",
       "fields": [
         {
           "name": "color",
           "type": "Color",
-          "line": 159,
+          "line": 204,
           "doc": "Sent to a ball: TideRunner.Send(new Paint { ... }, ballGameObject) in C#"
         }
       ],
@@ -333,18 +558,97 @@
       "kind": "singleton",
       "name": "Room",
       "file": "Tide/Bounce.tide",
-      "line": 164,
+      "line": 209,
       "column": 11,
       "fields": [
         {
           "name": "arrivals",
           "type": "int",
-          "line": 166
+          "line": 211
         },
         {
           "name": "balls",
           "type": "Map<PlayerID, Entity>",
-          "line": 167
+          "line": 212
+        }
+      ]
+    },
+    {
+      "kind": "handler",
+      "name": "Arrive",
+      "file": "Tide/Bounce.tide",
+      "line": 215,
+      "column": 28,
+      "event": "PlayerJoined",
+      "access": [
+        {
+          "name": "Room",
+          "writes": true
+        }
+      ]
+    },
+    {
+      "kind": "view",
+      "name": "Ring",
+      "file": "Tide/Bounce.tide",
+      "line": 228,
+      "column": 6,
+      "doc": "Tide's own drawing, which Unity draws over its frame (TideRunner's drawTide)\nA ring around each ball, where Unity's camera sees it: views' 3D camera is Unity's, so Draw.WorldToScreen agrees\nwith Unity's picture",
+      "perEntity": true,
+      "access": [
+        {
+          "name": "Ball"
+        },
+        {
+          "name": "Transform"
+        }
+      ]
+    },
+    {
+      "kind": "view",
+      "name": "Marks",
+      "file": "Tide/Bounce.tide",
+      "line": 240,
+      "column": 6,
+      "doc": "A texture Unity imported, drawn by Tide: the first player's ball's `mark`, at the left of the screen over a black\nsquare, so its half-clear pixels show how much of it there is. It's this machine's, and no texture until Unity\nshows the ball's GameObject and hands it over, a frame after the ball spawns",
+      "perEntity": true,
+      "access": [
+        {
+          "name": "Ball"
+        }
+      ]
+    },
+    {
+      "kind": "view",
+      "name": "Emblem",
+      "file": "Tide/Bounce.tide",
+      "line": 252,
+      "column": 6,
+      "doc": "A mesh and a material of Unity's own, drawn by Unity where this view says, among Tide's own draws: a small cube\ntwo units over the first player's ball",
+      "perEntity": true,
+      "access": [
+        {
+          "name": "Ball"
+        },
+        {
+          "name": "Transform"
+        }
+      ]
+    },
+    {
+      "kind": "view",
+      "name": "Marker",
+      "file": "Tide/Bounce.tide",
+      "line": 262,
+      "column": 6,
+      "doc": "Tide's 3D, which Unity draws with its camera's depth: a cube over each ball, and two plates in a frag of the\ngame's own (tide unity writes its HLSL into com.tide.game): one just over Unity's floor, which shows, and one just\nunder it, which the floor hides",
+      "perEntity": true,
+      "access": [
+        {
+          "name": "Ball"
+        },
+        {
+          "name": "Transform"
         }
       ]
     },
@@ -352,18 +656,18 @@
       "kind": "struct",
       "name": "PlateCorner",
       "file": "Tide/Bounce.tide",
-      "line": 222,
+      "line": 267,
       "column": 8,
       "fields": [
         {
           "name": "position",
           "type": "float3",
-          "line": 224
+          "line": 269
         },
         {
           "name": "uv",
           "type": "float2",
-          "line": 225
+          "line": 270
         }
       ]
     },
@@ -371,19 +675,39 @@
       "kind": "singleton",
       "name": "Plates",
       "file": "Tide/Bounce.tide",
-      "line": 228,
+      "line": 273,
       "column": 17,
       "local": true,
       "fields": [
         {
           "name": "corners",
           "type": "List<PlateCorner>",
-          "line": 230
+          "line": 275
         },
         {
           "name": "faces",
           "type": "List<int>",
-          "line": 231
+          "line": 276
+        }
+      ]
+    },
+    {
+      "kind": "shader",
+      "name": "Stripes",
+      "file": "Tide/Bounce.tide",
+      "line": 279,
+      "column": 6
+    },
+    {
+      "kind": "view",
+      "name": "Floor",
+      "file": "Tide/Bounce.tide",
+      "line": 284,
+      "column": 6,
+      "access": [
+        {
+          "name": "Plates",
+          "writes": true
         }
       ]
     },
@@ -391,7 +715,7 @@
       "kind": "singleton",
       "name": "Badge",
       "file": "Tide/Bounce.tide",
-      "line": 265,
+      "line": 310,
       "column": 17,
       "local": true,
       "doc": "A render target Tide draws into, shown at the top right (yellow over its top left, green elsewhere), and stencil:\na circle storing 1 where it is, and a cyan square drawn only there",
@@ -399,12 +723,25 @@
         {
           "name": "image",
           "type": "RenderTarget",
-          "line": 267
+          "line": 312
         },
         {
           "name": "made",
           "type": "bool",
-          "line": 268
+          "line": 313
+        }
+      ]
+    },
+    {
+      "kind": "view",
+      "name": "Badges",
+      "file": "Tide/Bounce.tide",
+      "line": 316,
+      "column": 6,
+      "access": [
+        {
+          "name": "Badge",
+          "writes": true
         }
       ]
     },
@@ -412,7 +749,7 @@
       "kind": "singleton",
       "name": "Depths",
       "file": "Tide/Bounce.tide",
-      "line": 297,
+      "line": 342,
       "column": 17,
       "local": true,
       "doc": "A multisampled target's depth, which Unity resolves to one sample a pixel for a frag to read: a cube drawn into it,\nits depth shown at the bottom left, darker where the cube is nearer than the far limit",
@@ -420,18 +757,89 @@
         {
           "name": "image",
           "type": "RenderTarget",
-          "line": 299
+          "line": 344
         },
         {
           "name": "depth",
           "type": "DepthTexture",
-          "line": 300
+          "line": 345
         },
         {
           "name": "made",
           "type": "bool",
-          "line": 301
+          "line": 346
         }
+      ]
+    },
+    {
+      "kind": "shader",
+      "name": "ShowDepth",
+      "file": "Tide/Bounce.tide",
+      "line": 349,
+      "column": 6
+    },
+    {
+      "kind": "view",
+      "name": "DepthView",
+      "file": "Tide/Bounce.tide",
+      "line": 355,
+      "column": 6,
+      "access": [
+        {
+          "name": "Depths",
+          "writes": true
+        }
+      ]
+    },
+    {
+      "kind": "view",
+      "name": "Hud",
+      "file": "Tide/Bounce.tide",
+      "line": 379,
+      "column": 6,
+      "access": [
+        {
+          "name": "Room"
+        }
+      ]
+    },
+    {
+      "kind": "handler",
+      "name": "Depart",
+      "file": "Tide/Bounce.tide",
+      "line": 387,
+      "column": 24,
+      "event": "PlayerLeft",
+      "access": [
+        {
+          "name": "Room",
+          "writes": true
+        }
+      ]
+    },
+    {
+      "kind": "system",
+      "name": "Rolling",
+      "file": "Tide/Bounce.tide",
+      "line": 393,
+      "column": 8,
+      "perEntity": true,
+      "access": [
+        {
+          "name": "Ball",
+          "writes": true
+        },
+        {
+          "name": "Transform",
+          "writes": true
+        },
+        {
+          "name": "Time"
+        }
+      ],
+      "stage": 1,
+      "alongside": [
+        "Spinning"
       ]
     }
   ]

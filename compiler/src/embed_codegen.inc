@@ -544,6 +544,464 @@ static void gen_packet_view(gen *g, const char *fn, const bool heard_wanted)
               (unsigned long long)g->game_hash);
 }
 
+// ---------------------------------------------------------------------------
+// Local state another program writes (tide_embed_game.write_local, tide_embed_local_value): a local part's value, or a
+// wholly local singleton's, as the view packet has one, its text and containers in what follows it (as a command's:
+// a u32 count, its {offset, length} entries, their bytes), each a handle of its entry's place + 1, 0 for empty, and
+// TIDE_EMBED_KEEP for one the other program leaves as it is. Everything is checked as it's read; what's made is the
+// scratch area's until the whole value is, and then goes into the local state field by field.
+
+// Whether a field of type `t` keeps what it has, whatever another program gives: a rendering resource, a sound, a
+// font, C's resident state, a mesh or a model, a function, and Tide's own structs (Random, Sound...), which no other
+// program says. Inside a list, a map or a grid such a value is zero. Unity's objects are numbers, given as any value.
+static bool embed_kept(const type t)
+{
+    switch (t.kind) {
+    case TY_TEXTURE:
+    case TY_DEPTH_TEXTURE:
+    case TY_CUBEMAP:
+    case TY_TEXTURE_ARRAY:
+    case TY_DEPTH_TEXTURE_ARRAY:
+    case TY_RENDER_TARGET:
+    case TY_CLIP:
+    case TY_RESIDENT:
+    case TY_FONT:
+    case TY_GPU_LIST:
+    case TY_TEXTURE3D:
+    case TY_DEPTH_CUBEMAP:
+    case TY_MESH:
+    case TY_DRAW_LIST:
+    case TY_ACTION:
+        return true;
+    case TY_STRUCT:
+        return t.decl->builtin && !t.decl->optional_of;
+    default:
+        return false;
+    }
+}
+
+// Whether a value of `t` given by another program needs more than its bytes: text and containers made of what
+// follows it, a bool or a char made one of its values, a kept field zeroed
+static bool embed_needs_make(const type t)
+{
+    if (embed_kept(t)) return true;
+    switch (t.kind) {
+    case TY_BOOL:
+    case TY_CHAR:
+    case TY_STRING:
+    case TY_LIST:
+    case TY_MAP:
+    case TY_SET:
+    case TY_GRID:
+        return true;
+    case TY_ARRAY:
+        return embed_needs_make(t.decl->fields.items[0].type);
+    case TY_STRUCT:
+        for (int i = 0; i < t.decl->fields.count; i++) {
+            if (embed_needs_make(t.decl->fields.items[i].type)) return true;
+        }
+        return false;
+    default:
+        return false;
+    }
+}
+
+// ...and whether one goes into the local state other than by its bytes: it holds text, containers or kept fields
+static bool embed_needs_put(const type t)
+{
+    if (embed_kept(t)) return true;
+    switch (t.kind) {
+    case TY_STRING:
+    case TY_LIST:
+    case TY_MAP:
+    case TY_SET:
+    case TY_GRID:
+        return true;
+    case TY_ARRAY:
+        return embed_needs_put(t.decl->fields.items[0].type);
+    case TY_STRUCT:
+        for (int i = 0; i < t.decl->fields.count; i++) {
+            if (embed_needs_put(t.decl->fields.items[i].type)) return true;
+        }
+        return false;
+    default:
+        return false;
+    }
+}
+
+// What a value given can reach: its structs (by value, in lists, maps and grids) and its containers
+typedef struct embed_reach {
+    decl_list structs, lists, maps, grids;
+} embed_reach;
+
+static bool embed_reached(const decl_list *list, const decl *d)
+{
+    for (int i = 0; i < list->count; i++) {
+        if (list->items[i] == d) return true;
+    }
+    return false;
+}
+
+static void embed_reach_type(embed_reach *r, const type t)
+{
+    if (embed_kept(t)) return;
+    decl_list *into = t.kind == TY_STRUCT ? &r->structs : t.kind == TY_LIST ? &r->lists
+                    : t.kind == TY_MAP || t.kind == TY_SET ? &r->maps : t.kind == TY_GRID ? &r->grids : NULL;
+    if (t.kind == TY_ARRAY) {
+        embed_reach_type(r, t.decl->fields.items[0].type);
+        return;
+    }
+    if (!into || embed_reached(into, t.decl)) return;
+    vec_push(*into, t.decl);
+    for (int i = 0; i < t.decl->fields.count; i++) embed_reach_type(r, t.decl->fields.items[i].type);
+}
+
+// A value of `t` at `lv` (C, an lvalue) made what it says: its handles the scratch area's text and containers, its
+// bools and chars values of theirs, kept fields zero. Sets `ok` false for what isn't what it says.
+static void embed_make_value(sb *o, const type t, const char *lv, const char *from, const char *indent, const int depth)
+{
+    if (!embed_needs_make(t)) return;
+    if (embed_kept(t)) {
+        sb_printf(o, "%smemset(&%s, 0, sizeof %s);\n", indent, lv, lv);
+        return;
+    }
+    switch (t.kind) {
+    case TY_BOOL: sb_printf(o, "%stide_embed_said_bool(&%s);\n", indent, lv); return;
+    case TY_CHAR: sb_printf(o, "%stide_embed_said_char(&%s);\n", indent, lv); return;
+    case TY_STRING:
+        sb_printf(o, "%s{\n%s    tide_str s = {0};\n%s    ok = ok && tide_embed_said_text(%s, (uint32_t)%s.at, &s);\n"
+                     "%s    %s = ok && s.bytes > 0 ? tide_text_temp(s) : (tide_text){0};\n%s}\n",
+                  indent, indent, indent, from, lv, indent, lv, indent);
+        return;
+    case TY_LIST: sb_printf(o, "%sok = ok && tide_embed_unlist%d(&%s, %s);\n", indent, t.decl->index, lv, from); return;
+    case TY_MAP:
+    case TY_SET: sb_printf(o, "%sok = ok && tide_embed_unmap%d(&%s, %s);\n", indent, t.decl->index, lv, from); return;
+    case TY_GRID: sb_printf(o, "%sok = ok && tide_embed_un_%s(&%s, %s);\n", indent, grid_shape_name(t.decl), lv, from); return;
+    case TY_STRUCT: sb_printf(o, "%sok = ok && tide_embed_make_%s(&%s, %s);\n", indent, type_cname(t.decl), lv, from); return;
+    case TY_ARRAY: {
+        sb inner = {0}, element = {0};
+        sb_printf(&inner, "%s    ", indent);
+        sb_printf(&element, "%s.at[tide_a%d]", lv, depth);
+        sb_printf(o, "%sfor (int32_t tide_a%d = 0; ok && tide_a%d < %d; tide_a%d++) {\n", indent, depth, depth, t.decl->array_length, depth);
+        embed_make_value(o, t.decl->fields.items[0].type, element.data, from, inner.data, depth + 1);
+        sb_printf(o, "%s}\n", indent);
+        return;
+    }
+    default: return;
+    }
+}
+
+// The made value `made` of `t` into the local state's `cell` (C lvalues), `said` what was given: a kept field stays
+// as it is, and so does text or a container given as TIDE_EMBED_KEEP; text and containers are the local state's own
+// copies, as an assignment makes them; the rest is the made value's bytes.
+static void embed_put_value(sb *o, const type t, const char *cell, const char *made, const char *said, const char *indent,
+                            const int depth)
+{
+    if (embed_kept(t)) return;
+    if (!embed_needs_put(t)) {
+        sb_printf(o, "%s%s = %s;\n", indent, cell, made);
+        return;
+    }
+    switch (t.kind) {
+    case TY_STRING:
+        sb_printf(o, "%sif ((uint32_t)%s.at != TIDE_EMBED_KEEP) tide_text_set(&%s, tide_text_view(%s), TIDE_IN_LOCAL);\n", indent, said,
+                  cell, made);
+        return;
+    case TY_LIST:
+        sb_printf(o, "%sif ((uint32_t)%s.at != TIDE_EMBED_KEEP) tide_list%d_assign(&%s, %s, TIDE_IN_LOCAL);\n", indent, said,
+                  t.decl->index, cell, made);
+        return;
+    case TY_MAP:
+    case TY_SET:
+        sb_printf(o, "%sif (tide_embed_said_map(&%s) != TIDE_EMBED_KEEP) tide_map%d_assign(&%s, %s, TIDE_IN_LOCAL);\n", indent, said,
+                  t.decl->index, cell, made);
+        return;
+    case TY_GRID:
+        sb_printf(o, "%sif ((uint32_t)%s.at != TIDE_EMBED_KEEP) tide_grid_set(&%s, %s, &%s, TIDE_IN_LOCAL);\n", indent, said, cell, made,
+                  grid_shape_name(t.decl));
+        return;
+    case TY_STRUCT:
+        sb_printf(o, "%stide_embed_put_%s(&%s, &%s, &%s);\n", indent, type_cname(t.decl), cell, made, said);
+        return;
+    case TY_ARRAY: {
+        sb inner = {0}, c = {0}, m = {0}, s = {0};
+        sb_printf(&inner, "%s    ", indent);
+        sb_printf(&c, "%s.at[tide_p%d]", cell, depth);
+        sb_printf(&m, "%s.at[tide_p%d]", made, depth);
+        sb_printf(&s, "%s.at[tide_p%d]", said, depth);
+        sb_printf(o, "%sfor (int32_t tide_p%d = 0; tide_p%d < %d; tide_p%d++) {\n", indent, depth, depth, t.decl->array_length, depth);
+        embed_put_value(o, t.decl->fields.items[0].type, c.data, m.data, s.data, inner.data, depth + 1);
+        sb_printf(o, "%s}\n", indent);
+        return;
+    }
+    default: return;
+    }
+}
+
+// Whether the local part or local singleton `d` is one another program writes: one of the layout's
+static bool embed_writable(const layout_decls *types, const decl *d)
+{
+    return layout_index(types, d) >= 0;
+}
+
+static void gen_embed_writes(gen *g)
+{
+    const program *prog = g->prog;
+    sb *o = &g->c;
+    const layout_decls types = layout_types(prog);
+    decl_list writable = {0};
+    for (int i = 0; i < prog->local_parts.count; i++) {
+        const decl *part = prog->local_parts.items[i];
+        if (part->part_of && !part->part_of->builtin && embed_writable(&types, part)) vec_push(writable, part);
+    }
+    // Tide's own local singletons (Session...) are Tide's to write
+    for (int i = 0; i < prog->singletons.count; i++) {
+        const decl *d = prog->singletons.items[i];
+        if (d->is_local && !d->part_of && !d->builtin && embed_writable(&types, d)) vec_push(writable, d);
+    }
+    // Each writable type is made and put as a struct is, by its fields
+    embed_reach r = {0};
+    for (int i = 0; i < writable.count; i++) {
+        if (!embed_reached(&r.structs, writable.items[i])) vec_push(r.structs, writable.items[i]);
+        for (int k = 0; k < writable.items[i]->fields.count; k++) embed_reach_type(&r, writable.items[i]->fields.items[k].type);
+    }
+    sb_put(o, "// Local state another program writes (tide_embed_game.write_local): what follows a value, and what's made of it\n"
+              "#define TIDE_EMBED_KEEP 0xFFFFFFFFu\n\n"
+              "typedef struct tide_embed_said {\n    const uint8_t *tail;\n    uint32_t size;\n} tide_embed_said;\n\n"
+              "// Entry `handle`'s bytes: none for 0 or TIDE_EMBED_KEEP, false for one that isn't there whole\n"
+              "TIDE_HELPER bool tide_embed_said_bytes(const tide_embed_said *said, const uint32_t handle, const uint8_t **bytes, uint32_t *length)\n{\n"
+              "    *bytes = NULL;\n    *length = 0;\n    if (!handle || handle == TIDE_EMBED_KEEP) return true;\n"
+              "    uint32_t count;\n    if (said->size < sizeof count) return false;\n    memcpy(&count, said->tail, sizeof count);\n"
+              "    if (handle > count || 4u + (uint64_t)count * 8u > said->size) return false;\n"
+              "    uint32_t entry[2];\n    memcpy(entry, said->tail + 4u + (size_t)(handle - 1u) * 8u, sizeof entry);\n"
+              "    const uint64_t start = 4u + (uint64_t)count * 8u + entry[0];\n"
+              "    if (start + entry[1] > said->size || entry[1] > (uint32_t)INT32_MAX) return false;\n"
+              "    *bytes = said->tail + start;\n    *length = entry[1];\n    return true;\n}\n\n"
+              "// ...as text: false for text that isn't UTF-8\n"
+              "TIDE_HELPER bool tide_embed_said_text(const tide_embed_said *said, const uint32_t handle, tide_str *out)\n{\n"
+              "    const uint8_t *bytes;\n    uint32_t length;\n    *out = (tide_str){0};\n"
+              "    if (!tide_embed_said_bytes(said, handle, &bytes, &length)) return false;\n    if (!length) return true;\n"
+              "    const char *text = (const char *)bytes;\n    if (!tide_utf8_valid(text, (int32_t)length)) return false;\n"
+              "    *out = (tide_str){text, (int32_t)length, tide_utf8_chars(text, (int32_t)length)};\n    return true;\n}\n\n"
+              "// A map's or set's handle, in its first word\n"
+              "TIDE_HELPER uint32_t tide_embed_said_map(const tide_map *m)\n{\n    uint32_t handle;\n    memcpy(&handle, m, sizeof handle);\n"
+              "    return handle;\n}\n\n"
+              "// A bool's byte other than 0 or 1, and a char that's no character, are their zero\n"
+              "TIDE_HELPER void tide_embed_said_bool(void *b)\n{\n    uint8_t v;\n    memcpy(&v, b, 1);\n    if (v > 1u) memset(b, 0, 1);\n}\n\n"
+              "TIDE_HELPER void tide_embed_said_char(int32_t *c)\n{\n"
+              "    if (*c < 0 || *c > 0x10FFFF || (*c >= 0xD800 && *c <= 0xDFFF)) *c = 0;\n}\n\n");
+    // What makes each struct, list, map and grid reached, declared first, as they call each other
+    for (int i = 0; i < r.structs.count; i++) {
+        const decl *d = r.structs.items[i];
+        const char *name = type_cname(d);
+        const type t = {TY_STRUCT, (decl *)d};
+        if (embed_needs_make(t)) sb_printf(o, "TIDE_HELPER bool tide_embed_make_%s(%s *v, const tide_embed_said *said);\n", name, name);
+        if (embed_needs_put(t)) sb_printf(o, "TIDE_HELPER void tide_embed_put_%s(%s *cell, const %s *made, const %s *said);\n", name, name, name, name);
+    }
+    for (int i = 0; i < r.lists.count; i++) {
+        sb_printf(o, "TIDE_HELPER bool tide_embed_unlist%d(tide_list *l, const tide_embed_said *said);\n", r.lists.items[i]->index);
+    }
+    for (int i = 0; i < r.maps.count; i++) {
+        sb_printf(o, "TIDE_HELPER bool tide_embed_unmap%d(tide_map *m, const tide_embed_said *said);\n", r.maps.items[i]->index);
+    }
+    for (int i = 0; i < r.grids.count; i++) {
+        sb_printf(o, "TIDE_HELPER bool tide_embed_un_%s(tide_grid *g, const tide_embed_said *said);\n", grid_shape_name(r.grids.items[i]));
+    }
+    sb_put(o, "\n");
+    for (int i = 0; i < r.structs.count; i++) {
+        const decl *d = r.structs.items[i];
+        const char *name = type_cname(d);
+        const type t = {TY_STRUCT, (decl *)d};
+        if (embed_needs_make(t)) {
+            sb_printf(o, "TIDE_HELPER bool tide_embed_make_%s(%s *v, const tide_embed_said *said)\n{\n    bool ok = true;\n    (void)said;\n",
+                      name, name);
+            for (int k = 0; k < d->fields.count; k++) {
+                sb lv = {0};
+                sb_printf(&lv, "v->%s", field_cname(&d->fields.items[k]));
+                embed_make_value(o, d->fields.items[k].type, lv.data, "said", "    ", 0);
+            }
+            sb_put(o, "    return ok;\n}\n\n");
+        }
+        if (embed_needs_put(t)) {
+            sb_printf(o, "TIDE_HELPER void tide_embed_put_%s(%s *cell, const %s *made, const %s *said)\n{\n"
+                         "    (void)cell;\n    (void)made;\n    (void)said;\n", name, name,
+                      name, name);
+            for (int k = 0; k < d->fields.count; k++) {
+                const char *f = field_cname(&d->fields.items[k]);
+                sb c = {0}, m = {0}, s = {0};
+                sb_printf(&c, "cell->%s", f);
+                sb_printf(&m, "made->%s", f);
+                sb_printf(&s, "said->%s", f);
+                embed_put_value(o, d->fields.items[k].type, c.data, m.data, s.data, "    ", 0);
+            }
+            sb_put(o, "}\n\n");
+        }
+    }
+    // A list: its elements side by side, each made what it says
+    for (int i = 0; i < r.lists.count; i++) {
+        const decl *list = r.lists.items[i];
+        const type element = list_elem(list);
+        const char *c = elem_ctype(element);
+        sb_printf(o, "TIDE_HELPER bool tide_embed_unlist%d(tide_list *l, const tide_embed_said *said)\n{\n"
+                     "    const uint32_t handle = (uint32_t)l->at;\n    *l = (tide_list){0};\n"
+                     "    const uint8_t *bytes;\n    uint32_t length;\n"
+                     "    if (!tide_embed_said_bytes(said, handle, &bytes, &length) || length %% sizeof(%s)) return false;\n"
+                     "    if (!length) return true;\n"
+                     "    *l = tide_list_from(bytes, (int32_t)(length / sizeof(%s)), (uint32_t)sizeof(%s));\n",
+                  list->index, c, c, c);
+        if (embed_needs_make(element)) {
+            sb_printf(o, "    tide_list_prepare(l, sizeof(%s), TIDE_IN_SCRATCH);\n    bool ok = true;\n"
+                         "    for (int32_t i = 0; ok && i < tide_list_count(*l); i++) {\n"
+                         "        %s *e = tide_list_at_mut(*l, i, sizeof(%s));\n        if (!e) return false;\n",
+                      c, c, c);
+            embed_make_value(o, element, "(*e)", "said", "        ", 0);
+            sb_put(o, "    }\n    return ok;\n}\n\n");
+        } else {
+            sb_put(o, "    return true;\n}\n\n");
+        }
+    }
+    // A map: its count, 0, its keys side by side (to 8 bytes), then its values side by side, each added in order; a
+    // set its keys alone
+    for (int i = 0; i < r.maps.count; i++) {
+        const decl *m = r.maps.items[i];
+        const bool set = m->is_set;
+        const type key = m->fields.items[0].type;
+        const type value = set ? (type){TY_VOID, NULL} : m->fields.items[1].type;
+        const char *kc = elem_ctype(key), *vc = set ? "uint8_t" : elem_ctype(value);
+        sb_printf(o, "TIDE_HELPER bool tide_embed_unmap%d(tide_map *m, const tide_embed_said *said)\n{\n"
+                     "    const uint32_t handle = tide_embed_said_map(m);\n    memset(m, 0, sizeof *m);\n"
+                     "    const uint8_t *bytes;\n    uint32_t length;\n"
+                     "    if (!tide_embed_said_bytes(said, handle, &bytes, &length)) return false;\n"
+                     "    if (!length) return true;\n    if (length < 8u) return false;\n"
+                     "    uint32_t count;\n    memcpy(&count, bytes, sizeof count);\n"
+                     "    const uint64_t keys = ((uint64_t)count * sizeof(%s) + 7u) & ~7ull;\n"
+                     "    if (8u + keys + %s%s%s > length) return false;\n    bool ok = true;\n"
+                     "    for (uint32_t i = 0; ok && i < count; i++) {\n"
+                     "        %s k;\n        memcpy(&k, bytes + 8u + (size_t)i * sizeof k, sizeof k);\n",
+                  m->index, kc, set ? "0u" : "(uint64_t)count * sizeof(", set ? "" : vc, set ? "" : ")", kc);
+        embed_make_value(o, key, "k", "said", "        ", 0);
+        const char *karg = key.kind == TY_STRING ? "tide_text_view(k)" : "k";
+        if (set) {
+            sb_printf(o, "        if (ok) (void)tide_map%d_add(m, %s, TIDE_IN_SCRATCH);\n", m->index, karg);
+        } else {
+            sb_printf(o, "        %s v;\n        memcpy(&v, bytes + 8u + keys + (size_t)i * sizeof v, sizeof v);\n", vc);
+            embed_make_value(o, value, "v", "said", "        ", 0);
+            sb_printf(o, "        if (ok) tide_map%d_set(m, %s, %s, TIDE_IN_SCRATCH);\n", m->index, karg,
+                      value.kind == TY_STRING ? "tide_text_view(v)" : "v");
+        }
+        sb_put(o, "    }\n    return ok;\n}\n\n");
+    }
+    // A grid: as the view packet has one (its header, then each chunk: its place and its cells, to 8 bytes), in
+    // chunks of any size: copied whole where they're the grid's own, else cell by cell
+    for (int i = 0; i < r.grids.count; i++) {
+        const decl *grid = r.grids.items[i];
+        const char *shape = grid_shape_name(grid);
+        const type cell = grid->fields.items[0].type;
+        sb_printf(o, "TIDE_HELPER bool tide_embed_un_%s(tide_grid *g, const tide_embed_said *said)\n{\n"
+                     "    const uint32_t handle = (uint32_t)g->at;\n    *g = (tide_grid){0};\n"
+                     "    const uint8_t *bytes;\n    uint32_t length;\n"
+                     "    if (!tide_embed_said_bytes(said, handle, &bytes, &length)) return false;\n    if (!length) return true;\n",
+                  shape);
+        if (type_has_text(cell) || embed_kept(cell)) {
+            sb_put(o, "    return false; // Cells that hold text or this machine's resources: no other program gives one\n}\n\n");
+            continue;
+        }
+        sb_printf(o, "    const tide_grid_shape *s = &%s;\n    int32_t head[12];\n    if (length < sizeof head) return false;\n"
+                     "    memcpy(head, bytes, sizeof head);\n"
+                     "    if ((uint32_t)head[0] != s->dims || (uint32_t)head[1] != s->cell) return false;\n"
+                     "    for (int a = 0; a < 3; a++) {\n        if (head[2 + a] < 0 || head[2 + a] > 12 || head[5 + a] < 0) return false;\n    }\n"
+                     "    if (head[2] + head[3] + head[4] > 24 || (s->dims == 2 && (head[4] != 0 || head[7] != 0)) || head[8] < 0) return false;\n"
+                     "    const uint32_t cells = 1u << (head[2] + head[3] + head[4]);\n"
+                     "    const uint64_t each = 16u + (((uint64_t)cells * s->cell + 7u) & ~7ull);\n"
+                     "    if (48u + (uint64_t)head[8] * each > length) return false;\n"
+                     "    *g = tide_grid_new(s->dims, head[5], head[6], head[7]);\n"
+                     "    const bool same = (uint32_t)head[2] == s->shift[0] && (uint32_t)head[3] == s->shift[1] && (uint32_t)head[4] == s->shift[2];\n"
+                     "    for (int32_t r = 0; r < head[8]; r++) {\n"
+                     "        const uint8_t *chunk = bytes + 48u + (size_t)r * each, *from = chunk + 16u;\n"
+                     "        int32_t place[3];\n        memcpy(place, chunk, sizeof place);\n"
+                     "        int64_t origin[3];\n        bool inside = true;\n"
+                     "        for (int a = 0; a < 3; a++) {\n"
+                     "            origin[a] = (int64_t)place[a] * ((int64_t)1 << head[2 + a]);\n"
+                     "            inside = inside && origin[a] >= INT32_MIN && origin[a] + ((int64_t)1 << head[2 + a]) - 1 <= INT32_MAX;\n        }\n"
+                     "        bool any = false;\n"
+                     "        for (uint64_t b = 0; b < (uint64_t)cells * s->cell && !any; b++) any = from[b] != 0;\n"
+                     "        if (!inside || !any) continue; // A chunk of zeros is none\n"
+                     "        if (same) {\n"
+                     "            uint8_t *to = tide_grid_poke(g, (int32_t)origin[0], (int32_t)origin[1], (int32_t)origin[2], s, true, TIDE_IN_SCRATCH);\n"
+                     "            if (!to) continue; // Outside the grid\n"
+                     "            memcpy(to, from, (size_t)cells * s->cell);\n",
+                  shape);
+        if (embed_needs_make(cell)) {
+            const char *cc = c_type(cell);
+            sb_printf(o, "            bool ok = true;\n            for (uint32_t c = 0; c < cells; c++) {\n"
+                         "                %s *e = (%s *)(void *)(to + (size_t)c * s->cell);\n", cc, cc);
+            embed_make_value(o, cell, "(*e)", "said", "                ", 0);
+            sb_put(o, "            }\n            (void)ok;\n");
+        }
+        sb_put(o, "            continue;\n        }\n"
+                  "        for (uint32_t c = 0; c < cells; c++) {\n"
+                  "            const uint8_t *one = from + (size_t)c * s->cell;\n            bool set = false;\n"
+                  "            for (uint32_t b = 0; b < s->cell && !set; b++) set = one[b] != 0;\n            if (!set) continue;\n"
+                  "            const uint32_t mx = (1u << head[2]) - 1u, my = (1u << head[3]) - 1u;\n"
+                  "            const int32_t x = (int32_t)(origin[0] + (c & mx)), y = (int32_t)(origin[1] + (c >> head[2] & my));\n"
+                  "            const int32_t z = (int32_t)(origin[2] + (c >> (head[2] + head[3])));\n"
+                  "            uint8_t *to = tide_grid_poke(g, x, y, z, s, true, TIDE_IN_SCRATCH);\n"
+                  "            if (!to) continue;\n            memcpy(to, one, s->cell);\n");
+        if (embed_needs_make(cell)) {
+            const char *cc = c_type(cell);
+            sb_printf(o, "            bool ok = true;\n            %s *e = (%s *)(void *)to;\n", cc, cc);
+            embed_make_value(o, cell, "(*e)", "said", "            ", 0);
+            sb_put(o, "            (void)ok;\n");
+        }
+        sb_put(o, "        }\n    }\n    return true;\n}\n\n");
+    }
+
+    // The writer: each local part and local singleton by the schema's type
+    sb_put(o, "static bool tide_embed_write_local(void *local_state, int32_t type, uint64_t birth, uint64_t lineage, const void *value,\n"
+              "                                   uint32_t size)\n{\n"
+              "    tide_local *l = local_state;\n    const tide_entity e = {birth, lineage};\n"
+              "    (void)l;\n    (void)e;\n    (void)value;\n    (void)size;\n");
+    if (!writable.count) {
+        sb_put(o, "    (void)type;\n    return false;\n}\n\n");
+        return;
+    }
+    sb_put(o, "    if (!l || !value) return false;\n"
+              "    // The local world's heaps for what's made there, and the scratch area for what's made on the way, as they were\n"
+              "    tide_heaps *const was[2] = {tide_world_heaps[TIDE_IN_MATCH], tide_world_heaps[TIDE_IN_LOCAL]};\n");
+    sb_printf(o, "    tide_text_use(was[0], %s);\n", world_heap(prog, true) ? "&l->heap" : "was[1]");
+    sb_put(o, "    const uint64_t mark = tide_scratch_mark();\n    bool ok = false;\n    switch (type) {\n");
+    for (int i = 0; i < writable.count; i++) {
+        const decl *d = writable.items[i];
+        const char *name = type_cname(d);
+        const type t = {TY_STRUCT, (decl *)d};
+        const bool component = d->part_of && d->kind == DECL_COMPONENT;
+        sb_printf(o, "    case %d: { // " STR_FMT "%s\n", layout_index(&types, d), STR_ARG(d->part_of ? d->part_of->qualified : d->qualified),
+                  d->part_of ? "'s local fields" : ", this machine's");
+        sb_printf(o, "        if (size < sizeof(%s)%s) break;\n        %s said;\n        memcpy(&said, value, sizeof said);\n"
+                     "        const tide_embed_said from = {(const uint8_t *)value + sizeof said, size - (uint32_t)sizeof said};\n"
+                     "        (void)from;\n        %s made = said;\n",
+                  name, component ? " || (!birth && !lineage)" : "", name, name);
+        if (embed_needs_make(t)) sb_printf(o, "        ok = tide_embed_make_%s(&made, &from);\n        if (!ok) break;\n", name);
+        else sb_put(o, "        ok = true;\n");
+        sb cell = {0};
+        if (component) {
+            const char *table = fields_table(d), *columns = fields_columns(d);
+            sb_printf(o, "        uint32_t row = tide_attached_find(&l->%s, %s, e);\n"
+                         "        if (row == TIDE_ATTACHED_NONE) row = tide_attach_%s(l, e, 0u);\n"
+                         "        %s *cell = tide_attached_cell(&l->%s, %s, row);\n",
+                      table, columns, name, name, table, columns);
+        } else if (d->part_of) {
+            sb_printf(o, "        %s *cell = &l->%s_local;\n", name, type_cname(d->part_of));
+        } else {
+            sb_printf(o, "        %s *cell = &l->%s;\n", name, name);
+        }
+        sb_put(&cell, "(*cell)");
+        embed_put_value(o, t, cell.data, "made", "said", "        ", 0);
+        sb_put(o, "        break;\n    }\n");
+    }
+    sb_put(o, "    default:\n        break;\n    }\n    tide_scratch_reset(mark);\n    tide_text_use(was[0], was[1]);\n    return ok;\n}\n\n");
+}
+
 static void gen_embed(gen *g)
 {
     const program *prog = g->prog;
@@ -765,7 +1223,25 @@ static void gen_embed(gen *g)
         }
         sb_put(o, "        return true;\n    }\n");
     }
+    // ...and a local singleton's of the game's own, which a script hands its texture whole (TideRunner.Set)
+    for (int i = 0; i < prog->singletons.count; i++) {
+        const decl *d = prog->singletons.items[i];
+        const int index = layout_index(&types, d);
+        int given = 0;
+        for (int k = 0; k < d->fields.count; k++) given += embed_given(d->fields.items[k].type);
+        if (!d->is_local || d->part_of || d->builtin || index < 0 || !given) continue;
+        const char *name = type_cname(d);
+        sb_printf(o, "    case %d: { // " STR_FMT ", this machine's\n        if (birth || lineage || (", index, STR_ARG(d->qualified));
+        for (int k = 0, said = 0; k < d->fields.count; k++) {
+            const field *f = &d->fields.items[k];
+            if (!embed_given(f->type)) continue;
+            sb_printf(o, "%s(offset != offsetof(%s, %s) || size != sizeof(((%s *)0)->%s))", said++ ? " && " : "", name, field_cname(f),
+                      name, field_cname(f));
+        }
+        sb_printf(o, ")) return false;\n        memcpy((uint8_t *)&l->%s + offset, value, size);\n        return true;\n    }\n", name);
+    }
     sb_put(o, "    default:\n        return false;\n    }\n}\n\n");
+    gen_embed_writes(g);
 
     // The tables
     int components = 0;
@@ -878,7 +1354,7 @@ static void gen_embed(gen *g)
     sb_printf(o, "\nconst tide_embed_game tide_game_embed = {\n"
                  "    %d, %s, %s, %s,\n    %d, %s, %s,\n    %d, %s,\n    %d, %s,\n    %d, %s,\n    %d, %s,\n    %d, %s,\n"
                  "    tide_embed_view, tide_embed_command, tide_embed_start, tide_embed_schema, tide_embed_defaults,\n"
-                 "    %d, %s,\n    tide_embed_set_local,\n};\n",
+                 "    %d, %s,\n    tide_embed_set_local,\n    tide_embed_write_local,\n};\n",
               components, components ? "tide_embed_components" : "NULL", components ? "tide_embed_component_locals" : "NULL",
               components ? "tide_embed_component_scenes" : "NULL",
               singletons, singletons ? "tide_embed_singletons" : "NULL", singletons ? "tide_embed_singleton_locals" : "NULL",

@@ -206,6 +206,16 @@ var TideWebLibrary = {
         return x.tide_unity_local_object(type, offset, birthLow, birthHigh, lineageLow, lineageHigh, item);
     },
 
+    // A value of a script's into the game's local state (tide_embed_local_value): its bytes copied in, as a command's
+    TideWebLocalValue__deps: ['$TideWeb'],
+    TideWebLocalValue: function (type, birthLow, birthHigh, lineageLow, lineageHigh, value, size) {
+        var x = TideWeb.program();
+        if (!x || !x.tide_unity_local_value || !size) return 0;
+        var at = TideWeb.copyIn(x, value, size);
+        if (!at) return 0;
+        return x.tide_unity_local_value(type, birthLow, birthHigh, lineageLow, lineageHigh, at, size);
+    },
+
     // The frame's plays of Unity's own sounds (tide_embed_sounds): 12 bytes each, copied into Unity's heap
     TideWebSounds__deps: ['$TideWeb'],
     TideWebSounds: function (count) {

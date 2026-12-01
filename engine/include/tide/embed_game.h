@@ -194,6 +194,17 @@ typedef struct tide_embed_game {
     // state takes from outside: false for any other type, offset or size, and for no entity where one is needed.
     bool (*set_local)(void *local, int32_t type, uint32_t offset, uint64_t birth, uint64_t lineage, const void *value,
                       uint32_t size);
+    // Writes local state from another program: the whole of the local fields `type` (the layout's: a component's, of
+    // the entity `birth`/`lineage`, or a match singleton's), or of a local singleton of the game's, as the view packet
+    // lays them out, their text and containers after them as a command's are (u32 count, its {offset, length}
+    // entries, the bytes), each held as its entry's place + 1, 0 for empty, and TIDE_EMBED_KEEP (0xFFFFFFFF) for one
+    // left as it is. Lists are their elements side by side, maps and sets and grids as the packet's STRINGS has them
+    // (a grid's chunks of any size). Rendering resources, sounds, fonts and Tide's own structs keep what they have
+    // (tide_embed_local_texture gives a Texture), and inside a container they're zero; a bool that isn't 0 or 1 and a
+    // char that's no character are their zero. All or nothing: false, with nothing written, for a type that's no such
+    // local state, too few bytes, no entity where one's needed, a handle past what follows, text that isn't UTF-8, or
+    // a container that isn't what it says.
+    bool (*write_local)(void *local, int32_t type, uint64_t birth, uint64_t lineage, const void *value, uint32_t size);
 } tide_embed_game;
 
 // The schema another program binds a game by, as JSON: the layout's types with their fields' offsets, what each

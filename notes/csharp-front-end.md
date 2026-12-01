@@ -283,14 +283,26 @@ runs):
   names, local ones too).
 - **The analyzer** skips the package's assemblies by a list of names, not `Tide.*`.
 
+**Scripts write local state** (2026-12-01, after the gaps; the owner's "sounds like a core functionality", the lead's
+brief; notes/unity.md, Scripts write local state, has the whole of it): `entity.Set(value)` writes the `[Local]`
+fields of an entity's component, `runner.Set(value)` a `[Local]` singleton whole or a match singleton's `[Local]`
+fields, from a data struct (every kind of value it holds, `T?` read now too) or the game's own C# struct (its plain
+fields and Textures, through `TideLayout`, whose `[Local]` fields are read now too). A match field given another value
+than the match has is left as it is and said in the Console (a command changes the match), and `Set` returns false.
+Tide's views see a write the next frame, `Get` at once. `Tide.Texture` holds one of Unity's textures
+(`face = myTexture2D`, `(UnityEngine.Texture)face`), so a local singleton gets one from a script. The CSharpSample's
+game has `Ball`'s `[Local]` shade and drawn, `Thrower`'s `[Local]` glances and the local singleton `Skin`, which
+`Assets/Scripts/Painter.cs` writes and `AScriptWritesLocalStateThroughTheGamesStructs` and the IL2CPP smoke check.
+
 **Gaps**
 
-- A data struct is read, never written: a script changes the match by commands, and local state through the
-  generated classes' Unity objects alone (`WriteAssets`); a wholly local singleton's Unity texture has no class to be
-  handed over by. Local singletons are read in a match only.
-- Tide's resources read as zero, a list of one as null; `Grid2.ToBytes`/`FromBytes`/`Sample` throw outside lowered
-  code.
-- Text and lists of C#-declared types aren't read (TideLayout copies plain fields alone).
+- Local singletons are read in a match only; a write outside one starts from zeros for the fields C# has no type for
+  (`int4`, `double2`, a LocalEntity...), and the rest are written as given.
+- Tide's resources read as zero, a list of one as null (and a write leaves them); `Grid2.ToBytes`/`FromBytes`/`Sample`
+  throw outside lowered code.
+- Text and lists of C#-declared types aren't read or written (TideLayout copies plain fields alone).
+- Reading a map's text keys, and the text of a list's structs, makes a string each read (DataTests' types had neither;
+  found measuring writes).
 - The analyzer asks the compilation for its C# errors (`GetDiagnostics`), which binds the assembly a second time: not measured on a large project.
 
 ## The defaults weaver

@@ -61,7 +61,10 @@ TIDE_TEST(unity_code_writes_the_samples_package)
     if (!all_same) {
         printf("    If the Sample's Bounce.tide changed, tide unity (the Sample's Unity tests) writes its package again; copy\n"
                "    its Library/Tide/outline.json, cut to Bounce.tide's types with their file as Tide/Bounce.tide, to\n"
-               "    %s\n", TIDE_UNITY_SAMPLE_OUTLINE);
+               "    %s\n"
+               "    What this tide writes of the package is in %s\n", TIDE_UNITY_SAMPLE_OUTLINE, dir);
+        free(outline);
+        return; // Left there to compare
     }
     // A stale component's script goes
     snprintf(to, sizeof to, "%s/Components/Gone.cs", dir);
@@ -129,6 +132,13 @@ TIDE_TEST(unity_code_writes_one_data_struct_a_type)
     TIDE_CHECK(ball_local && ball_local < strchr(ball_data, '\n'));
     TIDE_CHECK(strstr(types, "Data<global::Tide.Game.Plates>(\"Plates\", ") != NULL);
     TIDE_CHECK(!strstr(types, "Data<global::Tide.Game.Spinner>") && !strstr(types, "Data<global::Tide.Game.Trail>"));
+    // ...and what writes them: a local part's fields and what tells match fields apart, a local singleton whole
+    const char *ball_writes = strstr(types, "TideTypes.DataWrites<global::Tide.Game.Ball>(null, global::Tide.Authoring.TideGameData.PutLocal");
+    const char *ball_changed = ball_writes ? strstr(ball_writes, ", global::Tide.Authoring.TideGameData.Changed") : NULL;
+    TIDE_CHECK(ball_changed && ball_changed < strchr(ball_writes, '\n'));
+    const char *plates_writes = strstr(types, "TideTypes.DataWrites<global::Tide.Game.Plates>(global::Tide.Authoring.TideGameData.Put");
+    const char *plates_end = plates_writes ? strstr(plates_writes, ", null, null);\n") : NULL;
+    TIDE_CHECK(plates_end && plates_end < strchr(plates_writes, '\n'));
     free(types);
     // The data structs: Tide's, never the C#'s
     snprintf(path, sizeof path, "%s/TideGameData.cs", dir);
@@ -163,7 +173,24 @@ TIDE_TEST(unity_code_writes_one_data_struct_a_type)
     TIDE_CHECK(local && strstr(local, "            var v = (global::Tide.Authoring.BallLocal*)bytes;\n"));
     TIDE_CHECK(local && strstr(local, "            into.heard = v->heard;\n"));
     TIDE_CHECK(local && strstr(local, "            into.badge = global::Tide.Unity.TideRunner.UnityObject<global::UnityEngine.Mesh>(runner, *(ulong*)v->badge);\n"));
-    TIDE_CHECK(!strstr(data, "into.mark"));
+    // ...and a Texture as the Unity texture the runner handed it, if any
+    TIDE_CHECK(local && strstr(local, "            into.mark = global::Tide.Unity.TideGameWrite.Texture(runner, v->mark);\n"));
+    // What scripts write (TideEntity.Set): the local part's fields, each into its place, a Texture and Unity's objects
+    // handed over by their places, and what tells the match fields apart; a struct's, whole, and its sameness
+    const char *put = strstr(data, " PutLocal");
+    TIDE_CHECK(put && strstr(put, "            *(int*)(into + 0) = value.heard;\n"));
+    TIDE_CHECK(put && strstr(put, "            writer.Texture(8u, global::Tide.Unity.TideGameWrite.UnityTexture(value.mark));\n"));
+    TIDE_CHECK(put && strstr(put, "            *(ulong*)(into + 56) = writer.Object(56u, value.badge);\n"));
+    const char *changed = strstr(data, " Changed");
+    TIDE_CHECK(changed && strstr(changed, "            if (!(value.velocity.Equals(now.velocity))) return \"velocity\";\n"));
+    const char *changed_end = changed ? strstr(changed, "return null;") : NULL;
+    const char *heard = changed ? strstr(changed, "value.heard") : NULL;
+    TIDE_CHECK(changed_end && (!heard || heard > changed_end)); // Match fields alone
+    TIDE_CHECK(strstr(data, "(in global::Tide.Game.Plates value, byte* into, global::Tide.Unity.TideLocalWriter writer)") != NULL);
+    // ...and a T?: its value and whether it has one, read as C#'s and written back
+    TIDE_CHECK(strstr(data, "            into.best = (v->best[4] != 0 ? (int?)(*(int*)v->best) : null);\n") != NULL);
+    TIDE_CHECK(strstr(data, "            if (value.best is int s0) { *(int*)(into + 96) = s0; (into + 96)[4] = 1; } else { for (var z0 = 0; z0 < 8; "
+                            "z0++) (into + 96)[z0] = 0; }\n") != NULL);
     // A wholly local singleton: its data struct, [Local], its rendering resources in Tide.Api's types
     TIDE_CHECK(strstr(data, "    [global::Tide.Local]\n    public partial struct Plates : global::Tide.ISingleton\n") != NULL);
     TIDE_CHECK(strstr(data, "        public global::System.Collections.Generic.List<global::Tide.Game.PlateCorner> corners;\n") != NULL);
@@ -245,9 +272,13 @@ TIDE_TEST(unity_code_adds_no_struct_beside_a_kept_component)
     char *schema = sys_read_file(path, &size);
     TIDE_REQUIRE(schema != NULL);
     TIDE_REQUIRE(unity_code_write(dir, schema, NULL, NULL, 0));
-    char *listed = strstr(schema, "\"components\":[8,");
+    // Owner, the first component listed, no component: its number written over with spaces ([   11,...)
+    char *listed = strstr(schema, "\"components\":[");
     TIDE_REQUIRE(listed != NULL);
-    memcpy(listed + strlen("\"components\":["), "  ", 2); // [  9,...: Owner (type 8) no component
+    for (char *at = listed + strlen("\"components\":["); *at >= '0' && *at <= '9'; at++) *at = ' ';
+    TIDE_REQUIRE(strstr(listed, "[ ") == listed + strlen("\"components\":") && strstr(listed, ",") != NULL);
+    // ...and its comma, so the list is the rest
+    *strchr(listed, ',') = ' ';
     TIDE_REQUIRE(unity_code_add(dir, schema, NULL, NULL, 0));
     free(schema);
     snprintf(path, sizeof path, "%s/Components/Owner.cs", dir);

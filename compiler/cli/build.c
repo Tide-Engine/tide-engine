@@ -4390,7 +4390,7 @@ static const char *const embed_exports[] = {"tide_embed_abi", "tide_embed_create
                                             "tide_embed_travel_of", "tide_embed_travel_keep", "tide_embed_pause",
                                             "tide_embed_step", "tide_embed_show", "tide_embed_continue", "tide_embed_recording", "tide_embed_replay",
                                             "tide_embed_replay_end", "tide_embed_log", "tide_embed_view_want",
-                                            "tide_embed_view_again", "tide_embed_local_texture", "tide_embed_local_object",
+                                            "tide_embed_view_again", "tide_embed_local_texture", "tide_embed_local_object", "tide_embed_local_value",
                                             "tide_embed_sounds", NULL};
 
 typedef struct numbered {
@@ -5132,6 +5132,14 @@ static const char unity_web_asset_exports[] =
     "{\n"
     "    return tide_embed_local_object(unity_embed, type, offset, (uint64_t)birth_low | (uint64_t)birth_high << 32,\n"
     "                                   (uint64_t)lineage_low | (uint64_t)lineage_high << 32, object);\n"
+    "}\n"
+    "\n"
+    "// A value of Unity's into the game's local state (tide_embed_local_value): its bytes, which the page copied in\n"
+    "TIDE_UNITY_EXPORT(tide_unity_local_value) int tide_unity_local_value(uint32_t type, uint32_t birth_low, uint32_t birth_high, uint32_t lineage_low,\n"
+    "                                                                     uint32_t lineage_high, const void *value, uint32_t size)\n"
+    "{\n"
+    "    return tide_embed_local_value(unity_embed, type, (uint64_t)birth_low | (uint64_t)birth_high << 32,\n"
+    "                                  (uint64_t)lineage_low | (uint64_t)lineage_high << 32, value, size);\n"
     "}\n"
     "\n"
     "// The frame's sounds of Unity's own, for the page to copy out: where they are, and how many (12 bytes each)\n"

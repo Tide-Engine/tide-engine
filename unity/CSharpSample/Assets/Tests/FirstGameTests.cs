@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using Tide.Unity;
 using UnityEngine;
@@ -186,6 +187,51 @@ public sealed class FirstGameTests
         Assert.AreEqual(Tide.Game.Box3D.BodyType.Dynamic, body.type, "a dynamic body, Box3D's default");
         Assert.AreEqual(0.5f, Crate().Get<Tide.Game.Box3D.Sphere>().radius, "with the sphere spawned");
         Assert.AreEqual(body.position.y, Crate().Get<Tide.Game.Glow>().level, 0.5f, "Measure keeps its height in Glow");
+    }
+
+    // A script writes the game's local state through the game's own structs (Painter, TideEntity.Set and
+    // TideRunner.Set): a ball's [Local] shade, which Get reads at once and the lowered DrawBalls view draws and keeps as
+    // drawn in the next frame; a player's local field beside a match field it changed, which is left as the match has
+    // it and said; and one of Unity's textures for the local singleton Skin, whose view reads its size
+    [UnityTest]
+    public IEnumerator AScriptWritesLocalStateThroughTheGamesStructs()
+    {
+        yield return Started();
+        var painter = new GameObject("Painter").AddComponent(Script("Balls.Painter"));
+        painter.SendMessage("Shade", Find(false));
+        Assert.IsTrue((bool)Field(painter, "shaded"), "the ball's local field written");
+        var written = Time.frameCount;
+        painter.SendMessage("ReadBack", Find(false));
+        Assert.AreEqual(0.5f, (float)Field(painter, "shade"), "what Get reads from then on");
+        Assert.AreEqual(0f, (float)Field(painter, "drawn"), "this frame's views ran before the script wrote");
+        yield return Until(() =>
+        {
+            painter.SendMessage("ReadBack", Find(false));
+            return (float)Field(painter, "drawn") == 0.5f;
+        }, 2f);
+        Assert.AreEqual(0.5f, (float)Field(painter, "drawn"), "DrawBalls drew it and kept it");
+        Assert.AreEqual(written + 1, Time.frameCount, "in the frame after the write");
+
+        var player = Find(true);
+        LogAssert.Expect(LogType.Error, new Regex(@"Thrower\.tossed is the match's, which a script changes through a command"));
+        painter.SendMessage("Overreach", player);
+        Assert.IsFalse((bool)Field(painter, "overreached"), "not all of it written");
+        painter.SendMessage("ReadBack", player);
+        Assert.AreEqual(3, (int)Field(painter, "glances"), "the local field written");
+        Assert.AreEqual(0, (int)Field(painter, "tossed"), "the match's left as it was");
+
+        var face = new Texture2D(4, 2);
+        painter.SendMessage("Skin", face);
+        Assert.IsTrue((bool)Field(painter, "skinned"), "the local singleton written");
+        yield return Until(() =>
+        {
+            painter.SendMessage("ReadSkin", face);
+            return (Vector2Int)Field(painter, "seen") == new Vector2Int(4, 2);
+        }, 2f);
+        Assert.AreEqual(new Vector2Int(4, 2), (Vector2Int)Field(painter, "seen"), "Skinning read Unity's texture as a Texture");
+        Assert.IsTrue((bool)Field(painter, "sameTexture"), "and the field reads back as that texture");
+        Object.Destroy(painter.gameObject);
+        Object.Destroy(face);
     }
 
     // This machine's player joins the match (AddPlayer, on PlayerJoined) with its own entity, which Steer moves by the

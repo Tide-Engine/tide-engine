@@ -248,7 +248,14 @@ type's local fields too, its grids' cells, and Unity's own meshes, materials and
 clips its local fields hold; `runner.Get<T>()` reads a local singleton's the
 same way. An event's handler that takes a second parameter,
 `runner.On<Tide.Game.Hit>((hit, heard) => ...)`, has its tick, whether it's
-verified and the GameObject it was sent to. The same `TideEntity` holds its authored
+verified and the GameObject it was sent to. A script writes this machine's
+state through the same structs: `entity.Set(value)` writes the local fields of
+the entity's component, `runner.Set(value)` a local singleton whole (one of
+Unity's textures in a `Texture` field, `runner.Set(new Tide.Game.Skin { face =
+myTexture2D })`) or a match singleton's local fields. A match field given
+another value than the match has is left as it is and said in the Console (the
+match changes through commands), and `Set` returns false. Tide's views see the
+write from the next frame, `Get` at once. The same `TideEntity` holds its authored
 components and live binding; `Showing` says whether it is currently bound. Scripts
 can find it and subscribe to its events before the match starts. `TideRunner.Current.Send(command)`
 sends a command, as local code's call of it does.
@@ -364,7 +371,8 @@ it has a size, as above. A script can set the field in Play
 the next frame; a field left empty keeps the default its Tide declaration
 gives it. A singleton's local `Texture` field is set the same way from a
 script, `runner.Get<Tide.Authoring.Hud>().logo = texture;`, as a singleton has no
-inspector. A player build keeps the textures as it keeps anything a prefab or
+inspector, and a local singleton's through its data struct,
+`runner.Set(new Tide.Game.Hud { logo = texture })`. A player build keeps the textures as it keeps anything a prefab or
 a scene references. An image the game declares itself, `asset Texture logo =
 "logo.png";` in a `.tide` file, is Tide's own import of that file and draws in
 every host, Unity included; one set in Unity's inspector exists in the Unity
