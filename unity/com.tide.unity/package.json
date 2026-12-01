@@ -7,7 +7,8 @@
   "keywords": ["tide", "netcode", "multiplayer", "deterministic", "rollback"],
   "dependencies": {
     "com.unity.mathematics": "1.3.2",
-    "com.unity.modules.unitywebrequest": "1.0.0"
+    "com.unity.modules.unitywebrequest": "1.0.0",
+    "com.unity.nuget.mono-cecil": "1.11.6"
   },
   "author": {
     "name": "Tide",

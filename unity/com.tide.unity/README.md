@@ -584,3 +584,7 @@ again with the next game, so nothing has to be restarted.
 ## Requirements
 
 Unity 6000.0 or newer, and the tide version this package was made with.
+
+The package depends on Unity's `com.unity.nuget.mono-cecil` for its compile step that gives C# values Tide's defaults (a struct field's `[Default(20f)]`, from `Tide.Api`): `new T()`, `default(T)` and a class's fields of such a struct get them, in the editor and in Mono and IL2CPP players alike. Arrays are made with zeros, as C# makes them.
+
+C# 9 is the version Unity supports, and Tide's C# is written for it. **Newer C# (C# 12)** in Project Settings > Tide, off by default, adds `-langversion:12` to a `csc.rsp` in `Assets` and beside each assembly definition whose assembly references `Tide.Api` (a `csc.rsp` that sets its own version is left alone), so a struct may say its defaults with field initializers and a parameterless constructor; turning it off takes those lines away again. Values get the same defaults in both.

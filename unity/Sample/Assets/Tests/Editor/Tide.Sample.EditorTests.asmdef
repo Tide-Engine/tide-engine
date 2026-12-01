@@ -6,7 +6,9 @@
         "Tide.Runtime",
         "Tide.Game",
         "Tide.Editor",
-        "Tide.Sample.Tests"
+        "Tide.Sample.Tests",
+        "Tide.Sample.Defaults",
+        "Tide.Sample.DefaultsModern"
     ],
     "includePlatforms": [
         "Editor"

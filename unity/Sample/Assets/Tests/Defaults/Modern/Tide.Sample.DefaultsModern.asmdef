@@ -1,0 +1,19 @@
+{
+    "name": "Tide.Sample.DefaultsModern",
+    "rootNamespace": "Tide.Sample.Defaults.Modern",
+    "references": [
+        "Tide.Api",
+        "Tide.Sample.Defaults"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
