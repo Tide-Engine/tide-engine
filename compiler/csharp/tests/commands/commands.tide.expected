@@ -1,3 +1,5 @@
+scene Main { }
+
 namespace Lobby
 {
     component Name
@@ -5,8 +7,6 @@ namespace Lobby
         string value;
         PlayerID owner;
     }
-
-    scene Main { }
 
     event(Spawned) Setup(with Main)
     {

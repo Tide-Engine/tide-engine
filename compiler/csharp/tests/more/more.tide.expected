@@ -1,3 +1,8 @@
+scene Main
+{
+    int size = 20;
+}
+
 namespace Shared
 {
     component Spark
@@ -43,11 +48,6 @@ namespace Game
         {
             if (gear == 0) boost = false;
         }
-    }
-
-    scene Main
-    {
-        int size = 20;
     }
 
     component Mover

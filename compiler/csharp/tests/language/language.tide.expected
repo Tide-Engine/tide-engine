@@ -4,6 +4,8 @@ settings
     tickRate = 30;
 }
 
+scene Main { }
+
 namespace Arena
 {
     component Health
@@ -63,8 +65,6 @@ namespace Arena
     }
 
     event Died { }
-
-    scene Main { }
 
     event(Spawned) Setup(with Main)
     {

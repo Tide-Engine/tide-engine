@@ -1,3 +1,5 @@
+scene Main { }
+
 namespace Balls
 {
     component Body
@@ -5,8 +7,6 @@ namespace Balls
         [Position] float2 position;
         float2 velocity;
     }
-
-    scene Main { }
 
     event(Spawned) Setup(with Main)
     {

@@ -57,14 +57,16 @@ namespace Tide.CSharp
                     text.Append("public static partial class TideCommands\n{\n");
                     foreach (var command in commands)
                     {
+                        // Tide's name for it: its namespace's (Tide.Game's own types are named without that) and its own
+                        string tideName = (group.Key.Length == 0 || group.Key == "Tide.Game" ? "" : (group.Key.StartsWith("Tide.Game.") ? group.Key.Substring(10) : group.Key) + ".") + command.Name;
                         var payload = command.Parameters.Where(IsPayload).ToList();
                         string parameters = string.Join(", ", payload.Select(p => p.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) + " " + Escape(p.Name) + Default(p)));
                         string values = payload.Count == 0 ? "new object[0]" : "new object[] { " + string.Join(", ", payload.Select(p => Escape(p.Name))) + " }";
                         text.Append("    /// <summary>Calls the command `").Append(command.Name).Append("`: from local code it's submitted, from match code queued for the tick's end.</summary>\n");
                         text.Append("    public static void ").Append(command.Name).Append('(').Append(parameters).Append(") => global::Tide.Commands.Submit(\"")
-                            .Append(command.Name).Append("\", null, ").Append(values).Append(");\n");
+                            .Append(tideName).Append("\", null, ").Append(values).Append(");\n");
                         text.Append("    public static void ").Append(command.Name).Append("(this global::Tide.Entity entity").Append(parameters.Length > 0 ? ", " + parameters : "")
-                            .Append(") => global::Tide.Commands.Submit(\"").Append(command.Name).Append("\", entity, ").Append(values).Append(");\n");
+                            .Append(") => global::Tide.Commands.Submit(\"").Append(tideName).Append("\", entity, ").Append(values).Append(");\n");
                     }
                     text.Append("}\n");
                 }

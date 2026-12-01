@@ -193,6 +193,10 @@ namespace Tide.CSharp
         // The namespace a declaration of the game's is lowered into: its C# namespace, classes left out.
         static string SpaceOf(ISymbol symbol)
         {
+            // The scene a program starts in is the one named Main, which the engine and tide's own code (Unity's start)
+            // name without a namespace: a game's C# declares it wherever its other types are
+            if (symbol is INamedTypeSymbol scene && scene.Name == "Main" && Implements(scene, "IScene"))
+                return "";
             var ns = symbol.ContainingNamespace;
             if (ns == null || ns.IsGlobalNamespace)
                 return "";
