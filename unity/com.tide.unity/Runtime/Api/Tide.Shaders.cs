@@ -79,6 +79,29 @@ namespace Tide
         public static void Instanced<V, I, P>(List<V> vertices, List<int> indices, List<I> instances, FragShader<V> frag, P values) where V : struct where I : struct where P : struct => throw null;
         public static void Instanced<V, I, P>(List<V> vertices, List<int> indices, List<I> instances, VertShader<V> vert, FragShader<V> frag, P values) where V : struct where I : struct where P : struct => throw null;
 
+        // A mesh asset's instances, and a skinned model's (each item's optional `Pose pose` field animates it): a
+        // baked crowd's is `Draw.Instanced(stalk, items, Tide.TideShaders.BakedSkin, Lit, poses)`.
+        public static void Instanced<V, I>(Mesh<V> mesh, List<I> instances) where V : struct where I : struct => throw null;
+        public static void Instanced<V, I>(Mesh<V> mesh, List<I> instances, FragShader<V> frag) where V : struct where I : struct => throw null;
+        public static void Instanced<V, I>(Mesh<V> mesh, List<I> instances, VertShader<V> vert, FragShader<V> frag) where V : struct where I : struct => throw null;
+        public static void Instanced<V, I, P>(Mesh<V> mesh, List<I> instances, FragShader<V> frag, P values) where V : struct where I : struct where P : struct => throw null;
+        public static void Instanced<V, I, P>(Mesh<V> mesh, List<I> instances, VertShader<V> vert, FragShader<V> frag, P values) where V : struct where I : struct where P : struct => throw null;
+        public static void Instanced<V, I>(Mesh<V> mesh, List<I> instances, Texture texture, VertShader<V> vert, FragShader<V> frag) where V : struct where I : struct => throw null;
+        public static void Instanced<V, I, P>(Mesh<V> mesh, List<I> instances, Texture texture, VertShader<V> vert, FragShader<V> frag, P values) where V : struct where I : struct where P : struct => throw null;
+        public static void Instanced<V, I>(SkinnedMesh<V> model, List<I> instances) where V : struct where I : struct => throw null;
+        public static void Instanced<V, I>(SkinnedMesh<V> model, List<I> instances, FragShader<V> frag) where V : struct where I : struct => throw null;
+        public static void Instanced<V, I>(SkinnedMesh<V> model, List<I> instances, VertShader<V> vert, FragShader<V> frag) where V : struct where I : struct => throw null;
+        public static void Instanced<V, I, P>(SkinnedMesh<V> model, List<I> instances, FragShader<V> frag, P values) where V : struct where I : struct where P : struct => throw null;
+        public static void Instanced<V, I, P>(SkinnedMesh<V> model, List<I> instances, VertShader<V> vert, FragShader<V> frag, P values) where V : struct where I : struct where P : struct => throw null;
+        public static void Instanced<V, I>(List<V> vertices, List<int> indices, List<I> instances, Texture texture, VertShader<V> vert, FragShader<V> frag) where V : struct where I : struct => throw null;
+        public static void Instanced<V, I, P>(List<V> vertices, List<int> indices, List<I> instances, Texture texture, VertShader<V> vert, FragShader<V> frag, P values) where V : struct where I : struct where P : struct => throw null;
+
+        // A skinned model with its pose and a vert or a frag: `Draw.SkinnedMesh(hero, transform, pose, Lit)`.
+        public static void SkinnedMesh<V>(SkinnedMesh<V> model, float4x4 transform, Pose pose, FragShader<V> frag) where V : struct => throw null;
+        public static void SkinnedMesh<V>(SkinnedMesh<V> model, float4x4 transform, Pose pose, VertShader<V> vert, FragShader<V> frag) where V : struct => throw null;
+        public static void SkinnedMesh<V, P>(SkinnedMesh<V> model, float4x4 transform, Pose pose, FragShader<V> frag, P values) where V : struct where P : struct => throw null;
+        public static void SkinnedMesh<V, P>(SkinnedMesh<V> model, float4x4 transform, Pose pose, VertShader<V> vert, FragShader<V> frag, P values) where V : struct where P : struct => throw null;
+
         // A frag over a whole destination, reading `source`: post effects
         public static void Blit(Texture source, RenderTarget destination, FragShader<Vertex> frag) => throw null;
         public static void Blit<P>(Texture source, RenderTarget destination, FragShader<Vertex> frag, P values) where P : struct => throw null;

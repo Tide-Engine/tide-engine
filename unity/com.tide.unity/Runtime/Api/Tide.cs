@@ -92,6 +92,16 @@ namespace Tide
         public static Entity Spawn<T1, T2>(T1 a, T2 b) where T1 : struct, IComponent where T2 : struct, IComponent => default;
         public static Entity Spawn<T1, T2, T3>(T1 a, T2 b, T3 c)
             where T1 : struct, IComponent where T2 : struct, IComponent where T3 : struct, IComponent => default;
+        public static Entity Spawn<T1, T2, T3, T4>(T1 a, T2 b, T3 c, T4 d)
+            where T1 : struct, IComponent where T2 : struct, IComponent where T3 : struct, IComponent where T4 : struct, IComponent => default;
+        public static Entity Spawn<T1, T2, T3, T4, T5>(T1 a, T2 b, T3 c, T4 d, T5 e)
+            where T1 : struct, IComponent where T2 : struct, IComponent where T3 : struct, IComponent where T4 : struct, IComponent where T5 : struct, IComponent => default;
+        public static Entity Spawn<T1, T2, T3, T4, T5, T6>(T1 a, T2 b, T3 c, T4 d, T5 e, T6 f)
+            where T1 : struct, IComponent where T2 : struct, IComponent where T3 : struct, IComponent where T4 : struct, IComponent where T5 : struct, IComponent where T6 : struct, IComponent => default;
+        public static Entity Spawn<T1, T2, T3, T4, T5, T6, T7>(T1 a, T2 b, T3 c, T4 d, T5 e, T6 f, T7 g)
+            where T1 : struct, IComponent where T2 : struct, IComponent where T3 : struct, IComponent where T4 : struct, IComponent where T5 : struct, IComponent where T6 : struct, IComponent where T7 : struct, IComponent => default;
+        public static Entity Spawn<T1, T2, T3, T4, T5, T6, T7, T8>(T1 a, T2 b, T3 c, T4 d, T5 e, T6 f, T7 g, T8 h)
+            where T1 : struct, IComponent where T2 : struct, IComponent where T3 : struct, IComponent where T4 : struct, IComponent where T5 : struct, IComponent where T6 : struct, IComponent where T7 : struct, IComponent where T8 : struct, IComponent => default;
         public static void Send<T>(T value) where T : struct, IEvent { }
     }
 }

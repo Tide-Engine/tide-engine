@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "builtins.h"
+#include "csharp_api.h"
 #include "tweaks.h"
 #include "asset_cache.h"
 #include "asset_files.h"
@@ -226,6 +227,7 @@ static bool compile_inputs_impl(const compile_input *inputs, const int count, co
     if (opts->declarations_only) keep_declarations(prog);
     if (opts->embed && !add_embed_taps(prog)) return false;
     prog->game_folder = opts->game_folder;
+    prog->library = opts->csharp_data;
     prog->calls_as_written = opts->no_call_merging;
     compile_progress("Checking Tide", NULL, 0, 0);
     if (!check(prog)) return false;
@@ -265,6 +267,10 @@ static bool compile_inputs_impl(const compile_input *inputs, const int count, co
     }
     if (schedule && opts->shaders) {
         print_shaders(prog, schedule);
+        return true;
+    }
+    if (schedule && opts->csharp_data) {
+        csharp_data_print(prog, schedule);
         return true;
     }
     if (schedule && opts->outline) {

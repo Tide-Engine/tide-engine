@@ -28570,7 +28570,7 @@ bool check(program *prog)
         }
     }
 
-    if (!prog->main && !prog->startup && diag_error_count() == 0 && !only_packages(prog)) {
+    if (!prog->main && !prog->startup && diag_error_count() == 0 && !only_packages(prog) && !prog->library) {
         // Something named like it: a scene spelled main, or anything else named Main.
         const decl *near = NULL;
         for (int i = 0; i < prog->decls.count; i++) {

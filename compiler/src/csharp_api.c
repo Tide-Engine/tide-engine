@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "builtins.h"
+#include "csharp_data.h"
 #include "lexer.h"
 #include "types.h"
 
@@ -438,6 +439,27 @@ static const struct {
     {"Mesh<V>", "A static mesh: its vertices, of a struct with a position, and its triangles."},
     {"SkinnedMesh<V>", "An animated model's mesh, posed by its skeleton."},
     {"SkinnedMesh<V, T>", "An animated model's mesh, with the struct that says which animations and bones it has."},
+    {"Skeleton<T>", "A contracted model's skeleton: `bones` is the contract's struct, its `Bone` fields the bones it "
+                    "names."},
+    {"Skeleton", "A model's bones and their hierarchy: `bones`, and lookup by name."},
+    {"Bones", "A skeleton's bones, found by name or index. A model's own named ones are a contract's fields "
+              "(`SkinnedMesh<V, T>`)."},
+    {"Bone", "A bone of a skeleton, which a pose reaches without looking up its name: `pose[head]`."},
+    {"Animation", "A clip: sampled into a Pose, as the same on every machine."},
+    {"AnimationCatalog", "Clips, found by name or index: a model's `animations`, or an asset of a file's. A model's own "
+                         "named ones are a contract's fields (`SkinnedMesh<V, T>`)."},
+    {"Pose", "Every bone's transform: sampled from clips, blended, edited by bone, and drawn with a model."},
+    {"BoneTransform", "A bone's transform against its parent's."},
+    {"BlendShape", "One of a model's blend shapes."},
+    {"BlendShapes", "A model's blend shapes, found by name or index."},
+    {"Playback", "What sampling a clip does past its end: hold its last pose (`Clamp`, the default) or wrap (`Loop`)."},
+    {"HumanoidBone", "A humanoid role, by Unity's HumanBodyBones names and order."},
+    {"HumanoidBoneStatus", "How a humanoid role was assigned."},
+    {"RetargetError", "Why a RetargetMap couldn't be prepared."},
+    {"HumanoidRig", "A humanoid calibration profile: a reference pose and which bone each role is."},
+    {"RetargetMap", "A prepared humanoid transfer from one skeleton to another, with its settings."},
+    {"TideShaders", "Tide's own verts and frags, to hand a draw. A namespace that declares shaders has a TideShaders of "
+                    "its own, which C# finds first there: name these `Tide.TideShaders.BakedSkin`."},
     {"World", "What a system, view or handler that takes `World world` reads any entity's components through, by handle; "
               "with `ref World world` it changes them too."},
     {"EditBlock<T>", "The block `world.Edit` runs: the component itself, as a `ref` parameter."},
@@ -700,6 +722,8 @@ static const struct {
                 "same on every machine. Fails with `IOError.InvalidData`.",
      "public static Mesh<V> Decode(global::System.Collections.Generic.List<byte> bytes) => throw null;"},
     {"Asset<T>", "The model the asset names.", "public T Value => throw null;"},
+    {"Asset<T>", "A model asset is its identity where one is taken: `new MeshRenderer { mesh = cube }`.",
+     "public static implicit operator Asset<T>(T model) => throw null;"},
 
     {"Texture", "Base-level width and height in physical pixels.", "public global::Unity.Mathematics.int2 size => throw null;"},
     {"Texture", "Samples this texture in a frag or vert, with top-left UVs from (0, 0) to (1, 1). A filter or wrap left "
@@ -771,6 +795,126 @@ static const struct {
      "public TideTask<Grid2<global::UnityEngine.Color>> Read() => throw null;"},
     {"RenderTarget", "Awaits, in local async code, an owned copy of its depth, a frame or more later.",
      "public TideTask<Grid2<float>> ReadDepth() => throw null;"},
+
+    // Skinned models and animation (spec, Skinned meshes and animation): skinned_ops.inc takes each by name
+    {"SkinnedMesh<V>", "The model's corners, read-only.", "public global::System.Collections.Generic.List<V> vertices => throw null;"},
+    {"SkinnedMesh<V>", "The model's triangles, three corners each, read-only.",
+     "public global::System.Collections.Generic.List<int> indices => throw null;"},
+    {"SkinnedMesh<V>", "The model's clips: `TryGetByName`, `TryGetAt` and `count`.", "public AnimationCatalog animations => throw null;"},
+    {"SkinnedMesh<V>", "The model's bones and their hierarchy.", "public Skeleton skeleton => throw null;"},
+    {"SkinnedMesh<V>", "A new Pose of the model's authored rest transforms, to sample into and edit.",
+     "public Pose defaultPose => throw null;"},
+    {"SkinnedMesh<V>", "The model's blend shapes, in order.", "public BlendShapes blendShapes => throw null;"},
+    {"SkinnedMesh<V>", "The model with shape `i` at `weights[i]` (a missing or non-finite weight is the file's default), "
+                       "baked on the CPU: the same model with new vertices.",
+     "public SkinnedMesh<V> Shaped(global::System.Collections.Generic.List<float> weights) => throw null;"},
+    {"SkinnedMesh<V>", "Reads a model from a self-contained GLB file's bytes, the same on every machine. Fails with "
+                       "`IOError.InvalidData`.",
+     "public static Result<SkinnedMesh<V>, IOError> Decode(global::System.Collections.Generic.List<byte> bytes) => throw null;"},
+    {"SkinnedMesh<V, T>", "The model's corners, read-only.", "public global::System.Collections.Generic.List<V> vertices => throw null;"},
+    {"SkinnedMesh<V, T>", "The model's triangles, three corners each, read-only.",
+     "public global::System.Collections.Generic.List<int> indices => throw null;"},
+    {"SkinnedMesh<V, T>", "The clips the contract `T` names, as its `Animation` fields: `hero.animations.idle`.",
+     "public T animations => throw null;"},
+    {"SkinnedMesh<V, T>", "The model's bones, `skeleton.bones` the ones the contract `T` names as its `Bone` fields.",
+     "public Skeleton<T> skeleton => throw null;"},
+    {"SkinnedMesh<V, T>", "A new Pose of the model's authored rest transforms, to sample into and edit.",
+     "public Pose defaultPose => throw null;"},
+    {"SkinnedMesh<V, T>", "The model's blend shapes, in order.", "public BlendShapes blendShapes => throw null;"},
+    {"SkinnedMesh<V, T>", "The model with those shape weights baked in.",
+     "public SkinnedMesh<V, T> Shaped(global::System.Collections.Generic.List<float> weights) => throw null;"},
+    {"SkinnedMesh<V, T>", "Reads a model from a self-contained GLB file's bytes, checked against the contract. Fails "
+                          "with `IOError.InvalidData`.",
+     "public static Result<SkinnedMesh<V, T>, IOError> Decode(global::System.Collections.Generic.List<byte> bytes) => throw null;"},
+    {"SkinnedMesh<V, T>", "A contracted model is a plain one where one is taken.",
+     "public static implicit operator SkinnedMesh<V>(SkinnedMesh<V, T> model) => throw null;"},
+    {"SkinnedMesh<V, T>", NULL, "public static implicit operator Asset<SkinnedMesh<V>>(SkinnedMesh<V, T> model) => throw null;"},
+    {"Skeleton<T>", "The bones the contract `T` names, as its `Bone` fields: `hero.skeleton.bones.head`.",
+     "public T bones => throw null;"},
+    {"Skeleton<T>", "A bone's source name; empty for a default Bone or another skeleton's.",
+     "public string NameOf(Bone bone) => throw null;"},
+    {"Skeleton<T>", "Finds a bone by its exact source name: false, and `default`, for none or several.",
+     "public bool TryGetByName(string name, out Bone result) => throw null;"},
+    {"Skeleton<T>", "A new Pose of the skeleton's rest transforms.", "public Pose RestPose() => throw null;"},
+    {"Skeleton<T>", "A contracted skeleton is a plain one where one is taken.",
+     "public static implicit operator Skeleton(Skeleton<T> skeleton) => throw null;"},
+    {"Skeleton", "The skeleton's bones: `TryGetByName`, `TryGetAt`, `count`.", "public Bones bones => throw null;"},
+    {"Skeleton", "A bone's source name; empty for a default Bone or another skeleton's.",
+     "public string NameOf(Bone bone) => throw null;"},
+    {"Skeleton", "Finds a bone by its exact source name: false, and `default`, for none or several.",
+     "public bool TryGetByName(string name, out Bone result) => throw null;"},
+    {"Skeleton", "A new Pose of the skeleton's rest transforms.", "public Pose RestPose() => throw null;"},
+    {"Bones", "How many bones the skeleton has.", "public int count => throw null;"},
+    {"Bones", "The bone at `index`: false, and `default`, past the end.",
+     "public bool TryGetAt(int index, out Bone result) => throw null;"},
+    {"Bones", "Finds a bone by its exact source name: false, and `default`, for none or several.",
+     "public bool TryGetByName(string name, out Bone result) => throw null;"},
+    {"Bones", "A bone's source name; empty for a default Bone or another skeleton's.",
+     "public string NameOf(Bone bone) => throw null;"},
+    {"Bone", "Its place in its skeleton, read-only: `pose.Models()[bone.index]`.", "public int index => throw null;"},
+    {"Bone", "The same bone of the same skeleton.", "public static bool operator ==(Bone a, Bone b) => throw null;"},
+    {"Bone", NULL, "public static bool operator !=(Bone a, Bone b) => throw null;"},
+    {"Bone", NULL, "public override bool Equals(object other) => throw null;"},
+    {"Bone", NULL, "public override int GetHashCode() => throw null;"},
+    {"AnimationCatalog", "How many clips it has.", "public int count => throw null;"},
+    {"AnimationCatalog", "The clip at `index`: false, and `default`, past the end.",
+     "public bool TryGetAt(int index, out Animation result) => throw null;"},
+    {"AnimationCatalog", "Finds a clip by its exact source name: false, and `default`, for none or several.",
+     "public bool TryGetByName(string name, out Animation result) => throw null;"},
+    {"Animation", "Its source name.", "public string name => throw null;"},
+    {"Animation", "How long it is, in seconds.", "public float duration => throw null;"},
+    {"Animation", "The skeleton it was made for, with dynamic bone lookup.", "public Skeleton skeleton => throw null;"},
+    {"Animation", "A new Pose of the clip `seconds` in: `Playback.Loop` wraps the time over its duration.",
+     "public Pose Sample(float seconds, Playback playback = Playback.Clamp) => throw null;"},
+    {"Pose", "The skeleton it's a pose of, with dynamic bone lookup.", "public Skeleton skeleton => throw null;"},
+    {"Pose", "Samples `animation` into this pose, reusing its transforms: a clip of another file binds by its bones' "
+             "names.",
+     "public void Sample(Animation animation, float seconds, Playback playback = Playback.Clamp) => throw null;"},
+    {"Pose", "Blends this pose `weight` (0 to 1) of the way towards `other`, a pose of the same skeleton.",
+     "public void Blend(Pose other, float weight) => throw null;"},
+    {"Pose", "A bone's transform, against its parent's: `pose[head].rotation = ...` changes it.",
+     "public ref BoneTransform this[Bone bone] => throw null;"},
+    {"Pose", "A bone's accumulated model-space matrix, for sockets.",
+     "public global::Unity.Mathematics.float4x4 Model(Bone bone) => throw null;"},
+    {"Pose", "Every bone's `Model`, by `bone.index`, in one pass.",
+     "public global::System.Collections.Generic.List<global::Unity.Mathematics.float4x4> Models() => throw null;"},
+    {"Pose", "Transfers `source`'s motion onto this pose through a prepared map: false, changing nothing, where it "
+             "can't.",
+     "public bool Retarget(Pose source, RetargetMap mapping) => throw null;"},
+    {"BlendShapes", "How many shapes the model has.", "public int count => throw null;"},
+    {"BlendShapes", "The shape at `index`: false, and `default`, past the end.",
+     "public bool TryGetAt(int index, out BlendShape result) => throw null;"},
+    {"BlendShapes", "Finds a shape by its exact source name: false, and `default`, for none or several.",
+     "public bool TryGetByName(string name, out BlendShape result) => throw null;"},
+    {"BlendShape", "Its source name.", "public string name => throw null;"},
+    {"BlendShape", "The file's default weight, which the model's vertices have already.", "public float weight => throw null;"},
+    {"HumanoidRig", "A profile discovered from a reference pose: what it can't tell stays inspectable with `GetStatus`.",
+     "public static HumanoidRig Auto(Pose referencePose) => throw null;"},
+    {"HumanoidRig", "The bone a role is: setting one makes it `Manual`, `default` unmaps it.",
+     "public Bone this[HumanoidBone bone] { get => throw null; set => throw null; }"},
+    {"HumanoidRig", "How a role was assigned.", "public HumanoidBoneStatus GetStatus(HumanoidBone bone) => throw null;"},
+    {"RetargetMap", "Prepares the transfer from an export's skeleton, calibrated by `sourceRig`, to `targetRig`'s.",
+     "public static Result<RetargetMap, RetargetError> Create(Skeleton source, HumanoidRig sourceRig, HumanoidRig targetRig) => throw null;"},
+    {"RetargetMap", "Bakes a clip onto the target skeleton, `sampleRate` a second, as an ordinary clip. Fails with "
+                    "`IOError.InvalidData`.",
+     "public Result<Animation, IOError> Bake(Animation source, Skeleton target, float sampleRate = 60) => throw null;"},
+    {"RetargetMap", "Bakes every clip of a catalog onto the target skeleton, in order.",
+     "public Result<AnimationCatalog, IOError> Bake(AnimationCatalog source, Skeleton target, float sampleRate = 60) => throw null;"},
+};
+
+// Draw.SkinnedMesh, whose model and Pose the checker resolves itself (no table lists it): each form for a plain model
+// and a contracted one, as C# infers no generic argument through a conversion. A draw and a render target's.
+static const struct {
+    const char *doc;
+    const char *params;
+} skinned_draws[] = {
+    {"Draws a SkinnedMesh at `transform`, at its authored rest.", "global::Unity.Mathematics.float4x4 transform"},
+    {"Draws a SkinnedMesh at `transform`, deformed by `pose` before its vert runs.",
+     "global::Unity.Mathematics.float4x4 transform, Pose pose"},
+    {"Draws a SkinnedMesh at `transform`, deformed by `pose`, with a texture.",
+     "global::Unity.Mathematics.float4x4 transform, Pose pose, Texture texture, Filter filter = default, Wrap wrap = default"},
+    {"Draws a SkinnedMesh at `transform`, at its authored rest, with a texture.",
+     "global::Unity.Mathematics.float4x4 transform, Texture texture, Filter filter = default, Wrap wrap = default"},
 };
 
 // Fills (draw.tide): Draw.Rect and Draw.Shape with a function that colors each pixel, which Gradient's functions are.
@@ -856,6 +1000,7 @@ static void on_signature(void *user, const builtin_signature_info *s)
 {
     (void)user;
     const char *owner = s->owner;
+    if (strcmp(owner, "Draw") == 0 && strcmp(s->name, "SkinnedMesh") == 0) return; // skinned_draws: written by hand
     for (int i = 0; i < s->argc; i++) {
         if (strcmp(s->params[i], "nothing") == 0) {
             note("%s.%s: the checker resolves its parameters itself, which no C# signature says", owner, s->name);
@@ -1143,16 +1288,19 @@ static bool from_prelude(const decl *d)
 {
     if (!d->unit || !d->unit->src || !d->unit->src->path) return false;
     const char *path = d->unit->src->path;
-    return strcmp(path, WEB_PRELUDE_PATH) == 0 || strcmp(path, STORAGE_PRELUDE_PATH) == 0 || strcmp(path, DRAW_PRELUDE_PATH) == 0;
+    return strcmp(path, WEB_PRELUDE_PATH) == 0 || strcmp(path, STORAGE_PRELUDE_PATH) == 0 || strcmp(path, DRAW_PRELUDE_PATH) == 0
+        || strcmp(path, BAKED_PRELUDE_PATH) == 0;
 }
 
-// What's checked: a program that uses what the engine leaves out of a game that doesn't (Time's seed and maxRewind),
-// and Tide's own code for requests, the server's store and fills
+// What's checked: a program that uses what the engine leaves out of a game that doesn't (Time's seed and maxRewind;
+// the animation types, made where a game names them), and Tide's own code for requests, the server's store, fills
+// and baked poses
 static program *checked_program(void)
 {
     static const char game[] =
         "scene TideCSharpApiMain { }\nsettings { startScene = TideCSharpApiMain; }\ncomponent TideCSharpApiSeeded { Random random; }\n"
-        "system TideCSharpApiRewind(Time time) { Debug.Log($\"{time.maxRewind}\"); }\n";
+        "system TideCSharpApiRewind(Time time) { Debug.Log($\"{time.maxRewind}\"); }\n"
+        "struct TideCSharpApiSkinned { HumanoidRig rig; RetargetMap map; BlendShape shape; }\n";
     diag_reset();
     diag_phase(NULL);
     program *prog = program_new();
@@ -1164,6 +1312,8 @@ static program *checked_program(void)
     ok = ok && add_source(prog, STORAGE_PRELUDE_PATH, store, len);
     const char *fills_text = draw_prelude(&len);
     ok = ok && add_source(prog, DRAW_PRELUDE_PATH, fills_text, len);
+    const char *baked = baked_prelude(&len);
+    ok = ok && add_source(prog, BAKED_PRELUDE_PATH, baked, len);
     return ok && check(prog) ? prog : NULL;
 }
 
@@ -1237,6 +1387,13 @@ bool csharp_api_write(const char *path)
         if (!from_prelude(d) || starts_with(d->name, "Tide") || d->callable || d->generated_callable) continue;
         if (d->kind == DECL_STRUCT || d->kind == DECL_EVENT) declare_decl(d);
     }
+    // The animation types, made where a game names them (skinned_types.inc): their visible fields here, their
+    // operations by hand below. A model's own (SkinnedMesh<V>) are the generic forms'.
+    for (int i = 0; i < prog->skinned_types.count; i++) {
+        const decl *d = prog->skinned_types.items[i];
+        if (d->skin_kind != SKIN_MESH) declare_decl(d);
+    }
+    declare("Skeleton<T>", "public struct Skeleton<T>", doc_of("Skeleton<T>", NULL));
 
     // The types (types.c), but numbers, vectors and Unity's, and Entity and PlayerID, which Tide.cs has
     type_kind kind;
@@ -1296,6 +1453,29 @@ bool csharp_api_write(const char *path)
         if (!t) t = static_class(hand_members[i].owner);
         add_code(t, hand_members[i].doc, hand_members[i].code);
     }
+    for (size_t i = 0; i < sizeof skinned_draws / sizeof skinned_draws[0]; i++) {
+        for (int contracted = 0; contracted < 2; contracted++) {
+            const char *model = contracted ? "SkinnedMesh<V, T> model" : "SkinnedMesh<V> model";
+            const char *generics = contracted ? "<V, T>" : "<V>";
+            const char *wheres = contracted ? " where V : struct where T : struct" : " where V : struct";
+            sb draw = {0}, target = {0};
+            sb_printf(&draw, "public static void SkinnedMesh%s(%s, %s)%s => throw null;", generics, model, skinned_draws[i].params, wheres);
+            sb_printf(&target, "public void SkinnedMesh%s(%s, %s)%s => throw null;", generics, model, skinned_draws[i].params, wheres);
+            add_code(static_class("Draw"), contracted ? NULL : skinned_draws[i].doc, draw.data);
+            add_code(find_type("RenderTarget"), contracted ? NULL : skinned_draws[i].doc, target.data);
+        }
+    }
+    // Tide's own verts and frags, as a draw names them: `Draw.Instanced(mesh, items, TideShaders.BakedSkin, Lit, poses)`.
+    // A game's are the generated TideShaders of its namespace, which C# finds first there: `Tide.TideShaders.BakedSkin`.
+    for (int i = 0; i < prog->decls.count; i++) {
+        const decl *d = prog->decls.items[i];
+        if (!from_prelude(d) || d->kind != DECL_SHADER || d->is_compute || !d->params.count || starts_with(d->name, "Tide")) continue;
+        cs_type *t = declare("TideShaders", "public static partial class TideShaders", doc_of("TideShaders", NULL));
+        sb code = {0};
+        sb_printf(&code, "public static %s<%s> %s => default;", d->is_frag ? "FragShader" : "VertShader",
+                  cs_type_of(text_of(d->params.items[0].type_name)), text_of(d->name));
+        add_code(t, comment_of(d, d->at, false), code.data);
+    }
     note("Shaders: their own (Pixel, PlacedVertex, Invocation, GPU.Run, Draw.Blit and the draws that name a vert or a "
          "frag) wait for shaders in C#, step 3");
     note("Task<T>, LocalTask<T>: async functions' handles wait for the async design (Open); awaited calls give a TideTask");
@@ -1321,4 +1501,501 @@ bool csharp_api_write(const char *path)
         return false;
     }
     return true;
+}
+
+// ---------------------------------------------------------------------------
+// tidec --csharp-data: what the files declare, as the C# game C# outside Unity compiles against (tide-cs --tide):
+// csharp_data.h's data structs and enums, as tide unity writes them into com.tide.game, and the functions, which
+// Unity's C# doesn't call yet: the statics of a class of each namespace's last name (`Tide.Game.Box3D.Box3D`), or of
+// the namespace's struct of that name, so `using Tide.Game.Box3D;` makes `Box3D.Raycast(...)` read as Tide writes it.
+
+static void sb_out(void *user, const char *s, const size_t n)
+{
+    sb_putn(user, s, n);
+}
+
+// Declared in a file given, not by Tide (its built-ins and preludes)
+static bool given(const decl *d)
+{
+    return !d->builtin && d->unit && d->unit->src && d->unit->src->path && d->unit->src->path[0] != '<';
+}
+
+static const char *data_kind(const decl *d)
+{
+    switch (d->kind) {
+    case DECL_COMPONENT: return d->is_scene ? "scene" : "component";
+    case DECL_SINGLETON: return "singleton";
+    case DECL_EVENT: return "event";
+    case DECL_INPUT: return "input";
+    case DECL_STRUCT: return d->generic_of || d->callable || d->generated_callable ? NULL : "struct";
+    default: return NULL;
+    }
+}
+
+// Its name with its namespace, as the checker's types name it
+static const char *full_name_of(const decl *d)
+{
+    return text_of(d->qualified.len ? d->qualified : d->name);
+}
+
+static bool named_n(const char *name, const char *tide, const size_t n)
+{
+    return strlen(name) == n && memcmp(name, tide, n) == 0;
+}
+
+// Whether a function's type has a `mut` parameter, which C#'s Func and Action can't say
+static bool memmem_mut(const char *tide, const size_t n)
+{
+    for (size_t i = 0; i + 4 <= n; i++) {
+        if (memcmp(tide + i, "mut ", 4) == 0 && (i == 0 || tide[i - 1] == '<' || tide[i - 1] == ' ')) return true;
+    }
+    return false;
+}
+
+static char *malloc_copy(const char *s)
+{
+    const size_t n = strlen(s);
+    char *c = malloc(n + 1);
+    if (!c) abort();
+    memcpy(c, s, n + 1);
+    return c;
+}
+
+// The C# of a type the files or Tide name (csharp_named): a type of the files' is its data struct or enum; Tide's own
+// is Tide.Api's; a model, a mesh, a GPU list or a task is Tide.Api's generic of its arguments' C#
+static char *data_named(void *user, const char *tide, const size_t n)
+{
+    const program *prog = user;
+    const char *lt = memchr(tide, '<', n);
+    if (lt && tide[n - 1] == '>') {
+        static const char *const forms[][2] = {
+            {"Mesh", "global::Tide.Mesh"}, {"SkinnedMesh", "global::Tide.SkinnedMesh"}, {"GPUList", "global::Tide.GPUList"},
+            {"Asset", "global::Tide.Asset"}, {"Task", "global::Tide.TideTask"},
+            {"LocalTask", "global::Tide.TideTask"},
+        };
+        const size_t base = (size_t)(lt - tide);
+        const char *cs = NULL;
+        for (size_t i = 0; i < sizeof forms / sizeof forms[0] && !cs; i++) {
+            if (named_n(forms[i][0], tide, base)) cs = forms[i][1];
+        }
+        // A function's type: C#'s Func, or its Action where the last is `void`; none with a `mut` parameter here
+        const bool function = named_n("Func", tide, base);
+        const bool action = function && n >= 6 && memcmp(tide + n - 6, " void>", 6) == 0;
+        if (function) cs = action ? "global::System.Action" : "global::System.Func";
+        if (function && (memmem_mut(tide, n) || (action && memchr(tide, ',', n) == NULL))) {
+            return action && !memmem_mut(tide, n) ? malloc_copy("global::System.Action") : NULL;
+        }
+        if (!cs) return NULL;
+        sb out = {0};
+        sb_printf(&out, "%s<", cs);
+        int depth = 0;
+        size_t start = base + 1;
+        for (size_t i = base + 1; i < n; i++) {
+            const bool end = i + 1 == n;
+            if (!end && (tide[i] == '<' || tide[i] == '[')) depth++;
+            else if (!end && (tide[i] == '>' || tide[i] == ']')) depth--;
+            if (!end && !(tide[i] == ',' && depth == 0)) continue;
+            if (end && action) break; // An Action's `void`
+            int length = 0;
+            char *arg = csharp_data_type(tide + start, i - start, data_named, user, &length);
+            if (!arg) return NULL;
+            sb_printf(&out, "%s%s", start > base + 1 ? ", " : "", arg);
+            free(arg);
+            start = i + 1;
+        }
+        sb_put(&out, ">");
+        return malloc_copy(out.data);
+    }
+    if (n && tide[n - 1] == '?') { // T?: C#'s own
+        int length = 0;
+        char *inner = csharp_data_type(tide, n - 1, data_named, user, &length);
+        if (!inner) return NULL;
+        sb out = {0};
+        sb_printf(&out, "%s?", inner);
+        free(inner);
+        return malloc_copy(out.data);
+    }
+    if (is_math_type(tide, n)) { // Unity.Mathematics' others: int4, bool2, double3, float3x3...
+        sb out = {0};
+        sb_printf(&out, "global::Unity.Mathematics.%.*s", (int)n, tide);
+        return malloc_copy(out.data);
+    }
+    for (int i = 0; i < prog->decls.count; i++) {
+        const decl *d = prog->decls.items[i];
+        if ((!data_kind(d) && d->kind != DECL_ENUM) || !named_n(full_name_of(d), tide, n)) continue;
+        if (given(d)) return csharp_data_full("global::Tide.Game", full_name_of(d));
+        if (d->builtin) break;
+        return NULL;
+    }
+    // Tide's own: its structs, records and enums, and its types (types.c), which Tide.Api declares by their names
+    bool builtin = false;
+    for (int i = 0; i < prog->decls.count && !builtin; i++) {
+        const decl *d = prog->decls.items[i];
+        builtin = d->builtin && named_n(full_name_of(d), tide, n);
+    }
+    for (int i = 0; i < prog->structs.count && !builtin; i++) {
+        builtin = prog->structs.items[i]->builtin && named_n(full_name_of(prog->structs.items[i]), tide, n);
+    }
+    for (int i = 0; i < prog->records.count && !builtin; i++) builtin = named_n(full_name_of(prog->records.items[i]), tide, n);
+    type_kind kind;
+    for (int i = 0; builtin_type_at(i, &kind) && !builtin; i++) {
+        const char *name = builtin_type_at(i, &kind);
+        builtin = !strchr(name, '.') && named_n(name, tide, n);
+    }
+    builtin = builtin || named_n("World", tide, n) || named_n("DrawList", tide, n); // Tide.Api's by hand
+    if (!builtin || memchr(tide, '.', n)) return NULL;
+    sb out = {0};
+    sb_printf(&out, "global::Tide.%.*s", (int)n, tide);
+    return malloc_copy(out.data);
+}
+
+static char *data_type_of(const program *prog, const type t, int *length);
+
+// A function's type (`Func<float2, Color>`) as C#'s Func, or its Action where it returns nothing; NULL for one with a
+// `mut` parameter, which takes a delegate of its own (data_delegate)
+static char *callable_cs(const program *prog, const decl *d)
+{
+    if (d->call_mut) return NULL;
+    const int count = d->call_types.count;
+    const bool action = count == 0 || d->call_types.items[count - 1].kind == TY_VOID;
+    if (action && count <= 1) return malloc_copy("global::System.Action");
+    sb out = {0};
+    sb_put(&out, action ? "global::System.Action<" : "global::System.Func<");
+    for (int i = 0; i < count - (action ? 1 : 0); i++) {
+        int length = 0;
+        char *cs = data_type_of(prog, d->call_types.items[i], &length);
+        if (!cs) return NULL;
+        sb_printf(&out, "%s%s", i ? ", " : "", cs);
+        free(cs);
+    }
+    sb_put(&out, ">");
+    return malloc_copy(out.data);
+}
+
+static char *data_type_of(const program *prog, const type t, int *length)
+{
+    *length = 0;
+    if (t.kind == TY_STRUCT && t.decl->callable) return callable_cs(prog, t.decl);
+    const char *tide = type_name(t);
+    return csharp_data_type(tide, strlen(tide), data_named, (void *)prog, length);
+}
+
+// A constant's value as numbers, for a [Default]: a number, its negation, a vector's or a color's constructor of them,
+// or quaternion.identity. False for anything else (a constant's name, another member: no [Default] is written).
+static bool numbers_of(const expr *e, double *out, int *count, const int most)
+{
+    if (!e) return false;
+    if (e->kind == E_INT || e->kind == E_FLOAT) {
+        if (*count == most) return false;
+        out[(*count)++] = e->kind == E_INT ? (double)e->int_value : e->is_degrees ? (double)e->float_value : strtod(text_of(e->text), NULL);
+        return true;
+    }
+    if (e->kind == E_UNARY && e->op == T_MINUS) {
+        const int at = *count;
+        if (!numbers_of(e->lhs, out, count, most) || *count != at + 1) return false;
+        out[at] = -out[at];
+        return true;
+    }
+    if (e->kind == E_MEMBER && e->object && e->object->kind == E_NAME && str_eq_c(e->object->name, "quaternion")
+        && str_eq_c(e->member, "identity") && *count + 4 <= most) {
+        for (int i = 0; i < 4; i++) out[(*count)++] = i == 3;
+        return true;
+    }
+    if (e->kind == E_CALL && (str_eq_c(e->name, "float2") || str_eq_c(e->name, "float3") || str_eq_c(e->name, "float4")
+                              || str_eq_c(e->name, "Color"))) {
+        for (int i = 0; i < e->args.count; i++) {
+            if (!numbers_of(e->args.items[i], out, count, most)) return false;
+        }
+        return true;
+    }
+    return false;
+}
+
+// What a field's [Default(...)] says, from its declared default, as tide unity writes it from the default's bytes
+// (unity_code.c, data_default): numbers, bools, vectors and colors that aren't zero; NULL for none
+static const char *data_initial(const field *f)
+{
+    if (!f->default_value) return NULL;
+    const expr *e = f->default_value;
+    const type_kind kind = f->type.kind;
+    if (kind == TY_BOOL) return e->kind == E_BOOL && e->bool_value ? "true" : NULL;
+    double v[4];
+    int count = 0;
+    const int wanted = kind == TY_INT || kind == TY_BYTE || kind == TY_FLOAT ? 1 : kind == TY_FLOAT2 ? 2 : kind == TY_FLOAT3 ? 3
+                     : kind == TY_FLOAT4 || kind == TY_COLOR || kind == TY_QUATERNION ? 4 : 0;
+    if (!wanted || !numbers_of(e, v, &count, 4)) return NULL;
+    if (count == 1 && wanted > 1) { // A splat: float3(1)
+        for (int i = 1; i < wanted; i++) v[i] = v[0];
+        count = wanted;
+    }
+    if (kind == TY_COLOR && count == 3) v[count++] = 1; // Color(r, g, b): alpha 1
+    if (count != wanted) return NULL;
+    bool zero = true;
+    for (int i = 0; i < count; i++) zero = zero && v[i] == 0;
+    if (zero) return NULL;
+    sb out = {0};
+    for (int i = 0; i < count; i++) {
+        if (kind == TY_INT || kind == TY_BYTE) {
+            sb_printf(&out, "%d", (int)v[i]);
+            continue;
+        }
+        char number[40];
+        csharp_data_float(number, sizeof number, (float)v[i]);
+        sb_printf(&out, "%s%s", i ? ", " : "", number);
+    }
+    return out.data;
+}
+
+// Where a declaration is, as its summary names it: a package's file by its package, the others as given
+static const char *data_file(const decl *d)
+{
+    const source *src = d->unit->src;
+    if (!src->package) return src->path;
+    const char *base = src->path;
+    for (const char *p = src->path; *p; p++) {
+        if (*p == '/' || *p == '\\') base = p + 1;
+    }
+    sb out = {0};
+    sb_printf(&out, "the %s package's %s", src->package, base);
+    return out.data;
+}
+
+// `public delegate void Name(ref T p0, U p1);` of a function's type with a `mut` parameter, which C#'s Func can't say;
+// NULL for a type C# has none of here
+static const char *delegate_of(const program *prog, const decl *callable, const char *name, const char *indent)
+{
+    const int count = callable->call_types.count;
+    int length = 0;
+    const type result = count ? callable->call_types.items[count - 1] : (type){TY_VOID, NULL};
+    char *returns = result.kind == TY_VOID ? malloc_copy("void") : data_type_of(prog, result, &length);
+    if (!returns) return NULL;
+    sb line = {0};
+    sb_printf(&line, "%spublic delegate %s %s(", indent, returns, name);
+    free(returns);
+    for (int i = 0; i < count - 1; i++) {
+        char *cs = data_type_of(prog, callable->call_types.items[i], &length);
+        if (!cs) return NULL;
+        sb_printf(&line, "%s%s%s p%d", i ? ", " : "", callable->call_mut & (1u << i) ? "ref " : "", cs, i);
+        free(cs);
+    }
+    sb_put(&line, ");\n");
+    return line.data;
+}
+
+static void put_data_struct(const csharp_out *o, const program *prog, const decl *d)
+{
+    sb nested = {0};
+    const int most = d->fields.count + (d->local_part ? d->local_part->fields.count : 0);
+    csharp_data_field *fields = arena_alloc(sizeof *fields * (size_t)(most + 1));
+    int count = 0;
+    for (int local = 0; local < 2; local++) { // The match's fields, then the local part's, as a schema has them
+        const decl *part = local ? d->local_part : d;
+        for (int i = 0; part && i < part->fields.count; i++) {
+            const field *f = &part->fields.items[i];
+            if (f->hidden || (!local && f->is_local)) continue;
+            int length = 0;
+            char *cs = data_type_of(prog, f->type, &length);
+            if (!cs && f->type.kind == TY_STRUCT && f->type.decl->callable && f->type.decl->call_mut) {
+                // A function with a `mut` parameter: a delegate of the struct's, `CoverageFunction`
+                sb name = {0};
+                sb_printf(&name, "%c" STR_FMT "Function", (char)(f->name.ptr[0] & ~0x20), f->name.len - 1, f->name.ptr + 1);
+                const char *line = delegate_of(prog, f->type.decl, name.data, "        ");
+                if (line) {
+                    sb_put(&nested, line);
+                    cs = malloc_copy(name.data);
+                }
+            }
+            if (!cs) continue;
+            fields[count++] = (csharp_data_field){
+                .name = text_of(f->name),
+                .cs = cs,
+                .length = length,
+                .doc = local ? NULL : outline_doc(d->unit->src, f->at, true),
+                .initial = data_initial(f),
+                .local = local == 1,
+            };
+        }
+    }
+    const char *kind = data_kind(d);
+    const bool scene = strcmp(kind, "scene") == 0; // tide unity's summaries are of the other kinds
+    const csharp_data_struct s = {
+        .name = full_name_of(d),
+        .kind = kind,
+        .local = d->is_local,
+        .doc = scene ? NULL : outline_doc(d->unit->src, d->at, false),
+        .file = scene ? NULL : data_file(d),
+        .fields = fields,
+        .field_count = count,
+        .nested = nested.data,
+    };
+    csharp_data_put_struct(o, &s);
+    for (int i = 0; i < count; i++) free((char *)fields[i].cs);
+}
+
+static void put_data_enum(const csharp_out *o, const decl *d)
+{
+    const char *name = full_name_of(d);
+    const char *dot = strrchr(name, '.');
+    sb ns = {0}, cs = {0};
+    const csharp_out to_ns = {sb_out, &ns}, to_cs = {sb_out, &cs};
+    for (const char *part = name; dot && part < dot + 1;) {
+        const char *next = strchr(part, '.');
+        if (ns.len) csharp_put(&to_ns, ".");
+        csharp_data_word(&to_ns, part, (size_t)(next - part));
+        part = next + 1;
+    }
+    csharp_data_word(&to_cs, dot ? dot + 1 : name, strlen(dot ? dot + 1 : name));
+    const int count = d->members.count;
+    const char **ids = arena_alloc(sizeof *ids * (size_t)(count + 1));
+    const char **docs = arena_alloc(sizeof *docs * (size_t)(count + 1));
+    int *values = arena_alloc(sizeof *values * (size_t)(count + 1));
+    bool any = false;
+    for (int k = 0; k < count; k++) {
+        const enum_member *m = &d->members.items[k];
+        sb id = {0};
+        const csharp_out to_id = {sb_out, &id};
+        csharp_data_word(&to_id, m->name.ptr, (size_t)m->name.len);
+        ids[k] = id.data;
+        values[k] = (int)m->number;
+        docs[k] = outline_doc(d->unit->src, m->at, true);
+        any = any || docs[k];
+    }
+    const csharp_data_enum e = {
+        .name = name,
+        .ns = ns.len ? ns.data : NULL,
+        .cs = cs.data,
+        .doc = outline_doc(d->unit->src, d->at, false),
+        .file = data_file(d),
+        .count = count,
+        .ids = ids,
+        .values = values,
+        .docs = any ? docs : NULL,
+    };
+    csharp_data_put_enum(o, &e);
+}
+
+// A delegate of a function's type with a `mut` parameter, which C#'s Func can't say, for parameter `p` of function `d`:
+// `public delegate void BurstInitialize(ref Particle p0, ref Random p1);` into `delegates`, its name returned; NULL for
+// a type C# has none of
+static const char *data_delegate(const program *prog, const decl *d, const param *p, sb *delegates)
+{
+    sb name = {0};
+    sb_printf(&name, STR_FMT "%c" STR_FMT, STR_ARG(d->name), p->name.len ? (char)(p->name.ptr[0] & ~0x20) : 'F',
+              p->name.len ? p->name.len - 1 : 0, p->name.len ? p->name.ptr + 1 : "");
+    const char *line = delegate_of(prog, p->type.decl, name.data, "        ");
+    if (!line) return NULL;
+    if (!delegates->data || !strstr(delegates->data, line)) sb_put(delegates, line);
+    return name.data;
+}
+
+// A function's C# declaration, or NULL where a parameter or its result has no C# here; the delegates its parameters
+// take go into `delegates`
+static const char *data_function(const program *prog, const decl *d, sb *delegates)
+{
+    int length = 0;
+    const char *result = "void";
+    if (d->return_type.kind != TY_VOID) {
+        result = data_type_of(prog, d->return_type, &length);
+        if (!result) return NULL;
+    }
+    if (d->fails.kind != TY_VOID && d->fails.kind != TY_ERROR) {
+        char *error = data_type_of(prog, d->fails, &length);
+        if (!error) return NULL;
+        sb failable = {0};
+        if (strcmp(result, "void") == 0) sb_printf(&failable, "global::Tide.Result<%s>", error);
+        else sb_printf(&failable, "global::Tide.Result<%s, %s>", result, error);
+        free(error);
+        result = failable.data;
+    }
+    if (d->is_async) {
+        sb task = {0};
+        if (strcmp(result, "void") == 0) sb_put(&task, "global::Tide.TideTask");
+        else sb_printf(&task, "global::Tide.TideTask<%s>", result);
+        result = task.data;
+    }
+    sb line = {0};
+    const csharp_out to_line = {sb_out, &line};
+    sb_printf(&line, "        public static %s ", result);
+    csharp_data_word(&to_line, d->name.ptr, (size_t)d->name.len);
+    sb_put(&line, "(");
+    for (int k = 0; k < d->params.count; k++) {
+        const param *p = &d->params.items[k];
+        const bool delegate = p->type.kind == TY_STRUCT && p->type.decl->callable && p->type.decl->call_mut;
+        const char *own = delegate ? data_delegate(prog, d, p, delegates) : NULL;
+        char *cs = own ? malloc_copy(own) : delegate ? NULL : data_type_of(prog, p->type, &length);
+        if (!cs) return NULL;
+        sb_printf(&line, "%s%s%s ", k ? ", " : "", p->is_out ? "out " : p->mode == PARAM_MUT ? "ref " : "", cs);
+        csharp_data_word(&to_line, p->name.ptr, (size_t)p->name.len);
+        if (p->default_text.len) {
+            const char *value = cs_default(text_of(p->default_text), cs);
+            sb_printf(&line, " = %s", value ? value : "default");
+        }
+        free(cs);
+    }
+    sb_put(&line, ") => throw null;\n");
+    return line.data;
+}
+
+// A namespace's functions, in its class: the statics of `Tide.Game.Box3D.Box3D` (or of the namespace's struct of its
+// last name), `Tide.Game.Functions` for the global namespace's
+static void put_data_functions(const csharp_out *o, const program *prog, const str ns)
+{
+    const char *space = ns.len ? text_of(ns) : "";
+    const char *dot = strrchr(space, '.');
+    const char *last = ns.len ? dot ? dot + 1 : space : "Functions";
+    // A struct of the namespace's that has the class's name takes its functions as statics
+    bool structure = false;
+    for (int i = 0; i < prog->decls.count && !structure; i++) {
+        const decl *d = prog->decls.items[i];
+        structure = given(d) && data_kind(d) && str_eq(d->unit->ns, ns) && str_eq_c(d->name, last);
+    }
+    char *full = csharp_data_full("Tide.Game", space);
+    csharp_put(o, "namespace ");
+    csharp_put(o, ns.len ? full : "Tide.Game");
+    free(full);
+    csharp_put(o, "\n{\n");
+    csharp_put(o, structure ? "    public partial struct " : "    public static partial class ");
+    csharp_data_word(o, last, strlen(last));
+    csharp_put(o, "\n    {\n");
+    sb delegates = {0};
+    for (int i = 0; i < prog->decls.count; i++) {
+        const decl *d = prog->decls.items[i];
+        if (!given(d) || d->kind != DECL_FUNCTION || !str_eq(d->unit->ns, ns) || d->is_operator) continue;
+        const size_t had = delegates.len;
+        const char *line = data_function(prog, d, &delegates);
+        if (delegates.len > had) csharp_put(o, delegates.data + had);
+        if (!line) {
+            csharp_put(o, "        // ");
+            csharp_data_word(o, d->name.ptr, (size_t)d->name.len);
+            csharp_put(o, ": a parameter or its result is of a type C# has none of here\n");
+            continue;
+        }
+        csharp_data_summary(o, "        ", outline_doc(d->unit->src, d->at, false), NULL);
+        csharp_put(o, line);
+    }
+    csharp_put(o, "    }\n}\n");
+}
+
+void csharp_data_print(const program *prog, sb *out)
+{
+    const csharp_out o = {sb_out, out};
+    csharp_put(&o, "// <auto-generated>\n// What Tide files declare, as C# for game C# outside Unity: written by `tidec --csharp-data` "
+                   "(csharp_data.h).\n// </auto-generated>\n#pragma warning disable\n");
+    for (int i = 0; i < prog->decls.count; i++) {
+        const decl *d = prog->decls.items[i];
+        if (!given(d)) continue;
+        if (d->kind == DECL_ENUM) put_data_enum(&o, d);
+        else if (data_kind(d)) put_data_struct(&o, prog, d);
+    }
+    // Each namespace's functions, in the order they're first declared
+    VEC(str) spaces = {0};
+    for (int i = 0; i < prog->decls.count; i++) {
+        const decl *d = prog->decls.items[i];
+        if (!given(d) || d->kind != DECL_FUNCTION || d->is_operator) continue;
+        bool seen = false;
+        for (int k = 0; k < spaces.count && !seen; k++) seen = str_eq(spaces.items[k], d->unit->ns);
+        if (seen) continue;
+        vec_push(spaces, d->unit->ns);
+        put_data_functions(&o, prog, d->unit->ns);
+    }
 }

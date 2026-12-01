@@ -1,10 +1,12 @@
 // docs/examples/crowd.tide, written in C#. Its model is docs/examples/assets/crowd/stalk.glb, found next to the
-// lowered file.
+// lowered file. Its generated C is the original's but for the contract, StalkParts: C# can't read the model's file
+// for its clips' and bones' names, so it says the ones it uses (the original with that struct gives the same C).
 
 using System.Collections.Generic;
 using Tide;
 using Unity.Mathematics;
 using UnityEngine;
+using Animation = Tide.Animation;
 using Math = Tide.Math;
 
 [assembly: Settings(title = "Crowd")]
@@ -12,11 +14,20 @@ using Math = Tide.Math;
 [Local]
 public struct Main : IScene { }
 
+// What the stalk's file has that the code names: its two clips and the bone a bud sits on. C# can't read the file,
+// so a contract says them, and tidec checks the file has them.
+public struct StalkParts
+{
+    public Animation sway;
+    public Animation bow;
+    public Bone bone5;
+}
+
 public static class Models
 {
     // One model, read twice: as a skinned model for its skeleton and clips, and as
     // a mesh with its bones in each corner, which the GPU skins.
-    [Asset("assets/crowd/stalk.glb")] public static readonly SkinnedMesh<Vertex3> stalkModel;
+    [Asset("assets/crowd/stalk.glb")] public static readonly SkinnedMesh<Vertex3, StalkParts> stalkModel;
     [Asset("assets/crowd/stalk.glb")] public static readonly Mesh<BakedVertex> stalk;
 }
 
@@ -148,7 +159,7 @@ public static class Crowd
             field.buds.Add(new Bud { transform = place, frame = frame });
         }
         // All of them in two draws: the stalks, and the buds on their tips
-        Draw.Instanced(Models.stalk, field.stalks, TideShaders.BakedSkin, TideShaders.Lit, field.poses);
+        Draw.Instanced(Models.stalk, field.stalks, Tide.TideShaders.BakedSkin, TideShaders.Lit, field.poses);
         Draw.Instanced(field.bud, field.budFaces, field.buds, TideShaders.OnTip, TideShaders.BudColor, field.poses);
     }
 }

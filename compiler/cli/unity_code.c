@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "csharp_data.h"
 #include "json.h"
 #include "unity_assets.h"
 #include "unity_names.h"
@@ -749,9 +750,9 @@ static void write_value(out *o, game *g, const type *t, const char *indent, cons
 
 static void put_float(out *o, const float v)
 {
-    if (isnan(v)) puts_(o, "float.NaN");
-    else if (isinf(v)) puts_(o, v > 0 ? "float.PositiveInfinity" : "float.NegativeInfinity");
-    else putf(o, "%.9gf", (double)v);
+    char text[40];
+    csharp_data_float(text, sizeof text, v);
+    puts_(o, text);
 }
 
 static float float_at(const uint8_t *bytes, const uint32_t at)
@@ -921,43 +922,17 @@ static char *where_declared(const game *g, const char *file)
     return o.s;
 }
 
-// Text in XML: &, < and > as entities
-static void put_xml(out *o, const char *s, const size_t n)
+// Where csharp_data.h's writers put their C#: an `out`
+static void out_put(void *user, const char *s, const size_t n)
 {
-    for (size_t i = 0; i < n; i++) {
-        if (s[i] == '&') puts_(o, "&amp;");
-        else if (s[i] == '<') puts_(o, "&lt;");
-        else if (s[i] == '>') puts_(o, "&gt;");
-        else putn(o, s + i, 1);
-    }
+    putn(user, s, n);
 }
 
-// A doc comment for Rider's and Visual Studio's hovers: a Tide declaration's doc (its comment lines), then `where`,
-// a paragraph naming it and its file; nothing for neither.
+// A doc comment for Rider's and Visual Studio's hovers (csharp_data_summary)
 static void put_summary(out *o, const char *indent, const char *doc, const char *where)
 {
-    if ((!doc || !*doc) && !where) return;
-    if (!where && !strchr(doc, '\n')) {
-        putf(o, "%s/// <summary>", indent);
-        put_xml(o, doc, strlen(doc));
-        puts_(o, "</summary>\n");
-        return;
-    }
-    putf(o, "%s/// <summary>\n", indent);
-    for (const char *line = doc; line && *line;) {
-        const char *end = strchr(line, '\n');
-        const size_t n = end ? (size_t)(end - line) : strlen(line);
-        putf(o, "%s///%s", indent, n ? " " : "");
-        put_xml(o, line, n);
-        puts_(o, "\n");
-        line = end ? end + 1 : NULL;
-    }
-    if (where) {
-        putf(o, "%s/// <para>", indent);
-        put_xml(o, where, strlen(where));
-        puts_(o, "</para>\n");
-    }
-    putf(o, "%s/// </summary>\n", indent);
+    const csharp_out c = {out_put, o};
+    csharp_data_summary(&c, indent, doc, where);
 }
 
 // A type's or an enum's doc comment: its doc, and where it's declared (none for tide's own)
@@ -1543,49 +1518,10 @@ static char *write_component(game *g, const type *t, out *map)
 // names them without Tide.Game.), and scripts read them (TideEntity.Get<Ball>, TideRunner.Get<S>, On<E>). A type
 // the game's C# declares has its own, and Tide's own are Tide.Api's (Tide.Owner).
 
-// Each of prims' as Tide.Api has it
-static const char *const prim_api[] = {
-    "bool", "byte", "int", "char", "long", "float", "double", "global::Tide.PlayerID", "global::Unity.Mathematics.float2",
-    "global::Unity.Mathematics.float3", "global::Unity.Mathematics.float4", "global::Unity.Mathematics.int2",
-    "global::Unity.Mathematics.int3", "global::Unity.Mathematics.quaternion", "global::UnityEngine.Color",
-    "global::UnityEngine.Rect", "global::Unity.Mathematics.float4x4",
-};
-
-static const char *const cs_keywords[] = {
-    "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class", "const", "continue",
-    "decimal", "default", "delegate", "do", "double", "else", "enum", "event", "explicit", "extern", "false", "finally",
-    "fixed", "float", "for", "foreach", "goto", "if", "implicit", "in", "int", "interface", "internal", "is", "lock",
-    "long", "namespace", "new", "null", "object", "operator", "out", "override", "params", "private", "protected",
-    "public", "readonly", "ref", "return", "sbyte", "sealed", "short", "sizeof", "stackalloc", "static", "string",
-    "struct", "switch", "this", "throw", "true", "try", "typeof", "uint", "ulong", "unchecked", "unsafe", "ushort",
-    "using", "virtual", "void", "volatile", "while",
-};
-
-// A Tide name as C# writes it: a keyword with @, which C# reads as the name itself (so the lowering's is Tide's)
-static void put_word(out *o, const char *s, const size_t n)
-{
-    for (size_t i = 0; i < sizeof cs_keywords / sizeof cs_keywords[0]; i++) {
-        if (strlen(cs_keywords[i]) == n && strncmp(cs_keywords[i], s, n) == 0) {
-            puts_(o, "@");
-            break;
-        }
-    }
-    putn(o, s, n);
-}
-
 // The data struct of `t` by its whole C# name, global::Tide.Game.Combat.Health. malloc'd.
 static char *data_full(const type *t)
 {
-    out o = {0};
-    puts_(&o, "global::Tide.Game");
-    for (const char *part = t->bare; *part;) {
-        const char *dot = strchr(part, '.');
-        const size_t n = dot ? (size_t)(dot - part) : strlen(part);
-        puts_(&o, ".");
-        put_word(&o, part, n);
-        part += n + (dot ? 1 : 0);
-    }
-    return o.s;
+    return csharp_data_full("global::Tide.Game", t->bare);
 }
 
 // An enum's C# for the data structs: the game's own (com.tide.game's, Tide.Game.Combat.Kind), Tide's own (Tide.Api's,
@@ -1603,50 +1539,32 @@ static char *data_enum(const game *g, const enumeration *e)
     return o.s;
 }
 
-// The C# of a value of `t` in a data struct, or NULL for one it has none of (a type of the game's C#, a rendering
-// resource). malloc'd.
-static char *data_cs(const game *g, const ctype *t)
+// The C# of a type of the game's a data struct's field holds, by its schema name (csharp_named)
+static char *data_named(void *user, const char *name, const size_t n)
 {
-    char *elem = NULL, *value = NULL, *result = NULL;
-    out o = {0};
-    switch (t->kind) {
-    case CK_PRIM: return copy(prim_api[t->prim]);
-    case CK_STRING: return copy("string");
-    case CK_ENTITY: return copy(strcmp(t->tide, "LocalEntity") == 0 ? "global::Tide.LocalEntity" : "global::Tide.Entity");
-    case CK_ENUM: return data_enum(g, &g->enums[t->ref]);
-    case CK_STRUCT: {
-        const type *s = &g->types[t->ref];
+    const game *g = user;
+    for (int i = 0; i < g->enum_count; i++) {
+        if (strlen(g->enums[i].name) == n && strncmp(g->enums[i].name, name, n) == 0) return data_enum(g, &g->enums[i]);
+    }
+    for (int i = 0; i < g->type_count; i++) {
+        const type *s = &g->types[i];
+        if (strlen(s->name) != n || strncmp(s->name, name, n) != 0) continue;
         if (s->data) return data_full(s);
         if (!s->builtin) return NULL;
+        out o = {0};
         putf(&o, "global::Tide.%s", s->bare);
         return o.s;
     }
-    case CK_LIST:
-    case CK_SET:
-    case CK_GRID:
-    case CK_ARRAY:
-        elem = data_cs(g, t->elem);
-        if (!elem || (t->kind == CK_ARRAY && t->elem->kind == CK_ARRAY)) break;
-        if (t->kind == CK_LIST) putf(&o, "global::System.Collections.Generic.List<%s>", elem);
-        else if (t->kind == CK_SET) putf(&o, "global::System.Collections.Generic.HashSet<%s>", elem);
-        else if (t->kind == CK_GRID) putf(&o, "global::Tide.Grid%d<%s>", t->dims, elem);
-        else putf(&o, "%s[]", elem);
-        result = o.s;
-        break;
-    case CK_MAP:
-        elem = data_cs(g, t->elem);
-        value = data_cs(g, t->value);
-        if (!elem || !value) break;
-        putf(&o, "global::System.Collections.Generic.Dictionary<%s, %s>", elem, value);
-        result = o.s;
-        break;
-    default:
-        break;
-    }
-    free(elem);
-    free(value);
-    if (!result) free(o.s);
-    return result;
+    return NULL;
+}
+
+// The C# of a value of `t` in a data struct (csharp_data_type), or NULL for one it has none of (a type of the game's
+// C#, a rendering resource). malloc'd.
+static char *data_cs(const game *g, const ctype *t)
+{
+    if (t->kind == CK_UNKNOWN) return NULL;
+    int length = 0;
+    return csharp_data_type(t->tide, strlen(t->tide), data_named, (void *)g, &length);
 }
 
 // Converts `expr`, a value of `t` as laid out, to the data struct's (data_cs), as a C# expression: false for one
@@ -1660,7 +1578,7 @@ static bool put_data_conv(out *o, const game *g, const ctype *t, const char *exp
     snprintf(r, sizeof r, "r%d", depth);
     switch (t->kind) {
     case CK_PRIM: {
-        const char *laid = prims[t->prim].cs, *api = prim_api[t->prim];
+        const char *laid = prims[t->prim].cs, *api = csharp_data_prim(prims[t->prim].tide, strlen(prims[t->prim].tide));
         if (strcmp(laid, api) == 0) puts_(o, expr);
         else if (strcmp(prims[t->prim].tide, "char") == 0) putf(o, "(char)%s", expr);
         else putf(o, "global::Tide.Unity.TideConvert.Bits<%s, %s>(%s)", laid, api, expr);
@@ -1740,120 +1658,121 @@ static bool put_data_conv(out *o, const game *g, const ctype *t, const char *exp
     }
 }
 
-// A data struct field's [Default(...)] from the type's declared defaults, where the field has one Tide.Api's
-// DefaultAttribute can say (numbers, bools, vectors and colors) and it isn't zero
-static void put_data_default(out *o, const type *t, const field *f, const ctype *ct)
+// What a data struct field's [Default(...)] says, from the type's declared defaults, where the field has one Tide.Api's
+// DefaultAttribute can say (numbers, bools, vectors and colors) and it isn't zero; NULL for none. malloc'd.
+static char *data_default(const type *t, const field *f, const ctype *ct)
 {
-    if (!t->defaults || ct->kind != CK_PRIM || f->offset + f->size > t->size) return;
+    if (!t->defaults || ct->kind != CK_PRIM || f->offset + f->size > t->size) return NULL;
     const uint8_t *d = t->defaults + f->offset;
     bool zero = true;
     for (uint32_t i = 0; i < f->size; i++) zero = zero && d[i] == 0;
-    if (zero) return;
+    if (zero) return NULL;
     const char *p = prims[ct->prim].tide;
-    if (strcmp(p, "bool") == 0) puts_(o, "[global::Tide.Default(true)] ");
-    else if (strcmp(p, "int") == 0) putf(o, "[global::Tide.Default(%d)] ", (int)int_at(d, 0));
-    else if (strcmp(p, "byte") == 0) putf(o, "[global::Tide.Default(%d)] ", (int)d[0]);
-    else if (strcmp(p, "float") == 0) {
-        puts_(o, "[global::Tide.Default(");
-        put_float(o, float_at(d, 0));
-        puts_(o, ")] ");
-    } else if (strcmp(p, "float2") == 0 || strcmp(p, "float3") == 0 || strcmp(p, "float4") == 0 || strcmp(p, "quaternion") == 0
-               || strcmp(p, "Color") == 0) {
-        puts_(o, "[global::Tide.Default(");
+    out o = {0};
+    if (strcmp(p, "bool") == 0) puts_(&o, "true");
+    else if (strcmp(p, "int") == 0) putf(&o, "%d", (int)int_at(d, 0));
+    else if (strcmp(p, "byte") == 0) putf(&o, "%d", (int)d[0]);
+    else if (strcmp(p, "float") == 0) put_float(&o, float_at(d, 0));
+    else if (strcmp(p, "float2") == 0 || strcmp(p, "float3") == 0 || strcmp(p, "float4") == 0 || strcmp(p, "quaternion") == 0
+             || strcmp(p, "Color") == 0) {
         for (uint32_t i = 0; i < f->size / 4; i++) {
-            if (i) puts_(o, ", ");
-            put_float(o, float_at(d, i * 4));
+            if (i) puts_(&o, ", ");
+            put_float(&o, float_at(d, i * 4));
         }
-        puts_(o, ")] ");
     }
+    return o.s;
 }
 
-// The fields a data struct has of `t` (its local part's with [Local]), each with what reads it; `reader` NULL for
-// the struct's declaration
-static void put_data_fields(out *o, out *reader, game *g, const type *t, const type *part, const bool local)
+// The fields a data struct has of `t` (its local part's with [Local]) as csharp_data.h writes them, after `fields`'
+// `*count`, each made with malloc
+static void data_fields(game *g, const type *t, const type *part, const bool local, csharp_data_field **fields, int *count)
 {
+    const json *declared = declaration(g, t->bare, NULL);
+    const bool documented = declared && where_ok(g, declared);
     for (int i = 0; i < part->field_count; i++) {
         const field *f = &part->fields[i];
         const ctype *ct = field_ctype(g, f);
         char *cs = data_cs(g, ct);
         if (!cs) continue;
+        *fields = realloc(*fields, sizeof **fields * (size_t)(*count + 1));
+        if (!*fields) abort();
+        (*fields)[(*count)++] = (csharp_data_field){
+            .name = f->name,
+            .cs = cs,
+            .length = ct->kind == CK_ARRAY ? ct->length : 0,
+            .doc = !local && documented ? json_str(json_get(declared_field(g, t, f), "doc")) : NULL,
+            .initial = data_default(part, f, ct),
+            .local = local,
+        };
+    }
+}
+
+// What reads each field the data struct of `t` has of its match part from the layout, into `reader`
+static void put_data_reads(out *reader, game *g, const type *t)
+{
+    for (int i = 0; i < t->field_count; i++) {
+        const field *f = &t->fields[i];
+        const ctype *ct = field_ctype(g, f);
+        char *cs = data_cs(g, ct);
+        if (!cs) continue;
         out name = {0};
+        const csharp_out c = {out_put, &name};
         puts_(&name, "");
-        put_word(&name, f->name, strlen(f->name));
-        if (!reader) {
-            if (!local) put_field_summary(o, g, t, f, "        ");
-            puts_(o, "        ");
-            if (local) puts_(o, "[global::Tide.Local] ");
-            if (ct->kind == CK_ARRAY) putf(o, "[global::Tide.Length(%d)] ", ct->length);
-            put_data_default(o, part, f, ct);
-            putf(o, "public %s %s;\n", cs, name.s);
-        } else if (!local) {
-            // The layout's field, by its C# name there
-            out expr = {0}, into = {0};
-            putf(&expr, "v->%s", part->ids[i]);
-            putf(&into, "into.%s", name.s);
-            out conv = {0};
-            puts_(&conv, "");
-            if (put_data_conv(&conv, g, ct, expr.s, "packet", "runner", 0, into.s)) putf(reader, "            into.%s = %s;\n", name.s, conv.s);
-            free(conv.s);
-            free(expr.s);
-            free(into.s);
-        }
+        csharp_data_word(&c, f->name, strlen(f->name));
+        // The layout's field, by its C# name there
+        out expr = {0}, into = {0};
+        putf(&expr, "v->%s", t->ids[i]);
+        putf(&into, "into.%s", name.s);
+        out conv = {0};
+        puts_(&conv, "");
+        if (put_data_conv(&conv, g, ct, expr.s, "packet", "runner", 0, into.s)) putf(reader, "            into.%s = %s;\n", name.s, conv.s);
+        free(conv.s);
+        free(expr.s);
+        free(into.s);
         free(name.s);
         free(cs);
     }
 }
 
-// What a data struct implements, by the outline's kind of it
-static const char *data_marker(const char *kind)
-{
-    if (strcmp(kind, "component") == 0) return "global::Tide.IComponent";
-    if (strcmp(kind, "singleton") == 0) return "global::Tide.ISingleton";
-    if (strcmp(kind, "event") == 0) return "global::Tide.IEvent";
-    if (strcmp(kind, "input") == 0) return "global::Tide.IInput";
-    if (strcmp(kind, "scene") == 0) return "global::Tide.IScene";
-    return NULL;
-}
-
 static char *write_data(game *g)
 {
     out o = {0}, readers = {0};
+    const csharp_out c = {out_put, &o};
     puts_(&o, header);
     puts_(&readers, "namespace " AUTHORING "\n{\n    // What reads each data struct from the schema's bytes (TideTypes.Data)\n"
                     "    static unsafe class TideGameData\n    {\n");
     for (int i = 0; i < g->type_count; i++) {
         type *t = &g->types[i];
         if (!t->data) continue;
-        // In its Tide namespace, under Tide.Game
-        const char *dot = strrchr(t->bare, '.');
-        const char *name = dot ? dot + 1 : t->bare;
-        out ns = {0};
-        puts_(&ns, "Tide.Game");
-        for (const char *part = t->bare; part < name;) {
-            const char *next = strchr(part, '.');
-            puts_(&ns, ".");
-            put_word(&ns, part, (size_t)(next - part));
-            part = next + 1;
-        }
-        putf(&o, "namespace %s\n{\n", ns.s);
-        put_type_summary(&o, g, "    ", t->data, t->bare, NULL);
+        csharp_data_field *fields = NULL;
+        int count = 0;
+        data_fields(g, t, t, false, &fields, &count);
+        if (t->local >= 0) data_fields(g, t, &g->types[t->local], true, &fields, &count);
+        const json *summary = declaration(g, t->bare, NULL);
         const json *declared = declared_type(g->outline, t->bare);
         const json *whole_local = declared ? json_get(declared, "local") : NULL;
-        if (whole_local && whole_local->kind == JSON_TRUE) puts_(&o, "    [global::Tide.Local]\n");
-        const char *marker = data_marker(t->data);
-        puts_(&o, "    public partial struct ");
-        put_word(&o, name, strlen(name));
-        if (marker) putf(&o, " : %s", marker);
-        puts_(&o, "\n    {\n");
-        put_data_fields(&o, NULL, g, t, t, false);
-        if (t->local >= 0) put_data_fields(&o, NULL, g, t, &g->types[t->local], true);
-        puts_(&o, "    }\n}\n");
-        free(ns.s);
+        char *file = summary ? where_declared(g, str(summary, "file")) : NULL;
+        const csharp_data_struct declared_data = {
+            .name = t->bare,
+            .kind = t->data,
+            .local = whole_local && whole_local->kind == JSON_TRUE,
+            .doc = summary ? json_str(json_get(summary, "doc")) : NULL,
+            .file = file,
+            .fields = fields,
+            .field_count = count,
+        };
+        csharp_data_put_struct(&c, &declared_data);
+        free(file);
+        for (int k = 0; k < count; k++) {
+            free((char *)fields[k].cs);
+            free((char *)fields[k].initial);
+        }
+        free(fields);
 
         char *data = data_full(t), *layout = full_name(t);
         putf(&readers, "        internal static %s Read%d(byte* bytes, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, %s had)\n"
                        "        {\n            var v = (%s*)bytes;\n            var into = had;\n", data, i, data, layout);
-        put_data_fields(&o, &readers, g, t, t, false);
+        put_data_reads(&readers, g, t);
         puts_(&readers, "            return into;\n        }\n\n");
         free(data);
         free(layout);
@@ -1866,6 +1785,7 @@ static char *write_data(game *g)
 static char *write_types(game *g, const json *schema)
 {
     out o = {0};
+    const csharp_out c = {out_put, &o};
     puts_(&o, header);
     puts_(&o, "namespace Tide.Game\n{\n    // What this game's C# was made from: a view packet of another build isn't read by it.\n"
               "    public static class TideGameSchema\n    {\n");
@@ -1912,18 +1832,34 @@ static char *write_types(game *g, const json *schema)
     puts_(&o, "        }\n    }\n}\n");
     for (int i = 0; i < g->enum_count; i++) {
         const enumeration *e = &g->enums[i];
-        open_namespace_in(&o, "Tide.Game", e->ns);
-        put_type_summary(&o, g, "    ", "enum", e->name, "enum");
-        putf(&o, "    public enum %s : int\n    {\n", e->cs);
         const json *declared = declaration(g, e->name, "enum");
         const json *docs = declared && where_ok(g, declared) ? json_get(declared, "memberDocs") : NULL;
-        for (int k = 0; e->members && e->members->kind == JSON_ARRAY && k < e->members->count; k++) {
-            const int value = e->values && e->values->kind == JSON_ARRAY && k < e->values->count ? json_int(e->values->items[k], k) : k;
-            if (k >= e->names_count || !e->ids[k]) continue;
-            if (docs && docs->kind == JSON_ARRAY && k < docs->count) put_summary(&o, "        ", json_str(docs->items[k]), NULL);
-            putf(&o, "        %s = %d,\n", e->ids[k], value);
+        const int count = e->members && e->members->kind == JSON_ARRAY ? e->members->count : 0;
+        const char **ids = calloc((size_t)count + 1, sizeof *ids), **member_docs = calloc((size_t)count + 1, sizeof *member_docs);
+        int *values = calloc((size_t)count + 1, sizeof *values);
+        if (!ids || !member_docs || !values) abort();
+        for (int k = 0; k < count; k++) {
+            values[k] = e->values && e->values->kind == JSON_ARRAY && k < e->values->count ? json_int(e->values->items[k], k) : k;
+            ids[k] = k < e->names_count ? e->ids[k] : NULL;
+            if (docs && docs->kind == JSON_ARRAY && k < docs->count) member_docs[k] = json_str(docs->items[k]);
         }
-        puts_(&o, "    }\n}\n");
+        char *file = declared ? where_declared(g, str(declared, "file")) : NULL;
+        const csharp_data_enum data = {
+            .name = e->name,
+            .ns = e->ns,
+            .cs = e->cs,
+            .doc = declared ? json_str(json_get(declared, "doc")) : NULL,
+            .file = file,
+            .count = count,
+            .ids = ids,
+            .values = values,
+            .docs = member_docs,
+        };
+        csharp_data_put_enum(&c, &data);
+        free(file);
+        free(ids);
+        free(member_docs);
+        free(values);
     }
     for (int i = 0; i < g->type_count; i++) {
         const type *t = &g->types[i];
