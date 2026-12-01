@@ -25,7 +25,11 @@ static class Program
         {
             string compiler = args.Length >= 4 && args[2] == "--tidec" ? args[3] : null;
             int failed = 0, run = 0;
-            foreach (var dir in Directory.GetDirectories(args[1]).OrderBy(d => d, StringComparer.Ordinal))
+            // `examples` holds a test per docs example; `pending` holds C# waiting on gaps, which isn't run.
+            var dirs = Directory.GetDirectories(args[1]).OrderBy(d => d, StringComparer.Ordinal)
+                .Where(d => Path.GetFileName(d) != "pending")
+                .SelectMany(d => Path.GetFileName(d) == "examples" ? Directory.GetDirectories(d).OrderBy(e => e, StringComparer.Ordinal).ToArray() : new[] { d });
+            foreach (var dir in dirs)
             {
                 // examples/ and pending/ hold tests of their own, run apart (pending/'s are known gaps).
                 if (Path.GetFileName(dir) == "examples" || Path.GetFileName(dir) == "pending")
