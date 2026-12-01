@@ -27,6 +27,9 @@ static class Program
             int failed = 0, run = 0;
             foreach (var dir in Directory.GetDirectories(args[1]).OrderBy(d => d, StringComparer.Ordinal))
             {
+                // examples/ and pending/ hold tests of their own, run apart (pending/'s are known gaps).
+                if (Path.GetFileName(dir) == "examples" || Path.GetFileName(dir) == "pending")
+                    continue;
                 if (Path.GetFileName(dir) == "fixes")
                 {
                     run++;
