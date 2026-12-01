@@ -49,6 +49,10 @@ static class Program
                     testArgs.AddRange(new[] { "--expect", expected });
                     if (compiler != null)
                         testArgs.AddRange(new[] { "--tidec", compiler });
+                    // root.txt: where the test's assets are, as a path from its folder
+                    var rootFile = Path.Combine(dir, "root.txt");
+                    if (File.Exists(rootFile))
+                        testArgs.AddRange(new[] { "--root", Path.Combine(dir, File.ReadAllText(rootFile).Trim()) });
                 }
                 else
                 {
@@ -68,7 +72,7 @@ static class Program
         }
 
         var sources = new List<string>();
-        string output = null, expect = null, tidec = null;
+        string output = null, expect = null, tidec = null, assetRoot = null;
         bool expectErrors = false, update = false;
         for (int i = 0; i < args.Length; i++)
         {
@@ -82,6 +86,8 @@ static class Program
                 update = true;
             else if (args[i] == "--tidec" && i + 1 < args.Length)
                 tidec = args[++i];
+            else if (args[i] == "--root" && i + 1 < args.Length)
+                assetRoot = args[++i];
             else if (Directory.Exists(args[i]))
                 sources.AddRange(Directory.GetFiles(args[i], "*.cs", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal));
             else if (File.Exists(args[i]))
@@ -128,7 +134,7 @@ static class Program
         else if (expect == null)
             Console.Out.Write(result.Tide);
 
-        if (tidec != null && !Compile(tidec, result))
+        if (tidec != null && !Compile(tidec, result, assetRoot))
             return 1;
 
         if (expect != null && update)
@@ -175,13 +181,17 @@ static class Program
     }
 
     // --tidec: the Tide written must compile, with no warning either (tide_add_game refuses unexpected ones).
-    static bool Compile(string tidec, LoweringResult result)
+    // With `--root <folder>`, the Tide is compiled from that folder, where its assets' paths start.
+    static bool Compile(string tidec, LoweringResult result, string assetRoot)
     {
         var dir = Path.Combine(Path.GetTempPath(), "tide-cs-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
+        string placed = null;
         try
         {
             var source = Path.Combine(dir, "game.tide");
+            if (assetRoot != null)
+                source = placed = Path.Combine(Path.GetFullPath(assetRoot), ".tide-cs-" + Guid.NewGuid().ToString("N") + ".tide");
             File.WriteAllText(source, result.Tide);
             var start = new System.Diagnostics.ProcessStartInfo(Path.GetFullPath(tidec))
             {
@@ -216,7 +226,11 @@ static class Program
         finally
         {
             if (Environment.GetEnvironmentVariable("TIDE_CS_KEEP") == null)
+            {
                 Directory.Delete(dir, true);
+                if (placed != null && File.Exists(placed))
+                    File.Delete(placed);
+            }
         }
     }
 

@@ -1279,6 +1279,11 @@ namespace Tide
     public struct Instance
     {
         public global::Unity.Mathematics.float4x4 transform;
+
+        /// <summary>
+        /// A normal of the mesh as it is in the world: the instance's transform turns it, kept length 1.
+        /// </summary>
+        public global::Unity.Mathematics.float3 Normal(global::Unity.Mathematics.float3 normal) => throw null;
     }
 
     /// <summary>
@@ -1403,6 +1408,16 @@ namespace Tide
     /// </summary>
     public struct Texture
     {
+        /// <summary>
+        /// A grid of colors is a texture where one goes.
+        /// </summary>
+        public static implicit operator Texture(Grid2<global::UnityEngine.Color> grid) => throw null;
+
+        /// <summary>
+        /// A grid of floats is a texture where one goes.
+        /// </summary>
+        public static implicit operator Texture(Grid2<float> grid) => throw null;
+
         /// <summary>
         /// Base-level width and height in physical pixels.
         /// </summary>
@@ -3061,6 +3076,11 @@ namespace Tide
         /// A grid of that size, in cells: 0 leaves an axis open.
         /// </summary>
         public Grid2(int width, int height) => throw null;
+
+        /// <summary>
+        /// Its cells' places, in a foreach: <c>foreach (var at in grid)</c>.
+        /// </summary>
+        public global::System.Collections.Generic.IEnumerator<global::Unity.Mathematics.int2> GetEnumerator() => throw null;
 
         /// <summary>
         /// The cell at (x, y).

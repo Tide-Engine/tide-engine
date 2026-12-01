@@ -666,6 +666,13 @@ static const struct {
      "public static void Resize<T>(this global::System.Collections.Generic.List<T> list, int count) => throw null;"},
 
     {"Grid2<T>", "A grid of that size, in cells: 0 leaves an axis open.", "public Grid2(int width, int height) => throw null;"},
+    {"Grid2<T>", "Its cells' places, in a foreach: `foreach (var at in grid)`.",
+     "public global::System.Collections.Generic.IEnumerator<global::Unity.Mathematics.int2> GetEnumerator() => throw null;"},
+    {"Texture", "A grid of colors is a texture where one goes.",
+     "public static implicit operator Texture(Grid2<global::UnityEngine.Color> grid) => throw null;"},
+    {"Texture", "A grid of floats is a texture where one goes.", "public static implicit operator Texture(Grid2<float> grid) => throw null;"},
+    {"Instance", "A normal of the mesh as it is in the world: the instance's transform turns it, kept length 1.",
+     "public global::Unity.Mathematics.float3 Normal(global::Unity.Mathematics.float3 normal) => throw null;"},
     {"Grid2<T>", "The cell at (x, y).", "public T this[int x, int y] { get => throw null; set => throw null; }"},
     {"Grid2<T>", "The cell at `at`.",
      "public T this[global::Unity.Mathematics.int2 at] { get => throw null; set => throw null; }"},

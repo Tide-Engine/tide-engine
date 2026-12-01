@@ -98,6 +98,9 @@ namespace Tide.CSharp
             {
                 switch (owner.Name)
                 {
+                    // input.jump.Down() is Tide's input.jump.down: the bool against the previous tick
+                    case "InputEdges":
+                        return Expression(receiver ?? call.ArgumentList.Arguments[0].Expression) + "." + name.ToLowerInvariant();
                     case "Results" when name == "Fail":
                         return Refused(call, "`Fail(...)` ends the function with an error: write it as `return Fail(error);`");
                     case "Local" when name == "Spawn":

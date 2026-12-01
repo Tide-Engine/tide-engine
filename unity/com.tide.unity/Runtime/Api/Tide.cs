@@ -38,6 +38,12 @@ namespace Tide
         public DefaultAttribute(int value) { }
         public DefaultAttribute(bool value) { }
         public DefaultAttribute(params float[] components) { }
+        public DefaultAttribute(string value) { }
+        // An enum's member: `[Default(Wrap.Repeat)]`
+        public DefaultAttribute(object member) { }
+        // A list's elements: `[Default(new[] { 0, 1, 2 })]`
+        public DefaultAttribute(int[] items) { }
+        public DefaultAttribute(string[] items) { }
     }
 
     [AttributeUsage(AttributeTargets.Field)] public sealed class PositionAttribute : Attribute { }

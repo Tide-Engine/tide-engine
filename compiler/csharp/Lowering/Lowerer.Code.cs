@@ -439,6 +439,13 @@ namespace Tide.CSharp
             var owner = method.ContainingType;
             if (owner.ContainingNamespace?.ToDisplayString() == "System.Collections.Generic")
                 return method.Name is "Add" or "Insert" or "RemoveAt" or "Remove" or "Clear" or "Sort" or "Reverse" or "TryAdd";
+            // A generator rolls by stepping its state; a grid's Clear and a list's Resize change them
+            if (IsTide(owner, "Random"))
+                return method.Name.StartsWith("Next", StringComparison.Ordinal);
+            if ((IsTide(owner, "Grid2") || IsTide(owner, "Grid3")) && method.Name == "Clear")
+                return true;
+            if (method.IsExtensionMethod && method.Name == "Resize")
+                return true;
             if (method.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is MethodDeclarationSyntax syntax && owner.TypeKind == TypeKind.Struct)
             {
                 var saved = model;

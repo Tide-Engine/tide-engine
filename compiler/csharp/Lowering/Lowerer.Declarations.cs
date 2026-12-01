@@ -45,8 +45,8 @@ namespace Tide.CSharp
         {
             string kind = Kind(symbol);
             bool local = Has(symbol, "Local");
-            if (local && kind != "component" && kind != "singleton" && kind != "event")
-                Report(syntax.Identifier, "TCS0002", $"[Local] on a {kind}: only components, singletons and events can be this machine's own");
+            if (local && kind != "component" && kind != "singleton" && kind != "event" && kind != "scene")
+                Report(syntax.Identifier, "TCS0002", $"[Local] on a {kind}: only components, singletons, events and scenes can be this machine's own");
 
             var fields = symbol.GetMembers().OfType<IFieldSymbol>().Where(f => !f.IsStatic && !f.IsConst && !f.IsImplicitlyDeclared).ToList();
             var autoProperties = symbol.GetMembers().OfType<IPropertySymbol>().Where(IsAutoProperty).ToList();
@@ -153,6 +153,28 @@ namespace Tide.CSharp
         string DefaultValue(ISymbol member, ITypeSymbol fieldType, AttributeData attribute, SyntaxNode at)
         {
             var args = attribute.ConstructorArguments;
+            // Text, an enum's member and a list's elements: [Default("Player")], [Default(Wrap.Repeat)], [Default(new[] { 0, 1 })]
+            if (args.Length == 1 && fieldType.SpecialType == SpecialType.System_String)
+            {
+                if (args[0].Value is string text)
+                    return Quote(text);
+                Report(at, "TCS0007", $"`{member.Name}` is text: its default is text, [Default(\"...\")]");
+                return "\"\"";
+            }
+            if (args.Length == 1 && fieldType.TypeKind == TypeKind.Enum)
+            {
+                if (args[0].Kind == TypedConstantKind.Enum && Same(args[0].Type, fieldType))
+                    return Constant(args[0]);
+                Report(at, "TCS0007", $"`{member.Name}` is a {fieldType.Name}: its default is one of its members, [Default({fieldType.Name}.{fieldType.GetMembers().OfType<IFieldSymbol>().FirstOrDefault()?.Name ?? "..."})]");
+                return "default";
+            }
+            if (args.Length == 1 && IsCollection(fieldType, "List"))
+            {
+                if (args[0].Kind == TypedConstantKind.Array)
+                    return "[" + string.Join(", ", args[0].Values.Select(Constant)) + "]";
+                Report(at, "TCS0007", $"`{member.Name}` is a list: its default lists its elements, [Default(new[] {{ ... }})]");
+                return "[]";
+            }
             var values = args.Length == 1 && args[0].Kind == TypedConstantKind.Array
                 ? args[0].Values.Select(v => v.Value).ToList()
                 : args.Select(v => v.Value).ToList();

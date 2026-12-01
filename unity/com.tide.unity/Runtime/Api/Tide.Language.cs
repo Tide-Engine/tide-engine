@@ -115,6 +115,20 @@ namespace Tide
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
+    // Something that jumps, for views: `entity.Snap()`, `board.Snap()` (a singleton), `f.since.Snap()` (one field).
+    public static class Snapping
+    {
+        public static void Snap(this Entity entity) { }
+        public static void Snap<T>(this ref T value) where T : struct { }
+    }
+
+    // An input's bool against the previous tick, in match code: `input.jump.Down()` is Tide's `input.jump.down`.
+    public static class InputEdges
+    {
+        public static bool Down(this bool held) => false;
+        public static bool Up(this bool held) => false;
+    }
+
     public static class EntityOperations
     {
         public static void Add<T>(this Entity entity, T component) where T : struct, IComponent { }
@@ -141,6 +155,10 @@ namespace Tide
 
         // `parallel (var i in items by 2 offset o) { ... }`: an element's index
         public static void For<T>(List<T> items, Action<int> step, int by = 1, int offset = 0) { }
+
+        // `parallel (var at in cells by int2(1, 2) offset int2(0, 1)) { ... }`: a cell's place
+        public static void For<T>(Grid2<T> cells, Action<Unity.Mathematics.int2> step, Unity.Mathematics.int2 by = default, Unity.Mathematics.int2 offset = default) where T : struct { }
+        public static void For<T>(Grid3<T> cells, Action<Unity.Mathematics.int3> step, Unity.Mathematics.int3 by = default, Unity.Mathematics.int3 offset = default) where T : struct { }
     }
 
     // ---- Commands and shaders: what the generated TideCommands and TideShaders hand out ----
