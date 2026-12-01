@@ -234,13 +234,14 @@ namespace Tide.CSharp
                 Report(call, "TCS0123", "A call that takes a block is a statement of its own in Tide: write it on its own line");
                 return "default";
             }
+            // A Func's or an Action's value called: `content()`, `pick(a, b)`.
+            if (method.MethodKind == MethodKind.DelegateInvoke)
+                return Expression(call.Expression) + "(" + Arguments(call) + ")";
             if (IsUnity(method.ContainingType) || IsMathematics(method.ContainingType))
                 return UnityCall(call, method);
             var library = LibraryCall(call, method);
             if (library != null)
                 return library;
-            if (method.MethodKind == MethodKind.DelegateInvoke)
-                return Expression(call.Expression) + "(" + Arguments(call) + ")";
             if (method.DeclaringSyntaxReferences.Length > 0 && !IsGenerated(method))
             {
                 if (Entries.Any(k => Has(method, k)))
@@ -469,12 +470,10 @@ namespace Tide.CSharp
                 Report(lambda, "TCS0150", "A Tide lambda is one expression, `x => x * 2`: a lambda with a block goes last in a call that takes one, or becomes a method");
                 return "default";
             }
-            string parameters = lambda switch
-            {
-                SimpleLambdaExpressionSyntax s => s.Parameter.Identifier.Text,
-                ParenthesizedLambdaExpressionSyntax p => "(" + string.Join(", ", p.ParameterList.Parameters.Select(x => x.Identifier.Text)) + ")",
-                _ => "()",
-            };
+            // Tide's lambdas name their parameters' types, which C# worked out from where the lambda goes.
+            var symbol = model.GetSymbolInfo(lambda).Symbol as IMethodSymbol;
+            string parameters = symbol == null ? "()" : "(" + string.Join(", ", symbol.Parameters.Select(p =>
+                (p.RefKind == RefKind.Ref ? "mut " : "") + TypeName(p.Type, lambda) + " " + p.Name)) + ")";
             return parameters + " => " + Expression((ExpressionSyntax)lambda.Body);
         }
     }

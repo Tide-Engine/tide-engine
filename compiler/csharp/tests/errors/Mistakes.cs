@@ -56,6 +56,13 @@ public static class Mistakes
         System.Console.WriteLine(health.value); // expect: TCS0200
     }
 
+    [System]
+    static void KeepsAFunc(ref Health health)
+    {
+        System.Func<float, float> half = x => x / 2; // expect: TCS0404
+        health.value = half(health.value);
+    }
+
     [Command]
     static void Quiet(int level) { } // expect: TCS0036
 

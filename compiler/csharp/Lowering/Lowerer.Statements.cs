@@ -257,6 +257,8 @@ namespace Tide.CSharp
                 return null;
             }
             CopyChanged(v, local);
+            if (type is INamedTypeSymbol func && func.ContainingNamespace?.ToDisplayString() == "System" && (func.Name == "Func" || func.Name == "Action") && IsMatchCode())
+                Report(v.Identifier, "TCS0404", $"`{v.Identifier.Text}` holds a {func.Name}, which is this machine's own: match code can't keep one. Call the function directly here, or move this into a view");
 
             bool mut = allowMut && mutableLocals.Contains(local);
             // Tide's `[]` takes its type from where it goes, so a `var` holding a new list says its type.
@@ -267,6 +269,9 @@ namespace Tide.CSharp
                 text += " = " + Expression(v.Initializer.Value);
             return text;
         }
+
+        // Code that runs as the match: systems, match handlers, commands, and the functions and constants they reach.
+        bool IsMatchCode() => !localCode && (context == "system" || context == "event" || context == "command");
 
         bool Reassigned(ILocalSymbol local) =>
             local.DeclaringSyntaxReferences[0].GetSyntax().Ancestors().OfType<MemberDeclarationSyntax>().First().DescendantNodes()

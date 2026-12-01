@@ -1,0 +1,132 @@
+namespace Shared
+{
+    component Spark
+    {
+        float2 position;
+        int framesLeft = 30;
+    }
+
+    enum Stages
+    {
+        Input,
+        Physics,
+        Late,
+    }
+
+    bool TryHalf(int value, out int half)
+    {
+        half = value / 2;
+        return value % 2 == 0;
+    }
+
+    float Twice(float x)
+    {
+        return x * 2;
+    }
+}
+
+namespace Game
+{
+    input Controls
+    {
+        [Clamp(-1, 1)] float2 move;
+        [Min(0), Max(3)] int gear;
+        bool boost;
+
+        Sample(Devices devices)
+        {
+            if (devices.keyboard.d.pressed) move.x += 1;
+            if (devices.keyboard.space.pressed) boost = true;
+        }
+
+        Sanitize()
+        {
+            if (gear == 0) boost = false;
+        }
+    }
+
+    scene Main
+    {
+        int size = 20;
+    }
+
+    component Mover
+    {
+        float2 position;
+        float2 velocity;
+        List<int> trail;
+    }
+
+    component Wall
+    {
+        float2 position;
+    }
+
+    event(Spawned) SetupArena(Main arena)
+    {
+        Spawn(Mover { velocity = float2(arena.size, 0) }, Owner);
+    }
+
+    [Stage(Shared.Stages.Input)]
+    system Steer(Controls input, mut Mover mover)
+    {
+        mover.velocity = input.move * Scale(by: 2, x: input.gear);
+    }
+
+    [Stage(Shared.Stages.Physics, 10)]
+    system Move(mut Mover mover, Time time, query (Wall wall) walls)
+    {
+        mover.position += mover.velocity * time.dt;
+        indexed foreach (var w in walls)
+        {
+            if (Math.Distance(w.wall.position, mover.position) > 1) continue;
+            mover.velocity = -mover.velocity;
+        }
+        if (Shared.TryHalf(mover.trail.count, out var half)) mover.trail.Add(half);
+        mover.position.y = Noise(mover.position.x, 0, 0, 0, 0, 0);
+    }
+
+    [After(Move)]
+    system Wrap(mut Mover mover)
+    {
+        mover.position = float2(UnityMathfClamp(mover.position.x, -10, 10), Shared.Twice(mover.position.y));
+    }
+
+    view Trail(Mover mover)
+    {
+        Func<float, float> wobble = (float x) => UnityMathfClamp(x, -10, 10);
+        local Spawn(Shared.Spark { position = float2(wobble(mover.position.x), mover.position.y) });
+        Twice(3)
+        {
+            Draw.Circle(mover.position, 0.1, Color(0, 1, 1, 1));
+        }
+    }
+
+    view DrawSparks(mut local Shared.Spark spark)
+    {
+        Draw.Circle(spark.position, 0.1, Color(1, 0.92156863, 0.015686275, 1));
+        spark.framesLeft -= 1;
+        if (spark.framesLeft <= 0) this.Destroy();
+    }
+
+    int Scale(int x, int by = 1)
+    {
+        return x * by;
+    }
+
+    [NativeName("stb_perlin_noise3")]
+    extern float Noise(float x, float y, float z, int xWrap, int yWrap, int zWrap);
+
+    void Twice(int times, Action content)
+    {
+        for (var i = 0; i < Math.Min(times, 2); i++) content();
+    }
+}
+
+// Unity's Mathf.Clamp: min first, so a min above max gives min.
+float UnityMathfClamp(float value, float min, float max)
+{
+    if (value < min) return min;
+    if (value > max) return max;
+    return value;
+}
