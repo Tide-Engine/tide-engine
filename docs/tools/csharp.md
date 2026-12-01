@@ -134,6 +134,8 @@ What a `.tide` file or a package declares is a struct of `Tide.Game` in C#, with
 
 A package's functions are statics of a class named like its namespace: with `using Tide.Game.Particles;`, which is Tide's `using Particles;`, `Particles.Burst(ref emitter, 70, Spark)` calls the package's `Particles.Burst`, and `Emitter`, `Particle` and the package's other types are named alone. Where a function takes a function that changes its arguments (Tide's `Func<mut Particle, mut Random, void>`), C# has a delegate for it, and a method or a lambda with `ref` parameters fits it: `(ref Particle particle, ref Random random) => SparkAt(ref particle, ref random, position)`.
 
+A shader of a package's that takes functions, such as Render3D's `Lit` frag, is a value you configure: a struct of its name whose fields are those functions, `material.shader = new Render3D.Lit { surface = Striped };`.
+
 ## What's different
 
 Tide's rules keep a match the same on every machine and let it run its systems at once, so some C# isn't Tide. Each of these is an error that says what to write instead, with a quick fix in Rider and Visual Studio where one can be written for you:
