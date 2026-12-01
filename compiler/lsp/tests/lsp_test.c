@@ -7829,11 +7829,13 @@ TIDE_TEST(lsp_unity_game_is_its_assets_with_what_tide_unity_wrote)
     make_folder("lsp_unity_game/Library/Tide");
     make_folder("lsp_unity_game/Library/Tide/prefabs");
     make_folder("lsp_unity_game/Library/Tide/prefabs/Assets");
+    make_folder("lsp_unity_game/Library/Tide/csharp");
     write_file("lsp_unity_game/ProjectSettings/ProjectVersion.txt", "m_EditorVersion: 6000.6.0f1\n");
     static const char game[] = "using UnityEngine.Prefabs;\n"
                                "scene Main { }\n"
                                "event(Spawned) Begin(with Main) { Spawn(Roller); Spawn(Big); }\n"
-                               "system Go(mut Speed speed) { speed.value += 1; }\n";
+                               "system Go(mut Speed speed) { speed.value += 1; }\n"
+                               "system Count(mut Score score) { score.points += 1; }\n";
     // A prefab of 31 entities, a line each: its hover shows the first lines and its closing brace
     char big[4096];
     int written = snprintf(big, sizeof big, "namespace UnityEngine.Prefabs;\n\nprefab Big\n{\n    Speed { value = 0 };\n");
@@ -7843,6 +7845,8 @@ TIDE_TEST(lsp_unity_game_is_its_assets_with_what_tide_unity_wrote)
     write_file("lsp_unity_game/Assets/Rules/rules.tide", "component Speed { float value; }\n");
     write_file("lsp_unity_game/Assets/Samples~/broken.tide", "this isn't Tide\n");
     write_file("lsp_unity_game/Library/Tide/Unity.tide", "namespace UnityEngine;\ncomponent Source { int asset; int node; }\n");
+    // The game's C#, as Unity's compile lowered it: Score is the C#'s
+    write_file("lsp_unity_game/Library/Tide/csharp/Game.tide", "singleton Score\n{\n    int points;\n}\n");
     write_file("lsp_unity_game/Library/Tide/prefabs/Assets/Roller.prefab.tprefab",
                "namespace UnityEngine.Prefabs;\n\nprefab Roller\n{\n    UnityEngine.Source { asset = 0, node = 0 };\n"
                "    Speed { value = 1 };\n}\n");
@@ -7883,12 +7887,14 @@ TIDE_TEST(lsp_unity_game_is_its_assets_with_what_tide_unity_wrote)
     TIDE_CHECK(unknown);
 
     remove_game_file("lsp_unity_game/Library/Tide/Unity.tide");
+    remove_game_file("lsp_unity_game/Library/Tide/csharp/Game.tide");
     remove_game_file("lsp_unity_game/Assets/Samples~/broken.tide");
     remove_game_file("lsp_unity_game/Assets/Rules/rules.tide");
     remove_game_file("lsp_unity_game/Assets/Tide/game.tide");
     remove_game_file("lsp_unity_game/ProjectSettings/ProjectVersion.txt");
     remove_folder("lsp_unity_game/Library/Tide/prefabs/Assets");
     remove_folder("lsp_unity_game/Library/Tide/prefabs");
+    remove_folder("lsp_unity_game/Library/Tide/csharp");
     remove_folder("lsp_unity_game/Library/Tide");
     remove_folder("lsp_unity_game/Library");
     remove_folder("lsp_unity_game/Assets/Samples~");

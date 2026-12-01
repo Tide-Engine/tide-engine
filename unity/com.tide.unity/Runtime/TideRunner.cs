@@ -1755,10 +1755,7 @@ namespace Tide
             var row = Row(type, entity);
             if (row < 0) return false;
             var bytes = Packet.Row((uint)type, row, out _, TypeOf<T>.Local);
-            var stride = Schema.types[type].size;
-            if (bytes == null || stride != (uint)sizeof(T)) return false;
-            value = *(T*)bytes;
-            return true;
+            return TypeOf<T>.Read(bytes, Schema.types[type].size, out value);
         }
 
         // A singleton's value this frame, or false outside a match.
@@ -1768,9 +1765,7 @@ namespace Tide
             var type = TypeOf<T>.Index(Schema);
             if (type < 0 || !Ask(type)) return false;
             var bytes = Packet.Singleton((uint)type, out var stride, TypeOf<T>.Local);
-            if (bytes == null || stride != (uint)sizeof(T)) return false;
-            value = *(T*)bytes;
-            return true;
+            return TypeOf<T>.Read(bytes, stride, out value);
         }
 
         // ---------------------------------------------------------------------------------------------------------------
@@ -1937,18 +1932,25 @@ namespace Tide
             return library.Command(embed, (uint)type, birth, lineage, &value, (uint)sizeof(T)) != 0;
         }
 
+        // What `T` is to the schema: a Value of tide's C# (TideTypeAttribute names its type, laid out as the game's C
+        // is), or a struct of the game's own C# (one it declares, by its name, or its namespace's and name, as the
+        // lowering names it), read field by field where C# lays it out otherwise (TideLayout)
         static class TypeOf<T> where T : unmanaged
         {
             static TideSchema seen;
             static int index = -1;
+            static int[] copies; // TideLayout's, for a struct of the game's own; null: read whole
             public static readonly bool Local;
-            static readonly string Name;
+            static readonly string Name, Qualified;
+            static readonly bool Own;
 
             static TypeOf()
             {
                 var attribute = (TideTypeAttribute)Attribute.GetCustomAttribute(typeof(T), typeof(TideTypeAttribute));
                 Name = attribute?.Name ?? typeof(T).Name;
                 Local = attribute?.Local ?? false;
+                Own = attribute == null;
+                Qualified = typeof(T).Namespace != null ? typeof(T).Namespace + "." + typeof(T).Name : typeof(T).Name;
             }
 
             public static int Index(TideSchema schema)
@@ -1958,9 +1960,28 @@ namespace Tide
                 {
                     seen = schema;
                     var i = schema.TypeIndex(Name);
+                    if (i < 0 && Own) i = schema.TypeIndex(Qualified);
                     index = Local && i >= 0 ? schema.types[i].local : i;
+                    copies = Own && index >= 0 ? TideLayout.Plan(typeof(T), schema, index) : null;
                 }
                 return index;
+            }
+
+            // The schema's value of the type, `stride` bytes, as `T`: false for none, or a Value of another size
+            public static bool Read(byte* bytes, uint stride, out T value)
+            {
+                value = default;
+                if (bytes == null) return false;
+                if (copies == null)
+                {
+                    if (stride != (uint)sizeof(T)) return false;
+                    value = *(T*)bytes;
+                    return true;
+                }
+                T read = default;
+                TideLayout.Copy(copies, bytes, stride, (byte*)&read);
+                value = read;
+                return true;
             }
         }
     }

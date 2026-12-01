@@ -576,6 +576,13 @@ need to check normally. Fields that require game-defined shader types or callbac
 defaults still need a successful game build; those game declarations are omitted
 by this fallback.
 
+`--assets Assets` also builds the game's C#, where the project has some: the Tide
+the package's analyzer wrote of each assembly of it as Unity compiled it,
+`Library/Tide/csharp/<assembly>.tide`, is part of the game after its `.tide`
+files, and a project whose game is all C# needs no `.tide` file. That C# is an
+early prototype of writing game code in C# (it lowers to Tide); its types are
+the project's own structs, so `Packages/com.tide.game` has no class of them.
+
 `--assets Assets` makes the project's prefabs and scenes part of the game:
 each one holding GameObjects with the package's TideEntity component is a Tide
 prefab named after its file, read from its saved file (Unity's Force Text

@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "json.h"
+#include "unity_assets.h"
 #include "unity_names.h"
 #include "sys.h"
 #include "tide/sha256.h"
@@ -123,6 +124,9 @@ typedef struct type {
     // component), a TideSingleton, a TideEvent (an event this machine hears) or a TideCommand; or none, a struct
     const char *base;
     bool component;
+    // Declared in the game's C# (its Tide from Library/Tide/csharp/): a C# struct of the project's own already, so no
+    // C# is written of it, and a field of another type that holds one is that type's bytes alone
+    bool csharp;
 } type;
 
 typedef struct enumeration {
@@ -175,6 +179,31 @@ static bool starts(const char *s, const char *prefix)
 static int hex(const char c)
 {
     return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+}
+
+// Whether the type `name` (a component, singleton, event, command, input, scene or struct) is declared in the Tide the
+// game's C# was lowered to (UNITY_CSHARP_FOLDER, as print_outline names its declarations' files)
+static bool declared_in_csharp(const json *outline, const char *name)
+{
+    const json *declarations = json_get(outline, "declarations");
+    for (int i = 0; declarations && declarations->kind == JSON_ARRAY && i < declarations->count; i++) {
+        const json *d = declarations->items[i];
+        const char *kind = str(d, "kind");
+        const bool type = strcmp(kind, "component") == 0 || strcmp(kind, "singleton") == 0 || strcmp(kind, "struct") == 0
+                       || strcmp(kind, "event") == 0 || strcmp(kind, "command") == 0 || strcmp(kind, "input") == 0
+                       || strcmp(kind, "scene") == 0;
+        if (!type || strcmp(str(d, "name"), name) != 0) continue;
+        const char *file = str(d, "file");
+        const size_t n = strlen(UNITY_CSHARP_FOLDER);
+        for (const char *at = file; *at; at++) {
+            if (at != file && at[-1] != '/' && at[-1] != '\\') continue;
+            size_t k = 0;
+            while (k < n && at[k] && (at[k] == UNITY_CSHARP_FOLDER[k] || (at[k] == '\\' && UNITY_CSHARP_FOLDER[k] == '/'))) k++;
+            if (k == n) return true;
+        }
+        return false;
+    }
+    return false;
 }
 
 static bool read_game(const json *schema, game *g)
@@ -235,6 +264,7 @@ static bool read_game(const json *schema, game *g)
         t->component = n->component;
         t->base = n->base;
         t->live = n->live;
+        t->csharp = g->outline && declared_in_csharp(g->outline, t->bare);
     }
     for (int i = 0; i < g->type_count; i++) {
         type *t = &g->types[i];
@@ -433,6 +463,7 @@ static ctype *parse_ctype(game *g, const char *s, size_t n)
         }
         for (int i = 0; i < g->type_count; i++) {
             if (strlen(g->types[i].name) == n && strncmp(g->types[i].name, s, n) == 0) {
+                if (g->types[i].csharp) return t; // The project's own C#, which com.tide.game can't name
                 t->kind = CK_STRUCT;
                 t->ref = i;
                 t->size = g->types[i].size;
@@ -1510,7 +1541,7 @@ static char *write_types(game *g, const json *schema)
               "        static void Register()\n        {\n");
     for (int i = 0; i < g->type_count; i++) {
         const type *t = &g->types[i];
-        if (!t->base || strcmp(t->base, "TideCommand") == 0) continue;
+        if (!t->base || strcmp(t->base, "TideCommand") == 0 || t->csharp) continue;
         puts_(&o, "            global::Tide.TideTypes.Register(TideGameSchema.Hash, \"");
         put_escaped(&o, t->bare);
         putf(&o, "\", typeof(global::Tide.Game.%s%s%s)", t->ns ? t->ns : "", t->ns ? "." : "", t->cs);
@@ -1536,7 +1567,7 @@ static char *write_types(game *g, const json *schema)
     }
     for (int i = 0; i < g->type_count; i++) {
         const type *t = &g->types[i];
-        if (t->component) continue;
+        if (t->component || t->csharp) continue;
         open_namespace(&o, t->ns);
         if (t->base) write_class(&o, g, t, NULL);
         else if (t->live) write_struct(&o, g, t);
@@ -1707,7 +1738,9 @@ static bool write_code(const char *dir, const char *schema_text, const char *out
     int mapped = 0;
     for (int i = 0; i < g.type_count; i++) {
         const type *t = &g.types[i];
-        if (!t->component) continue;
+        // A component the game's C# declares is the project's own struct: authored in a TideEntity's list, read by
+        // TideEntity.Get<T>, with no class of tide's beside it
+        if (!t->component || t->csharp) continue;
         out relative = {0};
         if (t->ns) {
             puts_(&relative, t->ns);

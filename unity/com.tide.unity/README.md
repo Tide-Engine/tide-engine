@@ -191,6 +191,21 @@ editor (Preferences > External Tools): the package lists their extensions in
 Editor Settings' Additional extensions to include, which Rider and Visual
 Studio open files by.
 
+### Game code in C# (a prototype)
+
+Game code can also be written in C#, as an early prototype: structs with
+`Tide`'s marker interfaces (`IComponent`, `IInput`, `IScene`...) and static
+methods with `[System]`, `[On]` and `[View]`, in an assembly definition that
+references `Tide.Api` (the package's C# API, not referenced by default, as its
+`Time`, `Debug` and the like share names with `UnityEngine`'s). Unity compiles
+it, and the package's analyzer lowers it to Tide as it does: what Tide can't
+take is a compile error with its `TCS` id, at its line, as a C# error is, and
+the Tide goes in `Library/Tide/csharp`, which tide builds with the `.tide` files.
+Its types are your own structs: a script reads an entity's with
+`entity.Get<Body>()`, and authors one in a `TideEntity`'s list (Add Tide
+Component), as no component of tide's is written for them.
+`unity/CSharpSample` in Tide's repository is such a game.
+
 Select a `.tide` file to see, over its text, the last build's errors and
 warnings in it and what it declares: each component's and singleton's fields
 with their defaults, what each system reads and writes, what it waits for and
