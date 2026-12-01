@@ -43,6 +43,14 @@ namespace Tide
                     continue;
                 }
                 if (tide.offset != at) same = false;
+                // Text, lists and what holds them are handles in the schema's bytes and references in C#: never copied
+                // into one
+                if (!UnsafeUtility.IsUnmanaged(field.FieldType))
+                {
+                    Say($"Tide: {path}.{field.Name} is a {field.FieldType.Name}, which isn't read from the match in Unity yet, so it reads as nothing");
+                    same = false;
+                    continue;
+                }
                 var inner = tide.kind == "struct" ? schema.Type(tide.@ref) : null;
                 if (inner != null && field.FieldType.IsValueType && !field.FieldType.IsPrimitive && !field.FieldType.IsEnum &&
                     field.FieldType.Namespace != "UnityEngine")
@@ -80,6 +88,9 @@ namespace Tide
             if (said.Add(text)) Debug.LogWarning(text);
         }
 
+        // How many bytes the Value of `type` is, where its C# lays out the schema's bytes whole
+        internal static int SizeOf(Type type) => UnsafeUtility.SizeOf(type);
+
         // `bytes` (the schema's value) into `into` by the copies Plan made
         internal static unsafe void Copy(int[] copies, byte* bytes, uint stride, byte* into)
         {
@@ -90,6 +101,112 @@ namespace Tide
                 if (from < 0 || (uint)(from + size) > stride) continue;
                 UnsafeUtility.MemCpy(into + copies[i], bytes + from, size);
             }
+        }
+    }
+
+    // A command's payload values from C# (TideRunner.SendCommand), each into its field of the command's value as the
+    // schema lays it out
+    internal static unsafe class TideCommandValues
+    {
+        // Null once `value` is in `bytes` at `field`'s place; else what's wrong, said after the field's name
+        internal static string Pack(byte[] bytes, TideSchemaField field, object value, TideCommandWriter writer)
+        {
+            if (field.offset + field.size > bytes.Length) return "is past the command's value";
+            fixed (byte* start = bytes)
+            {
+                var at = start + field.offset;
+                if (field.kind == "text")
+                {
+                    if (value != null && !(value is string)) return $"is text, and a {value.GetType().Name} was given";
+                    *(TideText*)at = writer.Text((string)value);
+                    return null;
+                }
+                if (field.kind == "list") return "is a list, which a command called from C# can't carry yet";
+                if (value == null) return "was given nothing";
+                if (value is IConvertible number && !(value is string))
+                {
+                    try
+                    {
+                        switch (field.type)
+                        {
+                            case "float": *(float*)at = Convert.ToSingle(number); return null;
+                            case "double": *(double*)at = Convert.ToDouble(number); return null;
+                            case "bool": *at = Convert.ToBoolean(number) ? (byte)1 : (byte)0; return null;
+                            case "byte": *at = Convert.ToByte(number); return null;
+                            case "long": *(long*)at = Convert.ToInt64(number); return null;
+                        }
+                        if (field.size == 4 && (field.kind == "int" || field.kind == "enum"))
+                        {
+                            *(int*)at = value is Enum ? Convert.ToInt32(number) : unchecked((int)Convert.ToInt64(number));
+                            return null;
+                        }
+                    }
+                    catch (Exception e) when (e is InvalidCastException || e is OverflowException || e is FormatException)
+                    {
+                        return $"is a {field.type}, and {value} isn't one";
+                    }
+                    return $"is a {field.type}, and a {value.GetType().Name} was given";
+                }
+                // A struct laid out as Tide's is: vectors, colors, quaternions, a PlayerID, an Entity
+                var size = System.Runtime.InteropServices.Marshal.SizeOf(value.GetType());
+                if (size != field.size) return $"is a {field.type} of {field.size} bytes, and a {value.GetType().Name} of {size} was given";
+                System.Runtime.InteropServices.Marshal.StructureToPtr(value, (IntPtr)at, false);
+                return null;
+            }
+        }
+    }
+
+    // A struct's value read from the schema's bytes, for what takes any type (TideRunner.Get<T>, On<T>): a Value of
+    // tide's (TideTypeAttribute names its type) whole, a struct of the game's own C# by TideLayout.
+    internal static unsafe class TideValue<T>
+    {
+        static TideSchema seen;
+        static int index = -1;
+        static int[] copies;
+        static readonly bool Own;
+        internal static readonly bool Local;
+        internal static readonly string Name, Qualified;
+        static readonly int Size;
+        static readonly bool Unmanaged;
+
+        static TideValue()
+        {
+            Unmanaged = typeof(T).IsValueType && UnsafeUtility.IsUnmanaged(typeof(T));
+            var attribute = (TideTypeAttribute)Attribute.GetCustomAttribute(typeof(T), typeof(TideTypeAttribute));
+            Name = attribute?.Name ?? typeof(T).Name;
+            Local = attribute?.Local ?? false;
+            Own = attribute == null;
+            Qualified = typeof(T).Namespace != null ? typeof(T).Namespace + "." + typeof(T).Name : typeof(T).Name;
+            Size = typeof(T).IsValueType ? TideLayout.SizeOf(typeof(T)) : 0;
+        }
+
+        // The schema's type of `T`, or -1
+        internal static int Index(TideSchema schema)
+        {
+            if (schema == null || !typeof(T).IsValueType) return -1;
+            if (schema != seen)
+            {
+                seen = schema;
+                var i = schema.TypeIndex(Name);
+                if (i < 0 && Own) i = schema.TypeIndex(Qualified);
+                index = Local && i >= 0 ? schema.types[i].local : i;
+                copies = Own && index >= 0 ? TideLayout.Plan(typeof(T), schema, index) : null;
+            }
+            return index;
+        }
+
+        // The schema's value of `T`, `stride` bytes; zero for none, or a Value of another size
+        internal static T Read(TideSchema schema, byte* bytes, uint stride)
+        {
+            T value = default;
+            if (bytes == null || Index(schema) < 0 || (copies == null && !Unmanaged)) return value;
+            ref var start = ref UnsafeUtility.As<T, byte>(ref value);
+            fixed (byte* into = &start)
+            {
+                if (copies != null) TideLayout.Copy(copies, bytes, stride, into);
+                else if (stride == (uint)Size) UnsafeUtility.MemCpy(into, bytes, Size);
+            }
+            return value;
         }
     }
 }

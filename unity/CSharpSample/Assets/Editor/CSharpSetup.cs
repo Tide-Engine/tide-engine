@@ -26,15 +26,15 @@ public static class CSharpSetup
         // The game's entities show through these: the players' (an Owner) first, then every other Ball
         var runner = new GameObject("Tide").AddComponent<TideRunner>();
         runner.views.Add(new TideViewRule { match = "Owner", prefab = player });
-        runner.views.Add(new TideViewRule { match = "Ball", prefab = ball });
+        runner.views.Add(new TideViewRule { match = "Balls.Ball", prefab = ball });
         // An entity of the scene's, of the game's C# types: as tide writes no component of them, they're authored in
         // its TideEntity's list, as Tide literals
         var authored = Object.Instantiate(ball);
         authored.name = "Authored Ball";
         authored.transform.position = new Vector3(2, 0, 0);
         var entity = authored.AddComponent<TideEntity>();
-        entity.components.Add(new TideAuthoredComponent { type = "Body", values = "velocity = float2(10, 0), radius = 30" });
-        entity.components.Add(new TideAuthoredComponent { type = "Ball", values = "" });
+        entity.components.Add(new TideAuthoredComponent { type = "Balls.Body", values = "velocity = float2(10, 0), radius = 30" });
+        entity.components.Add(new TideAuthoredComponent { type = "Balls.Ball", values = "" });
         EditorSceneManager.SaveScene(scene, Scene);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Scene, true) };
         AssetDatabase.SaveAssets();

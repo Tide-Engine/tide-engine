@@ -78,23 +78,26 @@ namespace Tide
         readonly Dictionary<Type, TideHearing> hearing = new Dictionary<Type, TideHearing>();
         readonly Dictionary<Type, TideHearing> hearingVerified = new Dictionary<Type, TideHearing>();
 
-        // What hears the match's event `T` sent to this entity, as TideRunner.On and OnVerified hear every one.
-        public void On<T>(Action<T> heard) where T : TideEvent
+        // What hears the match's event `T` sent to this entity, as TideRunner.On and OnVerified hear every one: a
+        // TideEvent of tide's C#, or a struct the game's C# declares.
+        public void On<T>(Action<T> heard)
         {
+            TideTypes.ValueEvent<T>();
             TideHearing.Listen(hearing, heard, true);
         }
 
-        public void OnVerified<T>(Action<T> heard) where T : TideEvent
+        public void OnVerified<T>(Action<T> heard)
         {
+            TideTypes.ValueEvent<T>();
             TideHearing.Listen(hearingVerified, heard, true);
         }
 
-        public void Off<T>(Action<T> heard) where T : TideEvent
+        public void Off<T>(Action<T> heard)
         {
             TideHearing.Listen(hearing, heard, false);
         }
 
-        public void OffVerified<T>(Action<T> heard) where T : TideEvent
+        public void OffVerified<T>(Action<T> heard)
         {
             TideHearing.Listen(hearingVerified, heard, false);
         }
@@ -114,6 +117,12 @@ namespace Tide
         internal void Hear(Type kind, TideEvent e)
         {
             TideHearing.Tell(e.Verified ? hearingVerified : hearing, kind, e, this);
+        }
+
+        // An event the game's C# declares, as its struct
+        internal void Hear(Type kind, object value, bool verified)
+        {
+            TideHearing.Tell(verified ? hearingVerified : hearing, kind, value, this);
         }
 
         // The GameObject's Tide components, which the runner writes its entity's values into each frame: found once as

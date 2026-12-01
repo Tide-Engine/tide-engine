@@ -5,7 +5,7 @@ namespace Tide.Game
     // What this game's C# was made from: a view packet of another build isn't read by it.
     public static class TideGameSchema
     {
-        public const string Hash = "CAF27D8BE8202DDC";
+        public const string Hash = "624EB7F569CDED04";
         public const string Game = "";
         public const int TickRate = 0;
         public static readonly string[] Scenes = {  };

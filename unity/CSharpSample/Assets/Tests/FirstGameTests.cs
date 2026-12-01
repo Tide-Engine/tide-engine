@@ -1,7 +1,10 @@
 using System.Collections;
+using Balls;
 using NUnit.Framework;
 using Tide;
 using UnityEngine;
+using Object = UnityEngine.Object;
+using Time = UnityEngine.Time;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -25,13 +28,23 @@ public sealed class FirstGameTests
         while (!done() && Time.realtimeSinceStartup < until) yield return null;
     }
 
-    // A shown entity of the match: its ball, or this machine's player
+    // A shown entity of the match: Setup's ball (radius 20), or this machine's player
     static TideEntity Find(bool player)
     {
         foreach (var entity in Object.FindObjectsByType<TideEntity>())
         {
-            if (!entity.Showing || entity.Has<Ball>() == player || entity.name == "Authored Ball") continue;
-            if (!player || entity.Mine) return entity;
+            if (!entity.Showing || entity.name == "Authored Ball") continue;
+            if (player ? entity.Mine && entity.Has<Thrower>() : entity.Has<Ball>() && entity.Get<Body>().radius == 20f) return entity;
+        }
+        return null;
+    }
+
+    // A ball a Toss made (radius 8)
+    static TideEntity Tossed()
+    {
+        foreach (var entity in Object.FindObjectsByType<TideEntity>())
+        {
+            if (entity.Showing && entity.Has<Ball>() && entity.Get<Body>().radius == 8f) return entity;
         }
         return null;
     }
@@ -78,6 +91,59 @@ public sealed class FirstGameTests
         Assert.AreEqual(new Vector2(10, 0), body.velocity, "and the velocity");
         yield return Until(() => false, 0.5f);
         Assert.Greater(authored.Get<Body>().position.x, body.position.x + 2f, "Move moves it as any Body");
+    }
+
+    // A MonoBehaviour calls the game's command through the generated TideCommands (player.AsEntity().Toss(...)): it's
+    // submitted to the match, to the player's entity, whose Toss spawns a ball at the velocity sent and keeps it in the
+    // player's Thrower, an Entity field read back through the game's own struct as the ball's TideEntity shows it
+    [UnityTest]
+    public IEnumerator AScriptsCommandRunsInTheMatch()
+    {
+        yield return Started();
+        var player = Find(true);
+        Assert.AreEqual(0, player.Get<Thrower>().tossed);
+        Assert.IsTrue(player.Get<Thrower>().last == default, "nothing tossed yet: no entity");
+        var tosser = new GameObject("Tosser").AddComponent<BallTosser>();
+        tosser.TossFrom(player, new Vector2(0, 100));
+        yield return Until(() => Tossed() != null && Find(true).Get<Thrower>().tossed == 1, 5f);
+        var ball = Tossed();
+        Assert.IsNotNull(ball, "the command's code ran in the match and spawned a ball");
+        Assert.AreEqual(new Vector2(0, 100), ball.Get<Body>().velocity, "at the velocity the call sent");
+        var thrower = Find(true).Get<Thrower>();
+        Assert.AreEqual(1, thrower.tossed);
+        Assert.AreEqual(ball.Entity.Birth, thrower.last.birth, "the Entity field is the ball's entity");
+        Assert.AreEqual(ball.Entity.Lineage, thrower.last.lineage);
+        Assert.IsTrue(thrower.last == ball.AsEntity());
+        Object.Destroy(tosser.gameObject);
+    }
+
+    // Scripts read the singleton and hear the events the game's C# declares, as their structs: Get<Bounces>() and
+    // On<Bounced>/OnVerified<Bounced>, as tide writes no class of them
+    [UnityTest]
+    public IEnumerator ScriptsReadTheGamesSingletonAndHearItsEvents()
+    {
+        yield return Started();
+        var runner = TideRunner.Current;
+        var heard = 0;
+        var verified = 0;
+        var speed = 0f;
+        System.Action<Bounced> hear = e =>
+        {
+            heard++;
+            speed = e.speed;
+        };
+        System.Action<Bounced> confirmed = e => verified++;
+        runner.On(hear);
+        runner.OnVerified(confirmed);
+        // Setup's ball, at 200 a second from the middle, reaches a wall in about a second
+        yield return Until(() => heard > 0 && verified > 0, 5f);
+        runner.Off(hear);
+        runner.OffVerified(confirmed);
+        Assert.Greater(heard, 0, "a bounce heard as it happened");
+        Assert.Greater(verified, 0, "and once confirmed");
+        Assert.AreEqual(200f, speed, 0.01f, "with the speed the event carries");
+        Assert.GreaterOrEqual(runner.Get<Bounces>().count, 1, "the singleton counted it");
+        Assert.IsTrue(runner.TryGetSingleton<Bounces>(out var bounces) && bounces.count >= 1, "TryGetSingleton reads it too");
     }
 
     // This machine's player joins the match (AddPlayer, on PlayerJoined) with its own entity, which Steer moves by the

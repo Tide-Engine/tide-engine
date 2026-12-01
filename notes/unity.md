@@ -24,8 +24,21 @@ here, all Claude's picks (Provisional) on the owner's choice of an analyzer:
   reference it (its own namespace is `Tide`).
 - **`Editor/TideCSharp.cs`**: an assembly referencing Tide.Api whose compile left nothing in `Library/Tide/csharp`
   (Unity's build cache answered it, with no compiler run) has the scripts compiled again, once a session.
-- **`unity/CSharpSample`**: the C# first game, its EditMode (6) and PlayMode (3) tests and a Windows IL2CPP player
+- **`unity/CSharpSample`**: the C# first game, its EditMode (6) and PlayMode (5) tests and a Windows IL2CPP player
   smoke (`CSharpSetup.BuildPlayer -tideIl2cpp`, `-tide-smoke`), all passing on 6000.6.0f1.
+- **Later the same day** (each in csharp-front-end.md, In Unity):
+  - `TideRunner.Get<T>()` and `On<T>`/`OnVerified<T>`/`Off<T>`/`OffVerified<T>` (the runner's and a TideEntity's)
+    take any type: tide's classes as before, or the game's own structs (`TideValue<T>`, `TideTypes.ValueEvent<T>`), so
+    a singleton or event the game's C# declares is read and heard as its struct. Constraints relaxed, no new names.
+    `TideHearing` tells `object`s.
+  - Commands from plain C#: `Runtime/CSharp` (`Tide.Runtime.CSharp`, referencing Tide.Runtime and Tide.Api) sets
+    `Tide.Commands.Sink` to `TideRunner.SendCommand(name, target, values)` (public: a command by name with its
+    payload's values, packed by the schema: `TideCommandValues`, `TideCommandWriter.Raw`), and has
+    `TideEntity.AsEntity()`.
+  - `Tide.Entity` is `TideEntityId`'s two words. `TideLayout` never copies into a reference field.
+  - `unity_code_add` (the declarations-only C# after a failed build) no longer writes a struct of a type whose
+    component script it kept (`Owner`), which broke Tide.Game's compile (CS0261).
+  - `Editor/TideCSharp.cs` skips the package's own assemblies (`Tide.*`).
 ## iOS players (2026-11-19)
 
 The owner asked for a Unity iOS player of a Tide game, proven as far as it can be without a Mac: "i dont have a mac

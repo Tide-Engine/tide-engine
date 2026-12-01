@@ -43,20 +43,27 @@ namespace Tide
     [AttributeUsage(AttributeTargets.Field)] public sealed class PositionAttribute : Attribute { }
     [AttributeUsage(AttributeTargets.Struct | AttributeTargets.Field | AttributeTargets.Method | AttributeTargets.Parameter)] public sealed class LocalAttribute : Attribute { }
 
+    // An entity: laid out as the game's C# and Unity's package have it (two words, the runtime's TideEntityId), so an
+    // entity field of a component reads as it is in Unity. Both zero is none.
     public struct Entity : IEquatable<Entity>
     {
-        readonly ulong id;
+        public readonly ulong birth;
+        public readonly ulong lineage;
 
-        Entity(ulong id) => this.id = id;
+        public Entity(ulong birth, ulong lineage)
+        {
+            this.birth = birth;
+            this.lineage = lineage;
+        }
 
         public void Destroy() { }
         public void Send<T>(T value) where T : struct, IEvent { }
 
-        public static bool operator ==(Entity a, Entity b) => a.id == b.id;
-        public static bool operator !=(Entity a, Entity b) => a.id != b.id;
-        public bool Equals(Entity other) => id == other.id;
-        public override bool Equals(object other) => other is Entity e && e.id == id;
-        public override int GetHashCode() => id.GetHashCode();
+        public static bool operator ==(Entity a, Entity b) => a.birth == b.birth && a.lineage == b.lineage;
+        public static bool operator !=(Entity a, Entity b) => !(a == b);
+        public bool Equals(Entity other) => this == other;
+        public override bool Equals(object other) => other is Entity e && this == e;
+        public override int GetHashCode() => unchecked(birth.GetHashCode() * 397 ^ lineage.GetHashCode());
     }
 
     public struct PlayerID : IEquatable<PlayerID>

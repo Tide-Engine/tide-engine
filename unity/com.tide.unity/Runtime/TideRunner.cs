@@ -571,6 +571,7 @@ namespace Tide
             public Type kind; // null for a type that's no event of the C#'s
             public uint size;
             public Func<object> make;
+            public TideTypes.ValueReader read; // An event the game's C# declares: its struct, read from the bytes
         }
 
         TideSchema bound;   // The schema these are of...
@@ -610,6 +611,15 @@ namespace Tide
                 transformRotation = (int)rotation.offset;
                 transformScale = (int)scale.offset;
             }
+            // Events the game's C# declares, which scripts hear as their structs: of any build, as no C# of tide's is
+            // in between
+            liveEvents = new LiveEvent[Schema.types.Length];
+            for (var i = 0; i < Schema.types.Length; i++)
+            {
+                var type = Schema.types[i];
+                if (type.kind == "event" && TideTypes.ValueEventOf(type.name, out var kind, out var read))
+                    liveEvents[i] = new LiveEvent { kind = kind, size = type.size, read = read };
+            }
             if (!live) return;
             var components = new List<LiveComponent>();
             foreach (var index in Schema.components)
@@ -634,7 +644,6 @@ namespace Tide
                                                assets = type.local >= 0 && HandsAssets(kind) });
             }
             liveSingletons = values.ToArray();
-            liveEvents = new LiveEvent[Schema.types.Length];
             for (var i = 0; i < Schema.types.Length; i++)
             {
                 var type = Schema.types[i];
@@ -1184,18 +1193,27 @@ namespace Tide
         // The match's singleton `T` this frame, as Tide's views see it: null outside a match. Its lists, maps, sets and
         // grids are the ones it had the frame before, filled again: copy what should outlast the frame. A singleton is
         // read from the match once this asked for it: the first time, the frame's packet is written again with it.
-        public T Get<T>() where T : TideSingleton
+        // `T` is a TideSingleton of tide's C#, or a struct the game's C# declares (one with no class of tide's: its
+        // value this frame, zero outside a match).
+        public T Get<T>()
         {
-            if (singletons.TryGetValue(typeof(T), out var singleton)) return (T)singleton;
+            if (typeof(T).IsValueType)
+            {
+                var type = TideValue<T>.Index(Schema);
+                if (type < 0 || !Ask(type) || !Packet.InMatch) return default;
+                var bytes = Packet.Singleton((uint)type, out var stride, TideValue<T>.Local);
+                return TideValue<T>.Read(Schema, bytes, stride);
+            }
+            if (singletons.TryGetValue(typeof(T), out var singleton)) return (T)(object)singleton;
             if (Schema != null) Bind();
             if (!live || !singletonOf.TryGetValue(typeof(T), out var b))
             {
                 var name = TideTypes.NameOf(typeof(T)); // Read once a build this C# is of runs
                 if (name != null && askedNames.Add(name)) readsStale = true;
-                return null;
+                return default;
             }
-            if (!Ask(liveSingletons[b].type) || !Packet.InMatch || !ReadSingleton(b)) return null;
-            return (T)singletons[typeof(T)];
+            if (!Ask(liveSingletons[b].type) || !Packet.InMatch || !ReadSingleton(b)) return default;
+            return (T)(object)singletons[typeof(T)];
         }
 
         readonly Dictionary<Type, TideHearing> hearing = new Dictionary<Type, TideHearing>();
@@ -1205,23 +1223,26 @@ namespace Tide
         // has it (as `local event(Hit hit)` does), which a correction can turn out not to have happened; or once the
         // server confirmed its tick (OnVerified, as `local event(verified Hit hit)`). Before scripts' Update, after the
         // frame's components are live. An entity's TideEntity.On hears only those sent to it. Each event heard is an
-        // object of its own, a handler's to keep.
-        public void On<T>(Action<T> heard) where T : TideEvent
+        // object of its own, a handler's to keep. `T` is a TideEvent of tide's C#, or a struct the game's C# declares,
+        // heard as its value (its tick and target aren't in it).
+        public void On<T>(Action<T> heard)
         {
+            TideTypes.ValueEvent<T>();
             TideHearing.Listen(hearing, heard, true);
         }
 
-        public void OnVerified<T>(Action<T> heard) where T : TideEvent
+        public void OnVerified<T>(Action<T> heard)
         {
+            TideTypes.ValueEvent<T>();
             TideHearing.Listen(hearingVerified, heard, true);
         }
 
-        public void Off<T>(Action<T> heard) where T : TideEvent
+        public void Off<T>(Action<T> heard)
         {
             TideHearing.Listen(hearing, heard, false);
         }
 
-        public void OffVerified<T>(Action<T> heard) where T : TideEvent
+        public void OffVerified<T>(Action<T> heard)
         {
             TideHearing.Listen(hearingVerified, heard, false);
         }
@@ -1236,13 +1257,13 @@ namespace Tide
         void Hear(int count)
         {
             var heard = Packet.HeardCount;
-            if (heard == 0 || !live) return;
+            if (heard == 0) return;
             for (var i = 0; i < heard; i++)
             {
                 var record = Packet.Heard(i);
                 if (record.Type >= (uint)liveEvents.Length) continue;
                 var binding = liveEvents[record.Type];
-                if (binding.kind == null) continue;
+                if (binding.kind == null || (binding.read == null && !live)) continue;
                 var verified = record.Verified;
                 var view = record.HasTarget && record.TargetPlace < (uint)count ? byRow[record.TargetPlace] : null;
                 var runners = TideHearing.Hears(verified ? hearingVerified : hearing, binding.kind);
@@ -1250,6 +1271,14 @@ namespace Tide
                 if (!runners && !views) continue;
                 var values = Packet.HeardValue(record, binding.size);
                 if (values == null) continue;
+                if (binding.read != null)
+                {
+                    // The game's own struct: its value, boxed once for its handlers
+                    var value = binding.read(Schema, values, binding.size);
+                    if (runners) TideHearing.Tell(verified ? hearingVerified : hearing, binding.kind, value, this);
+                    if (views && view != null) view.Hear(binding.kind, value, verified);
+                    continue;
+                }
                 var e = (TideEvent)(binding.make != null ? binding.make() : Activator.CreateInstance(binding.kind));
                 e.Tick = record.Tick;
                 e.Verified = verified;
@@ -1909,6 +1938,55 @@ namespace Tide
         public bool Send(TideCommand command, Component target)
         {
             return Send(command, target != null ? target.gameObject : null);
+        }
+
+        // A command by its Tide name (Balls.Toss) or its own (Toss, where one command has it), with its payload's values
+        // in its order: what a call of the game's C# (TideCommands.Toss(...), through Tide.Commands.Submit) and any
+        // script send, to the entity `target` or with none to the match. Numbers, bools, enums, text, entities
+        // (Tide.Entity) and structs laid out as Tide has them (vectors, colors, PlayerID) are packed as the schema lays
+        // them out; lists aren't yet. False, saying why, for what can't be sent.
+        public bool SendCommand(string command, TideEntityId target, object[] values)
+        {
+            if (embed == IntPtr.Zero || Schema == null) return false;
+            var type = CommandType(command);
+            if (type < 0)
+            {
+                Debug.LogError($"Tide: `{command}` is no command of the running build's", this);
+                return false;
+            }
+            var laid = Schema.types[type];
+            values ??= Array.Empty<object>();
+            if (values.Length != laid.fields.Length)
+            {
+                Debug.LogError($"Tide: `{command}` takes {laid.fields.Length} values, and {values.Length} were given", this);
+                return false;
+            }
+            writer ??= new TideCommandWriter(this);
+            writer.Reset();
+            var bytes = laid.DefaultBytes() ?? new byte[laid.size];
+            for (var i = 0; i < values.Length; i++)
+            {
+                var why = TideCommandValues.Pack(bytes, laid.fields[i], values[i], writer);
+                if (why == null) continue;
+                Debug.LogError($"Tide: `{command}`'s {laid.fields[i].name} {why}", this);
+                return false;
+            }
+            writer.Raw(bytes);
+            var packed = writer.Bytes(out var size);
+            fixed (byte* p = packed) return library.Command(embed, (uint)type, target.birth, target.lineage, p, (uint)size) != 0;
+        }
+
+        // A command's value type, by its whole name or, where one command alone has it, its last part
+        int CommandType(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return -1;
+            var found = -1;
+            foreach (var c in Schema.commands)
+            {
+                if (c.name == name) return c.type;
+                if (c.name.EndsWith("." + name, StringComparison.Ordinal)) found = found < 0 ? c.type : -2;
+            }
+            return found >= 0 && Schema.Type(found)?.kind == "command" ? found : -1;
         }
 
         // A command's value as the schema lays it out: `T` is its Value (TideTypeAttribute names it). False for a type

@@ -33,7 +33,8 @@ namespace Tide.Editor
             var missing = new List<string>();
             foreach (var assembly in CompilationPipeline.GetAssemblies())
             {
-                if (assembly.name == "Tide.Api" || !assembly.assemblyReferences.Any(r => r.name == "Tide.Api")) continue;
+                // The package's own (Tide.Api, Tide.Runtime.CSharp) are no game's code
+                if (assembly.name.StartsWith("Tide.") || !assembly.assemblyReferences.Any(r => r.name == "Tide.Api")) continue;
                 var lowered = Path.Combine(folder, assembly.name);
                 if (!File.Exists(lowered + ".tide") && !File.Exists(lowered + ".none")) missing.Add(assembly.name);
             }

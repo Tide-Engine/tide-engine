@@ -6,6 +6,10 @@ using Tide;
 using UnityEditor;
 using UnityEditor.Compilation;
 using UnityEngine;
+using Application = UnityEngine.Application;
+using Directory = System.IO.Directory;
+using File = System.IO.File;
+using Path = System.IO.Path;
 
 // The C# front end in Unity: the analyzer com.tide.unity ships lowers the game's assembly as Unity compiles it, says
 // what can't be lowered as compile errors with their TCS ids, and tide builds the Tide it wrote, writing no C# of the
@@ -15,15 +19,17 @@ public sealed class LoweringTests
     static string Project => Path.GetDirectoryName(Application.dataPath);
     static string Lowered => Path.Combine(Project, "Library", "Tide", "csharp");
 
-    // Unity's compile of CSharpSample.Game wrote its Tide, which is first-game.tide's C# spelling's, exactly
+    // Unity's compile of CSharpSample.Game wrote its Tide, as tide-cs writes it of the same C# (Tests~ keeps it: run
+    // `tide-cs Assets/Game/FirstGame.cs -o Tests~/CSharpSample.Game.tide.expected` again where the game changes)
     [Test]
     public void UnitysCompileWritesTheGamesTide()
     {
         var tide = Path.Combine(Lowered, "CSharpSample.Game.tide");
         Assert.IsTrue(File.Exists(tide), "the analyzer wrote the game's assembly's Tide as Unity compiled it");
-        var expected = Path.Combine(Project, "..", "..", "compiler", "csharp", "tests", "first-game", "first-game.tide.expected");
+        var expected = Path.Combine(Project, "Tests~", "CSharpSample.Game.tide.expected");
         Assert.AreEqual(File.ReadAllText(expected).Replace("\r\n", "\n"), File.ReadAllText(tide),
-            "what tide-cs writes of the same C# (Time written whole changes nothing)");
+            "what tide-cs writes of the same C#");
+        Assert.IsTrue(File.Exists(tide + ".map"), "with its line map back to the C#");
     }
 
     // Only an assembly with Tide code in it has Tide. These tests reference Tide.Api, so the analyzer runs for them (as it
@@ -49,7 +55,8 @@ public sealed class LoweringTests
         Directory.CreateDirectory(folder);
         try
         {
-            File.Copy(Path.Combine(Lowered, "CSharpSample.EditorTests.none"), Path.Combine(folder, "CSharpSample.EditorTests.none"), true);
+            foreach (var file in Directory.GetFiles(Lowered, "*.none"))
+                File.Copy(file, Path.Combine(folder, Path.GetFileName(file)), true);
             CollectionAssert.AreEqual(new[] { "CSharpSample.Game" }, Tide.Editor.TideCSharp.Unlowered(folder));
         }
         finally
@@ -67,7 +74,7 @@ public sealed class LoweringTests
         var schemaPath = Path.Combine(Project, "Library", "Tide", "schema.json");
         Assume.That(File.Exists(schemaPath), "tide unity has built the game (unity/CSharpSample's notes say how)");
         var schema = TideSchema.Parse(File.ReadAllText(schemaPath));
-        var body = schema.Type(schema.TypeIndex("Body"));
+        var body = schema.Type(schema.TypeIndex("Balls.Body"));
         Assert.IsNotNull(body, "Body, declared in C#, is the game's component");
         Assert.AreEqual("component", body.kind);
         CollectionAssert.AreEqual(new[] { "position", "velocity", "radius" }, body.fields.Select(f => f.name).ToArray());
@@ -75,8 +82,8 @@ public sealed class LoweringTests
         var defaults = body.DefaultBytes();
         Assert.IsNotNull(defaults);
         Assert.AreEqual(20f, System.BitConverter.ToSingle(defaults, (int)radius.offset), "[Default(20f)] is Tide's default");
-        Assert.GreaterOrEqual(schema.TypeIndex("Ball"), 0);
-        Assert.GreaterOrEqual(schema.TypeIndex("Controls"), 0);
+        Assert.GreaterOrEqual(schema.TypeIndex("Balls.Ball"), 0);
+        Assert.GreaterOrEqual(schema.TypeIndex("Balls.Controls"), 0);
 
         var package = Path.Combine(Project, "Packages", "com.tide.game");
         var components = Directory.GetFiles(Path.Combine(package, "Components"), "*.cs", SearchOption.AllDirectories)
