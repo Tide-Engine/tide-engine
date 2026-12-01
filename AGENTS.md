@@ -215,3 +215,4 @@ Read the notes for every subsystem the task touches. Paths and former section re
 | Modding requirements, implementation status and withdrawn decisions | `notes/modding.md` |
 | `tide publish`, inactive build service | `notes/build-service.md` in `Tide-Engine/tide-services` |
 | `unity/`, `tide unity`, `tide/embed.h`, `tide/timeline.h`: Unity as an authoring/rendering front end, its time travel, its Android and iOS players | `notes/unity.md` |
+| `compiler/csharp/`: game code written in C#, lowered to Tide (design and prototype) | `notes/csharp-front-end.md` |

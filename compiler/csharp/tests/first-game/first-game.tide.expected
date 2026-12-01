@@ -1,0 +1,69 @@
+component Body
+{
+    [Position] float2 position;
+    float2 velocity;
+    float radius = 20;
+}
+
+component Ball { }
+
+input Controls
+{
+    float2 move;
+
+    Sample(Devices devices)
+    {
+        var keys = devices.keyboard;
+        if (keys.d.pressed) move.x += 1;
+        if (keys.a.pressed) move.x -= 1;
+        if (keys.w.pressed) move.y += 1;
+        if (keys.s.pressed) move.y -= 1;
+    }
+}
+
+scene Main { }
+
+event(Spawned) Setup(with Main)
+{
+    Spawn(Body { velocity = float2(160, 120) }, Ball);
+}
+
+event(PlayerJoined joined) AddPlayer()
+{
+    Spawn(Body { radius = 16 }, Owner { player = joined.player });
+}
+
+system Steer(Controls input, mut Body body, with Owner)
+{
+    body.velocity = UnityVector2Normalized(input.move) * 250;
+}
+
+system Move(mut Body body, Time time)
+{
+    body.position += body.velocity * time.dt;
+}
+
+system Bounce(mut Body body, with Ball)
+{
+    if (Math.Abs(body.position.x) > 160) body.velocity.x = -body.velocity.x;
+    if (Math.Abs(body.position.y) > 160) body.velocity.y = -body.velocity.y;
+}
+
+view DrawBalls(Body body, with Ball)
+{
+    Draw.Circle(body.position, body.radius, Color(1, 0, 0, 1));
+}
+
+view DrawPlayers(Body body, Owner owner, Session session)
+{
+    var color = owner.player == session.player ? Color(1, 0.92156863, 0.015686275, 1) : Color(0.5, 0.5, 0.5, 1);
+    Draw.Circle(body.position, body.radius, color);
+}
+
+// Unity's Vector2.normalized: the vector over its length, or zero when its length is 1e-5 or less.
+float2 UnityVector2Normalized(float2 value)
+{
+    var length = Math.Length(value);
+    if (length > 0.00001) return value / length;
+    return float2(0, 0);
+}
