@@ -14,5 +14,6 @@
     <!-- Copied beside tide-cs: the assemblies game C# compiles against. -->
     <ProjectReference Include="../Api/Tide.Api.csproj" />
     <ProjectReference Include="../UnityStubs/UnityStubs.csproj" />
+    <ProjectReference Include="../MathematicsStubs/MathematicsStubs.csproj" />
   </ItemGroup>
 </Project>

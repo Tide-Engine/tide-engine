@@ -2281,6 +2281,48 @@ bool builtin_describe(const str owner, const str name, sb *out)
     return false;
 }
 
+void builtin_each_signature(void (*visit)(void *user, const builtin_signature_info *s), void *user)
+{
+    build_signatures();
+    for (int i = 0; i < signature_count; i++) {
+        const signature *s = &signatures[i];
+        builtin_signature_info info = {0};
+        info.owner = s->owner;
+        info.name = s->name;
+        info.result = signature_type_name(s->result);
+        info.argc = s->argc;
+        for (int k = 0; k < s->argc; k++) info.params[k] = signature_type_name(s->params[k]);
+        info.param_names = s->param_names;
+        info.doc = s->doc;
+        info.c_name = s->c_name;
+        info.mut = s->mut;
+        info.out = s->out;
+        info.optional = s->optional;
+        info.defaults = s->defaults;
+        info.block = (s->gui & (GUI_CONTAINER | DRAW_BLOCK)) != 0;
+        visit(user, &info);
+    }
+}
+
+void builtin_each_componentwise(void (*visit)(void *user, const char *name, int argc, bool ints, const char *param_names,
+                                              const char *doc),
+                                void *user)
+{
+    for (size_t i = 0; i < COMPONENTWISE_COUNT; i++) {
+        const char *name = componentwise[i].name;
+        visit(user, name, componentwise[i].argc, componentwise[i].ints, componentwise_params(componentwise[i].argc, name),
+              componentwise_doc(name));
+    }
+}
+
+void builtin_each_member(void (*visit)(void *user, const char *owner, const char *name, const char *type, const char *doc),
+                         void *user)
+{
+    for (size_t i = 0; i < MEMBER_COUNT; i++) {
+        visit(user, members[i].owner, members[i].member, type_name((type){members[i].kind, NULL}), member_doc(i));
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Settings
 

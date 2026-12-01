@@ -146,6 +146,38 @@ bool builtin_describe(str owner, str name, sb *out);
 void builtin_signatures(str owner, str name, void (*visit)(void *user, const char *label, const char *doc), void *user);
 
 // ---------------------------------------------------------------------------
+// For tidec --csharp-api, which declares every built-in in C# (csharp_api.h)
+
+typedef struct builtin_signature_info {
+    const char *owner;
+    const char *name;
+    const char *result;        // Its type as Tide writes it: "float2", "List<Vertex>", "Anchor", "void"
+    int argc;
+    const char *params[8];     // ...and each parameter's
+    const char *param_names;   // "center, radius, color", or NULL
+    const char *doc;           // Or NULL
+    const char *c_name;        // Its C function: an awaited call's ends in "_begin"
+    unsigned mut;              // A bit per parameter the call changes
+    unsigned out;              // ...and per one it makes (`out`), whose bit in `mut` is set too
+    int optional;              // The last `optional` parameters a call can leave out...
+    const char *const *defaults; // ...each one's default by its index, as Tide writes it ("1", "Font.Regular")
+    bool block;                // A block follows the call: GUILayout.Vertical() { ... }, Draw.Blend(mode) { ... }
+} builtin_signature_info;
+
+// Every built-in function's signature, in the table's order, overloads each once.
+void builtin_each_signature(void (*visit)(void *user, const builtin_signature_info *s), void *user);
+
+// Math's component-wise functions (Abs, Min, Lerp, ...): `argc` parameters, numbers or vectors of one size, ints too
+// with `ints`.
+void builtin_each_componentwise(void (*visit)(void *user, const char *name, int argc, bool ints, const char *param_names,
+                                              const char *doc),
+                                void *user);
+
+// Every static member that's a value (Math.PI, Screen.width, Font.Bold): its owner, name and type as Tide writes it.
+void builtin_each_member(void (*visit)(void *user, const char *owner, const char *name, const char *type, const char *doc),
+                         void *user);
+
+// ---------------------------------------------------------------------------
 // Settings: the engine's, which a game sets in `settings { ... }`
 
 typedef struct setting {

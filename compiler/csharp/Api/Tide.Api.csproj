@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- What game C# compiles against: the same files Unity compiles as the package's Tide.Api assembly. Outside Unity
-       they compile against the stand-ins in ../UnityStubs. -->
+       they compile against the stand-ins in ../UnityStubs and ../MathematicsStubs. -->
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>11.0</LangVersion>
@@ -14,5 +14,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../UnityStubs/UnityStubs.csproj" />
+    <ProjectReference Include="../MathematicsStubs/MathematicsStubs.csproj" />
   </ItemGroup>
 </Project>

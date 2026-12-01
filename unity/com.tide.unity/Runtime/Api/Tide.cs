@@ -72,32 +72,6 @@ namespace Tide
         public override int GetHashCode() => (int)value;
     }
 
-    // Built-in components, singletons and events.
-    public struct Owner : IComponent { public PlayerID player; }
-    public struct Time : ISingleton { public float dt; }
-    public struct Session : ISingleton { public PlayerID player; }
-    public struct Spawned : IEvent { }
-    public struct Destroyed : IEvent { }
-    public struct PlayerJoined : IEvent { public PlayerID player; }
-
-    public struct Key
-    {
-        public bool pressed;
-        public bool down;
-        public bool up;
-    }
-
-    public struct Keyboard
-    {
-        public Key a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q, r, s, t, u, v, w, x, y, z;
-        public Key space, enter, escape, leftArrow, rightArrow, upArrow, downArrow;
-    }
-
-    public struct Devices
-    {
-        public Keyboard keyboard;
-    }
-
     // What match code does to the world: `using static Tide.Match;`.
     public static class Match
     {
@@ -106,12 +80,5 @@ namespace Tide
         public static Entity Spawn<T1, T2, T3>(T1 a, T2 b, T3 c)
             where T1 : struct, IComponent where T2 : struct, IComponent where T3 : struct, IComponent => default;
         public static void Send<T>(T value) where T : struct, IEvent { }
-    }
-
-    public static class Draw
-    {
-        public static void Clear(Color color) { }
-        public static void Circle(Vector2 center, float radius, Color color) { }
-        public static void SetCamera(Vector2 center, float height) { }
     }
 }

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Unity.Mathematics' types and math's common functions, for lowering outside Unity: in Unity, the package's own is
+       referenced. Its conversions with UnityEngine's vectors need the UnityEngine stand-ins. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>Unity.Mathematics</AssemblyName>
+    <RootNamespace>Unity.Mathematics</RootNamespace>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../UnityStubs/UnityStubs.csproj" />
+  </ItemGroup>
+</Project>

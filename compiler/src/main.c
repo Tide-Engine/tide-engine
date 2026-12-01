@@ -4,6 +4,7 @@
 
 #include "asset_sizes.h"
 #include "compile.h"
+#include "csharp_api.h"
 #include "lexer.h"
 #include "graph.h"
 
@@ -18,6 +19,7 @@ static void usage(void)
             "       tidec <file.tide>... --spirv <dir>\n"
             "       tidec <file.tide>... --hlsl <dir>\n"
             "       tidec <file.tide>... --kernels <file.h>\n"
+            "       tidec --csharp-api <out.cs>\n"
             "\n"
             "Transpiles a Tide program, made of one or more files, to\n"
             "<output-dir>/<name>.h and <name>.c.\n"
@@ -67,7 +69,9 @@ static void usage(void)
             "                 as <n>.spv in --shaders' order, instead of generating code\n"
             "  --hlsl <dir>   ...or as HLSL, Unity's (tide unity), as <n>.hlsl\n"
             "  --kernels <file.h>  write the program's kernels as C for the renderer's own use: each\n"
-            "                 one's WGSL, SPIR-V and tide_shader, and where each field of its values goes\n");
+            "                 one's WGSL, SPIR-V and tide_shader, and where each field of its values goes\n"
+            "  --csharp-api <out.cs>  write every built-in as C# declarations, which game code written in\n"
+            "                 C# compiles against; takes no source files\n");
 }
 
 // A game's files as they're named, each with the package it's in.
@@ -243,6 +247,15 @@ int main(const int argc, char **argv)
             if (text.data) fputs(text.data, stdout);
         }
         return 0;
+    }
+
+    // `tidec --csharp-api <out.cs>`: Tide's built-ins as C# (notes/csharp-front-end.md, The generated API)
+    if (argc >= 2 && strcmp(argv[1], "--csharp-api") == 0) {
+        if (argc != 3) {
+            fprintf(stderr, "tidec: --csharp-api takes one path, the .cs file to write, and no source files\n");
+            return 2;
+        }
+        return csharp_api_write(argv[2]) ? 0 : 1;
     }
 
     // `tidec --graph-schema`: what graph editors read of every kind of node and declaration (graph_schema.json)
