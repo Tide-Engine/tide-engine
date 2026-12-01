@@ -74,3 +74,6 @@ bench/results/bevy-*/** -text -whitespace
 
 # Private-rig playback evidence retains its captured bytes across checkouts.
 bench/results/retarget-playback-20261030/** -text -whitespace
+
+# The C# front end's analyzer, built by compiler/csharp/Analyzer/build.mjs, which checks its bytes.
+unity/com.tide.unity/Runtime/Api/Analyzer/*.dll binary

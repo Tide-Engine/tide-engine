@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The lowering as a Roslyn analyzer, for Unity's compile and the IDEs': com.tide.unity ships the DLL this builds
+       (unity/com.tide.unity/Runtime/Api/Analyzer), which build.mjs beside this file writes and checks.
+       The lowering's sources are compiled in, so the package has one DLL, and Roslyn is the oldest Unity's compiler
+       has (6000.0 to 6000.3 run Roslyn 4.3.1; 6000.5 and later 4.10): an analyzer built against a newer one isn't
+       loaded by an older compiler. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>Tide.CSharp.Analyzer</AssemblyName>
+    <RootNamespace>Tide.CSharp</RootNamespace>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <Deterministic>true</Deterministic>
+    <DebugType>none</DebugType>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <Version>0.0.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="../Lowering/**/*.cs" Exclude="../Lowering/obj/**;../Lowering/bin/**" Link="Lowering/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.3.1" PrivateAssets="all" />
+  </ItemGroup>
+</Project>
