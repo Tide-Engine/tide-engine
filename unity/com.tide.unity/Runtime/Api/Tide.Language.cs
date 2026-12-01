@@ -111,8 +111,21 @@ namespace Tide
         // `indexed foreach`: the loop promises to be indexed.
         public Query<TRow> Indexed() => this;
 
-        public IEnumerator<TRow> GetEnumerator() => throw new InvalidOperationException("Queries run as Tide");
-        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+        // A row by ref, `foreach (ref var f in fighters)`: in local code, what the loop writes of a row's local
+        // fields is written (Tide's `mut` binding)
+        public Enumerator GetEnumerator() => default;
+        IEnumerator<TRow> IEnumerable<TRow>.GetEnumerator() => throw new InvalidOperationException("Queries run as Tide");
+        IEnumerator IEnumerable.GetEnumerator() => throw new InvalidOperationException("Queries run as Tide");
+
+        public struct Enumerator
+        {
+            readonly TRow[] row;
+
+            Enumerator(TRow[] row) => this.row = row;
+
+            public ref TRow Current => ref row[0];
+            public bool MoveNext() => throw new InvalidOperationException("Queries run as Tide");
+        }
     }
 
     // Something that jumps, for views: `entity.Snap()`, `board.Snap()` (a singleton), `f.since.Snap()` (one field).

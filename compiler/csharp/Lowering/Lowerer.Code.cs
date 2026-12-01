@@ -149,7 +149,7 @@ namespace Tide.CSharp
             if (IsTide(p.Type, "World"))
                 return (p.RefKind == RefKind.Ref ? "mut " : "") + "World " + p.Name;
             if (p.Type is INamedTypeSymbol query && IsTide(query, "Query") && query.TypeArguments.Length == 1)
-                return Query(query.TypeArguments[0], p.Name, at);
+                return Query(query.TypeArguments[0], p.Name, at, WrittenRowFields(p));
             if (Has(p, "Sender"))
             {
                 if (!IsTide(p.Type, "PlayerID"))
@@ -172,7 +172,7 @@ namespace Tide.CSharp
         }
 
         // `Query<FighterRow> fighters` is `query (Body body, with Fighter) fighters`: the row's fields are the bindings.
-        string Query(ITypeSymbol rowType, string name, SyntaxNode at)
+        string Query(ITypeSymbol rowType, string name, SyntaxNode at, HashSet<string> written = null)
         {
             if (!IsRow(rowType) || !(rowType is INamedTypeSymbol row))
             {
@@ -194,13 +194,45 @@ namespace Tide.CSharp
                     continue;
                 }
                 Reach(field.Type);
-                bindings.Add((Has(field, "Previous") ? "previous " : "") + (Has(field, "Verified") ? "verified " : "") + (Has(field, "Local") ? "local " : "")
+                bindings.Add((written != null && written.Contains(field.Name) ? "mut " : "") + (Has(field, "Previous") ? "previous " : "") + (Has(field, "Verified") ? "verified " : "") + (Has(field, "Local") ? "local " : "")
                     + TypeName(field.Type, at) + " " + field.Name);
             }
             bindings.AddRange(Filters(row));
             if (bindings.Count == 0)
                 Report(at, "TCS0032", $"`{row.Name}` has no components: a query needs one, or a [With] filter");
             return "query (" + string.Join(", ", bindings) + ") " + name;
+        }
+
+        // The row fields code writes through a loop over `query` (`foreach (ref var f in fighters) f.fighter.flash = 1;`):
+        // Tide's `mut` bindings, which local code may write the local fields of.
+        HashSet<string> WrittenRowFields(IParameterSymbol query)
+        {
+            var written = new HashSet<string>(StringComparer.Ordinal);
+            var method = query.ContainingSymbol.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax();
+            if (method == null)
+                return written;
+            foreach (var loop in method.DescendantNodes().OfType<ForEachStatementSyntax>())
+            {
+                var source = loop.Expression;
+                while (source is InvocationExpressionSyntax call && call.Expression is MemberAccessExpressionSyntax access)
+                    source = access.Expression;
+                if (!(source is IdentifierNameSyntax id) || !Same(model.GetSymbolInfo(id).Symbol, query))
+                    continue;
+                var row = model.GetDeclaredSymbol(loop);
+                foreach (var target in Writes(loop.Statement))
+                {
+                    // f.fighter.flash: the binding is the member right after the loop's variable
+                    ExpressionSyntax e = target, below = null;
+                    while (e is MemberAccessExpressionSyntax m)
+                    {
+                        below = e;
+                        e = m.Expression;
+                    }
+                    if (e is IdentifierNameSyntax variable && Same(model.GetSymbolInfo(variable).Symbol, row) && below is MemberAccessExpressionSyntax binding)
+                        written.Add(binding.Name.Identifier.ValueText);
+                }
+            }
+            return written;
         }
 
         IEnumerable<string> Filters(ISymbol symbol)

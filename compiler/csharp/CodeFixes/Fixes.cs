@@ -25,6 +25,7 @@ namespace Tide.CSharp.CodeFixes
             "TCS0036", // a command without its sender
             "TCS0402", // two places sharing one list
             "CS0104",  // a name both Tide and UnityEngine have
+            "CS7036",  // a command called by its bare name in the class that declares it
             "CS8773"); // a struct field's initializer on C# 9
 
         public override FixAllProvider GetFixAllProvider() => WellKnownFixAllProviders.BatchFixer;
@@ -61,6 +62,16 @@ namespace Tide.CSharp.CodeFixes
                         break;
                     case "CS0104":
                         Ambiguous(context, diagnostic, root, node);
+                        break;
+                    case "CS7036" when node.FirstAncestorOrSelf<InvocationExpressionSyntax>() is InvocationExpressionSyntax call
+                                       && call.Expression is IdentifierNameSyntax callee:
+                        var semantic = await context.Document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
+                        var target = semantic.GetSymbolInfo(call).CandidateSymbols.OfType<IMethodSymbol>().FirstOrDefault();
+                        if (target != null && target.GetAttributes().Any(a => a.AttributeClass?.Name == "CommandAttribute"))
+                        {
+                            var qualified = SyntaxFactory.ParseExpression("TideCommands." + callee.Identifier.ValueText).WithTriviaFrom(callee);
+                            Register(context, diagnostic, "Call the command", root, callee, qualified);
+                        }
                         break;
                     case "CS8773" when node.FirstAncestorOrSelf<VariableDeclaratorSyntax>() is VariableDeclaratorSyntax variable
                                        && variable.Initializer != null && variable.Parent?.Parent is FieldDeclarationSyntax f && f.Parent is StructDeclarationSyntax:

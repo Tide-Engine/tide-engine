@@ -78,7 +78,8 @@ namespace Tide.CSharp
                         indexed = "indexed ";
                         source = indexedSource;
                     }
-                    var variable = fe.Type.IsVar ? "var" : TypeName(model.GetTypeInfo(fe.Type).Type, fe.Type);
+                    var variableType = fe.Type is RefTypeSyntax refType ? refType.Type : fe.Type;
+                    var variable = variableType.IsVar ? "var" : TypeName(model.GetTypeInfo(variableType).Type, variableType);
                     Embedded(indexed + loop + " (" + (loop == "parallel" ? "var" : variable) + " " + fe.Identifier.ValueText + " in " + Expression(source) + by + offset + ")", fe.Statement, depth);
                     break;
                 case ForEachVariableStatementSyntax fv:

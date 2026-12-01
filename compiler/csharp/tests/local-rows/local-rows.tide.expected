@@ -1,0 +1,20 @@
+scene Main { }
+
+namespace Flashes
+{
+    component Fighter
+    {
+        float health;
+        local float flash;
+    }
+
+    event(Spawned) Setup(with Main)
+    {
+        Spawn(Fighter { health = 3 });
+    }
+
+    view Fade(query (mut Fighter fighter) fighters)
+    {
+        foreach (var f in fighters) f.fighter.flash = Math.Max(0, f.fighter.flash - 0.1);
+    }
+}

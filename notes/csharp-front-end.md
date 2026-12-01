@@ -89,7 +89,7 @@ The whole mapping, Tide on the left. Rows marked (owner) are decided; the rest a
 | `local event(verified Died died)` | `[On, Local] static void Show([Verified] Died died, ...)` |
 | `async event(...)`, `async int F()` | `[On] static async TideTask F(...)`, `static async TideTask<int> F()`; `await Wait.Seconds(1)`. C# allows no `ref` on an async method, so a binding an async handler's body writes is taken plainly and lowered `mut` |
 | `command(string name) Rename(mut Name mine, PlayerID sender)` | `[Command] static void Rename(string name, ref Name mine, [Sender] PlayerID sender)`: the payload is the parameters that aren't components, singletons, rows, `World` or `[Sender]` |
-| calling a command, `Rename("Ada")`, `entity.Rename("Ada")` | a source generator writes `TideCommands.Rename(string name)` and `entity.Rename(...)`; with `using static TideCommands;` it's `Rename("Ada")`. In Unity's plain C# the same call submits it. |
+| calling a command, `Rename("Ada")`, `entity.Rename("Ada")` | a source generator writes `TideCommands.Rename(string name)` and `entity.Rename(...)`; with `using static TideCommands;` it's `Rename("Ada")`. In Unity's plain C# the same call submits it. In the class declaring the command C# finds the method itself first (CS7036), whose quick fix writes `TideCommands.Rename(...)`. |
 | `mut T x` / `T x` | `ref T x` / `in T x` or `T x` |
 | `this` (the entity) | an `Entity entity` parameter (`LocalEntity` for local code) |
 | `with X`, `without X` | `[With(typeof(X))]`, `[Without(typeof(X))]` on the method |
@@ -98,6 +98,7 @@ The whole mapping, Tide on the left. Rows marked (owner) are decided; the rest a
 | `[Stage(Stages.Physics, 10)]`, `[Before(X)]`, `[After(X)]` | the same attributes; a declaration is named with `nameof(X)`, a phase with its enum member |
 | `query (Body body, with Fighter) fighters` (owner) | `[With(typeof(Fighter))] public struct FighterRow : IRow { public Entity entity; public Body body; }` and `Query<FighterRow> fighters`. Fields are the bindings (`entity` is the row's handle, optional); filters go on the row struct; `[Previous]` and `[Verified]` go on a field; a helper borrows with the same parameter type. |
 | `foreach (var f in fighters)` | the same; `f.body`, `f.entity` |
+| `query (mut Fighter fighter)`: local code writing a row's local fields | `foreach (ref var f in fighters) f.fighter.flash = 1;`: a binding the loop writes through is `mut` |
 | `parallel (var f in fighters)` | `foreach (var f in fighters.Parallel())`, whose body can change `ref` state; or `Parallel.ForEach(fighters, f => { ... })` |
 | `parallel (var i in items by 2 offset o)` | `foreach (var i in items.Parallel(by: 2, offset: o))`, a list's index or a grid's place; or `Parallel.For(items, i => { ... }, by: 2, offset: o)` |
 | `indexed foreach`, `indexed parallel` | `foreach (var o in others.Indexed())`, `Parallel.ForEach(others.Indexed(), ...)` |
@@ -135,7 +136,7 @@ The whole mapping, Tide on the left. Rows marked (owner) are decided; the rest a
 
 - **Where lowering runs in Unity**, picked for the build: the analyzer, inside Unity's compile, both reports (the IDE and the Console see the same errors) and, only there (Unity's compile passes its own additional file; an IDE's doesn't), writes each assembly's Tide into `Library/Tide/csharp/`, which `tide unity` builds with the project's `.tide` files. The alternative is an editor script after compilation with Roslyn shipped in the package.
 - **C# and `.tide` together**: a project can have both. C# reaches Tide declarations through the C# `tide unity` already generates for them, and the lowering names them as they are.
-- Not in the final version, each still written in `.tide` beside the C#: generics' Tide-only constraints (`V has float3 normal`, `V { }` of a type parameter), `mut` query bindings of local fields, audio declarations, build code, JSON, the server's store, local workers, shards, mods (`virtual`/`override`), dev tools.
+- Not in the final version, each still written in `.tide` beside the C#: generics' Tide-only constraints (`V has float3 normal`, `V { }` of a type parameter), audio declarations, build code, JSON, the server's store, local workers, shards, mods (`virtual`/`override`), dev tools.
 - Godot: its C# could use the same front end; GDScript's dynamic typing doesn't fit a language that specializes everything at compile time (typed GDScript only, not planned).
 
 ## Experiments (2026-12-01, Unity 6000.6.0f1)
