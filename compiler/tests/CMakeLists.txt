@@ -1434,3 +1434,14 @@ foreach(name IN ITEMS conditional structs methods overloads operators events com
         local_events increments crossplatform random world_functions)
     tide_e2e_graph_test(${name})
 endforeach()
+
+# The C# front end (compiler/csharp, notes/csharp-front-end.md): game C# lowered to Tide, which this tidec must then
+# compile with no warning, and its errors' and quick fixes' expectations. It needs .NET 8's SDK, which tide's own
+# build doesn't: without one there's no such test.
+find_program(TIDE_DOTNET NAMES dotnet)
+if(TIDE_DOTNET)
+    add_test(NAME tide_csharp
+        COMMAND "${CMAKE_COMMAND}" "-DDOTNET=${TIDE_DOTNET}" "-DTIDEC=${TIDEC_PATH}"
+            "-DSOURCE=${PROJECT_SOURCE_DIR}/compiler/csharp" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/csharp"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/csharp_test.cmake")
+endif()
