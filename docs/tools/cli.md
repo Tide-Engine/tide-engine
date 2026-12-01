@@ -631,10 +631,32 @@ byte (`enum Voxel : byte`) is a byte in C# too. Reading and writing every frame
 makes nothing new for the garbage collector.
 This machine's local entities (`local Spawn(...)`) show through GameObjects
 too: the runner's view rule naming a component shows each local entity that
-has it, as it shows the match's, in a match or not (`entity.Local` says which).
+has it, as it shows the match's, in a match or not (`entity.Local` says which),
+and a rule naming a prefab of the game's shows each local entity that is the
+root of one (`local Spawn(Torch)`). A Unity prefab or scene that local code
+loads (`local Scene.Load(UnityEngine.Prefabs.Lamp)`, or a scene's contents,
+`UnityEngine.SceneContents.Glade`) shows through its own GameObjects, as the
+match's do: the scene is loaded beside the others for it and unloaded with it.
 A local entity's components are this machine's, so `entity.Set(spark)` writes
-one whole. A `LocalEntity` field of a data struct finds the GameObject showing
-it (`runner.GameObjectOf(sparks.first)`), and no command goes to one.
+one whole, and the Unity textures, meshes, materials and clips its components
+have in the inspector are handed to it as a local field's are. A `LocalEntity`
+field of a data struct finds the GameObject showing it
+(`runner.GameObjectOf(sparks.first)`); its handle is a `TideLocalEntityId`,
+never taken for a match entity's `TideEntityId`, and no command goes to one.
+Each local singleton (`local singleton Settings`) has a component of its own
+in Add Component > Tide, `Tide.Authoring.Settings`, which a designer puts on
+any GameObject of a scene and sets in the inspector with no code. Its values
+are written into the singleton, the whole of it, as the game starts and as its
+scene loads later; in Play it shows the singleton's values, and an edit there
+writes them again (`settings.Write()` does it from a script). A field Unity
+can't author, and a `Texture` or a GameObject left empty, stays as the
+singleton has it, and disabling or removing the component leaves the
+singleton as it is. Where two are present, the active scene's is written and
+the Console names the others; with none in the active scene, the first
+loaded. For a game whose `Settings` holds `float volume = 1;` and
+`Texture logo;`, putting the component in the first scene with a volume of
+0.5 and a logo is all it takes for `settings.volume` to be 0.5 and the logo
+Unity's texture as the game starts.
 The rest of the game is C# too: `runner.On` hears the match's events as the
 game's local handlers do, as soon as this machine has them, and
 `runner.OnVerified` once the server confirms them, with an entity's own view

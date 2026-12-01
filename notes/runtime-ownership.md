@@ -1,4 +1,29 @@
-## Local entities in the view packet, written by another program: packet 6, embed ABI 32 (2026-12-01, latest)
+## Local entities by their prefab, and local singletons' defaults: embed ABI 33 (2026-12-01, newest)
+
+Mine, a clear win under the 2026-11-17 rule (inert where nothing asks for local entities by their prefab, no world,
+hash, snapshot, wire byte or runtime function changed, tested; notes/unity.md, top section). The boundary changed:
+
+- **`tide_embed_view_want(e, bits, types, local, prefabs, prefab_count)`** (`tide/embed.h`, `embed.c`): a third set of
+  bits, one for each of the game's first `prefab_count` prefabs (the schema's `prefabs`), saying which local entities
+  the packet carries by the prefab they're the root of, beside those `local` shows by a component. NULL or 0: none.
+  Kept with the build's hash as `bits` are. `TIDE_EMBED_ABI` 33. The CLI's web program's `tide_unity_view_want(bits,
+  types, prefabs)` takes all three sets in one buffer and splits them.
+- **The packet** (`engine/include/tide/embed_game.h`): `tide_packet.shown_local_prefabs`/`shown_local_prefab_count`
+  and `tide_packet_shows_local_prefab`; a local entity's row says the prefab it's the root of (its u32 prefab, which
+  was always `TIDE_PACKET_NONE`). The match's rows still say none. No version change: the field was there.
+- **The generated C** (`tidec --embed` alone, where local code spawns or loads a prefab): `tide_local.tide_prefabs`, a
+  `tide_attached` table (`tide/attached.h`, the local fields' own) of each local prefab root and its prefab's number,
+  noted by the prefab's recorder (`tide_note_prefab`, `prefab_codegen.inc`) and read by the packet (`tide_prefab_of`);
+  its rows of entities that are gone go as it doubles. Freed with the local state, cleared by its pack and unpack, never
+  packed. Nothing in the runtime is new.
+- **`tide_embed_game.defaults`** gives a local singleton of the game's declared defaults too, and `tide_schema_json`
+  writes a `"struct"`'s `defaults` where it does (another program's component of the singleton is authored from them,
+  and its first write starts from them before the game's first packet).
+
+Tests: `tide_platform_embed`'s `embed_local_prefabs_are_shown_by_name` (`platform/tests/embed.tprefab`), debug and
+Windows ASan.
+
+## Local entities in the view packet, written by another program: packet 6, embed ABI 32 (2026-12-01, later still)
 
 The owner's (local entities get GameObjects through view rules, notes/unity.md, top section); the shape is mine, a
 clear win under the 2026-11-17 rule (inert where nothing asks for local entities, no world, hash, snapshot or wire

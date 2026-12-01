@@ -48,7 +48,8 @@ TIDE_TEST(unity_code_writes_the_samples_package)
     free(schema);
     static const char *const files[] = {
         "TideGame.cs", "TideGame.cs.meta", "TideGameData.cs", "TideGameData.cs.meta", "components.json", "Components/Ball.cs", "Components/Ball.cs.meta",
-        "Components/Owner.cs", "Components/Spinner.cs",
+        "Components/Owner.cs", "Components/Spinner.cs", "Components/Spark.cs", "Components/Flame.cs", "Components/Tuning.cs",
+        "Components/Tuning.cs.meta", "Components/Notes.cs",
     };
     bool all_same = true;
     for (size_t i = 0; i < sizeof files / sizeof files[0]; i++) {
@@ -674,7 +675,8 @@ TIDE_TEST(unity_code_writes_a_local_entitys_component_whole)
     TIDE_CHECK(occurrences(data, "public partial struct Spark : global::Tide.IComponent") == 1);
     TIDE_CHECK(strstr(data, "Put") && strstr(data, "(in global::Tide.Game.Spark value, byte* into, global::Tide.Unity.TideLocalWriter writer)"));
     TIDE_CHECK(strstr(data, "into.first = new global::Tide.LocalEntity(v->first.birth, v->first.lineage);") != NULL);
-    TIDE_CHECK(strstr(data, "= new global::Tide.Unity.TideEntityId { birth = value.first.birth, lineage = value.first.lineage };") != NULL);
+    TIDE_CHECK(strstr(data, "*(global::Tide.Unity.TideLocalEntityId*)(into + 0) = new global::Tide.Unity.TideLocalEntityId { birth = "
+                            "value.first.birth, lineage = value.first.lineage };") != NULL);
     free(data);
     snprintf(path, sizeof path, "%s/TideGame.cs", dir);
     char *types = sys_read_file(path, &size);
@@ -682,9 +684,30 @@ TIDE_TEST(unity_code_writes_a_local_entitys_component_whole)
     TIDE_CHECK(strstr(types, "TideTypes.DataWrites<global::Tide.Game.Spark>(global::Tide.Authoring.TideGameData.Put") != NULL);
     TIDE_CHECK(!strstr(types, "placement") && !strstr(types, "Spark_"));
     TIDE_CHECK(occurrences(types, "partial struct Transform") == 1); // Transform's placement isn't a second
+    TIDE_CHECK(!strstr(types, "partial struct Sparks")); // A local singleton's Unity side is a component (below)
     free(types);
+    // Spark's Texture is one of Unity's, which its inspector sets and Tide is handed by its place in Spark itself
     snprintf(path, sizeof path, "%s/Components/Spark.cs", dir);
-    TIDE_CHECK(sys_exists(path));
+    char *spark = sys_read_file(path, &size);
+    TIDE_REQUIRE(spark != NULL);
+    TIDE_CHECK(strstr(spark, "public global::UnityEngine.Texture image;") != NULL);
+    TIDE_CHECK(strstr(spark, "assets.Texture(24u, image, ref tideGiven_image);") != NULL);
+    TIDE_CHECK(!strstr(spark, "public string image"));
+    free(spark);
+    snprintf(path, sizeof path, "%s/components.json", dir);
+    char *map = sys_read_file(path, &size);
+    TIDE_REQUIRE(map != NULL);
+    TIDE_CHECK(!strstr(map, "\"name\": \"image\"") && !strstr(map, "Sparks")); // Neither authored in a TideEntity
+    free(map);
+    // Sparks' LocalEntity is the local world's handle in its layout, which finds the GameObject showing a local entity
+    snprintf(path, sizeof path, "%s/Components/Sparks.cs", dir);
+    char *sparks = sys_read_file(path, &size);
+    TIDE_REQUIRE(sparks != NULL);
+    TIDE_CHECK(strstr(sparks, "public sealed partial class Sparks : global::Tide.Unity.TideSingletonComponent") != NULL);
+    TIDE_CHECK(strstr(sparks, "[global::System.Runtime.InteropServices.FieldOffset(0)] public global::Tide.Unity.TideLocalEntityId first;") != NULL);
+    TIDE_CHECK(strstr(sparks, "first = runner.GameObjectOf(v.first);") != NULL);
+    TIDE_CHECK(strstr(sparks, "if (first != null) *(global::Tide.Unity.TideLocalEntityId*)(into + 0) = writer.LocalEntity(first);") != NULL);
+    free(sparks);
     // The folders' metas: Ns holds Spinner, Gone holds nothing of the game's
     snprintf(path, sizeof path, "%s/Components/Ns/Spinner.cs", dir);
     TIDE_REQUIRE(sys_exists(path));
@@ -697,6 +720,65 @@ TIDE_TEST(unity_code_writes_a_local_entitys_component_whole)
     TIDE_CHECK(sys_exists(ns_meta));
     TIDE_CHECK(!sys_exists(gone_meta));
     free(moved);
+    sys_remove_tree(dir);
+}
+
+// The Sample's Tuning, a local singleton: its Unity side is a component of its own (Components/Tuning.cs, its GUID its
+// name's), which a scene holds with no code: its fields as a component's, their declared defaults (the schema's for a
+// local singleton), a Texture as one of Unity's handed over by WriteAssets, what Unity can't author (an int4) left out;
+// WriteValue puts each authored field into its layout (a struct in place, by its PutLocal), ReadLive shows the live
+// values. TideGame.cs has no struct of it, and components.json no entry: no entity has it.
+TIDE_TEST(unity_code_writes_a_local_singletons_component)
+{
+    const char *base = sys_env("TEMP") ? sys_env("TEMP") : sys_env("TMPDIR") ? sys_env("TMPDIR") : "/tmp";
+    char dir[1024], path[1024];
+    snprintf(dir, sizeof dir, "%s/tide_unity_singleton_test", base);
+    sys_remove_tree(dir);
+    TIDE_REQUIRE(sys_mkdirs(dir));
+    snprintf(path, sizeof path, "%s/schema.json", TIDE_UNITY_SAMPLE_PACKAGE);
+    size_t size = 0;
+    char *schema = sys_read_file(path, &size);
+    TIDE_REQUIRE(schema != NULL);
+    TIDE_REQUIRE(strstr(schema, "{\"name\":\"Tuning\",\"kind\":\"struct\",\"size\":136,\"local\":-1,\"defaults\":\"") != NULL);
+    char *outline = sys_read_file(TIDE_UNITY_SAMPLE_OUTLINE, &size);
+    TIDE_REQUIRE(outline != NULL);
+    TIDE_REQUIRE(unity_code_write(dir, schema, outline, NULL, 0));
+    snprintf(path, sizeof path, "%s/Components/Tuning.cs", dir);
+    char *tuning = sys_read_file(path, &size);
+    TIDE_REQUIRE(tuning != NULL);
+    TIDE_CHECK(strstr(tuning, "[global::UnityEngine.AddComponentMenu(\"Tide/Tuning\")]") != NULL);
+    TIDE_CHECK(strstr(tuning, "public sealed partial class Tuning : global::Tide.Unity.TideSingletonComponent") != NULL);
+    TIDE_CHECK(strstr(tuning, "public float speed = 2f;") && strstr(tuning, "public string greeting = \"hi\";"));
+    TIDE_CHECK(strstr(tuning, "public global::UnityEngine.Color tint = new global::UnityEngine.Color(1f, 1f, 1f, 1f);") != NULL);
+    TIDE_CHECK(strstr(tuning, "public global::UnityEngine.Texture badge;") != NULL);
+    TIDE_CHECK(!strstr(tuning, " kept;") && !strstr(tuning, "kept ="));
+    TIDE_CHECK(strstr(tuning, "*(float*)(into + 0) = speed;") != NULL);
+    TIDE_CHECK(strstr(tuning, "*(global::Tide.Unity.TideText*)(into + 8) = writer.Text(greeting);") != NULL);
+    TIDE_CHECK(strstr(tuning, "*(global::Tide.Unity.TideList*)(into + 16) = writer.List(steps);") != NULL);
+    TIDE_CHECK(strstr(tuning, "pin.PutLocal((into + 40), writer);") != NULL);
+    TIDE_CHECK(strstr(tuning, "assets.Texture(56u, badge, ref tideGiven_badge);") != NULL);
+    TIDE_CHECK(strstr(tuning, "speed = v.speed;") && strstr(tuning, "greeting = v.greeting.Read(packet, greeting);"));
+    TIDE_CHECK(strstr(tuning, "protected override uint ValueSize => 136u;") != NULL);
+    free(tuning);
+    char guid[33], meta[128];
+    unity_code_guid("Tuning", guid);
+    snprintf(meta, sizeof meta, "fileFormatVersion: 2\nguid: %s\n", guid);
+    snprintf(path, sizeof path, "%s/Components/Tuning.cs.meta", dir);
+    char *written = sys_read_file(path, &size);
+    TIDE_CHECK(written && strcmp(written, meta) == 0);
+    free(written);
+    snprintf(path, sizeof path, "%s/TideGame.cs", dir);
+    char *types = sys_read_file(path, &size);
+    TIDE_REQUIRE(types != NULL);
+    TIDE_CHECK(!strstr(types, "partial struct Tuning") && !strstr(types, "partial struct Notes"));
+    TIDE_CHECK(strstr(types, "public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)") != NULL); // Pin's
+    free(types);
+    snprintf(path, sizeof path, "%s/components.json", dir);
+    char *map = sys_read_file(path, &size);
+    TIDE_CHECK(map && !strstr(map, "\"Tuning\""));
+    free(map);
+    free(outline);
+    free(schema);
     sys_remove_tree(dir);
 }
 

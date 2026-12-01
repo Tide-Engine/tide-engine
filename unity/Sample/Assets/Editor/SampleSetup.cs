@@ -70,13 +70,59 @@ public static class SampleSetup
         var bonus = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         Pillar(new GameObject("Bonus").transform, "Totem", new Vector3(0, 0.75f, -3.5f), pillarMaterial, 3f);
         EditorSceneManager.SaveScene(bonus, Folder + "/Bonus.unity");
+        MakeOutdoors();
+        Debug.Log("SampleSetup: made " + Folder + "/Bounce.unity");
+    }
+
+    // What's this machine's of the scenes and prefabs (Bounce.tide's Outdoors and Tuning), which Make makes too:
+    // Unity.exe -batchmode -projectPath . -executeMethod SampleSetup.MakeOutdoors -quit
+    // Glade.unity, a scene whose contents local code loads (local Scene.Load), its Lantern (a Flame) and Wick local
+    // entities, and a second Tuning, which the first leaves out; Lamp.prefab, a Spark with one of Unity's textures, which
+    // local code loads too (a component only local entities can have, which a scene, the match's to load too, can't
+    // hold); and Bounce.unity's Tuning, a local singleton's component a designer sets with no code, made where it has none.
+    public static void MakeOutdoors()
+    {
+        var mark = AssetDatabase.LoadAssetAtPath<Texture2D>(Folder + "/Mark.png");
+        var bounce = EditorSceneManager.OpenScene(Folder + "/Bounce.unity", OpenSceneMode.Single);
+        var has = false;
+        foreach (var root in bounce.GetRootGameObjects()) has |= root.GetComponent<Tide.Authoring.Tuning>() != null;
+        if (!has)
+        {
+            var tuning = new GameObject("Tuning").AddComponent<Tide.Authoring.Tuning>();
+            tuning.speed = 3f;
+            tuning.greeting = "hello";
+            tuning.steps = new System.Collections.Generic.List<int> { 1, 2, 3 };
+            tuning.tint = new Color(0.25f, 0.5f, 1f, 1f);
+            tuning.pin = new Tide.Authoring.Pin { label = "here", at = 7 };
+            tuning.badge = mark;
+            EditorSceneManager.SaveScene(bounce);
+        }
+        var glade = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var lantern = new GameObject("Lantern");
+        lantern.transform.position = new Vector3(2f, 1.5f, -2f);
+        lantern.AddComponent<Tide.Authoring.Flame>().size = 5f; // With its TideEntity, which a Tide component requires
+        var wick = new GameObject("Wick");
+        wick.AddComponent<TideEntity>();
+        wick.transform.SetParent(lantern.transform, false);
+        wick.transform.localPosition = new Vector3(0f, 0.5f, 0f);
+        var again = new GameObject("Tuning Again").AddComponent<Tide.Authoring.Tuning>();
+        again.speed = 9f;
+        EditorSceneManager.SaveScene(glade, Folder + "/Glade.unity");
+        var lamp = new GameObject("Lamp");
+        var spark = lamp.AddComponent<Tide.Authoring.Spark>();
+        spark.heat = 6f;
+        spark.label = "lamp";
+        spark.image = mark;
+        PrefabUtility.SaveAsPrefabAsset(lamp, Folder + "/Lamp.prefab");
+        Object.DestroyImmediate(lamp);
         EditorBuildSettings.scenes = new[]
         {
             new EditorBuildSettingsScene(Folder + "/Bounce.unity", true), // The first: the match loads it as Main starts
             new EditorBuildSettingsScene(Folder + "/Bonus.unity", true),
+            new EditorBuildSettingsScene(Folder + "/Glade.unity", true),
         };
         AssetDatabase.SaveAssets();
-        Debug.Log("SampleSetup: made " + Folder + "/Bounce.unity");
+        Debug.Log("SampleSetup: made " + Folder + "/Glade.unity, Lamp.prefab and Bounce.unity's Tuning");
     }
 
     // A WebGL player of the scene, into the folder after -tideOut, for web-smoke.mjs:
@@ -111,7 +157,7 @@ public static class SampleSetup
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel29;
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {
-            scenes = new[] { Folder + "/Bounce.unity", Folder + "/Bonus.unity" },
+            scenes = new[] { Folder + "/Bounce.unity", Folder + "/Bonus.unity", Folder + "/Glade.unity" },
             locationPathName = output,
             target = BuildTarget.Android,
         });
@@ -138,7 +184,7 @@ public static class SampleSetup
         if (smoke) PlayerSettings.SetScriptingDefineSymbols(ios, defines.Length > 0 ? defines + ";TIDE_SMOKE" : "TIDE_SMOKE");
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {
-            scenes = new[] { Folder + "/Bounce.unity", Folder + "/Bonus.unity" },
+            scenes = new[] { Folder + "/Bounce.unity", Folder + "/Bonus.unity", Folder + "/Glade.unity" },
             locationPathName = output,
             target = BuildTarget.iOS,
         });
@@ -165,7 +211,7 @@ public static class SampleSetup
             System.Array.IndexOf(args, "-tideIl2cpp") >= 0 ? ScriptingImplementation.IL2CPP : ScriptingImplementation.Mono2x);
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {
-            scenes = new[] { Folder + "/Bounce.unity", Folder + "/Bonus.unity" },
+            scenes = new[] { Folder + "/Bounce.unity", Folder + "/Bonus.unity", Folder + "/Glade.unity" },
             locationPathName = output,
             target = target,
         });

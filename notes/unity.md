@@ -1,4 +1,192 @@
-## Local entities get GameObjects through view rules: packet 6, embed ABI 32 (2026-12-01, latest)
+## Local entities' gaps closed, and a component for each local singleton: embed ABI 33 (2026-12-01, newest)
+
+The lead's brief after the section below: close its four "Gaps left" (time travel's left as it is, the recommended pick
+awaiting the owner), and build the no-code Inspector component for local singletons. **Decided (owner, 2026-12-01):** the
+local singleton's component, and its rule for duplicates (the active scene's wins, a warning names the others; with none
+in the active scene, the first loaded, and a warning). Everything else is mine (Provisional) unless marked.
+
+**1a. A local load of Unity's GameObjects binds them.** A local entity's `UnityEngine.Source` now binds it as a match
+entity's does (`SourceOf` no longer skips local rows): a Unity prefab local code spawns or loads
+(`local Scene.Load(UnityEngine.Prefabs.Sample.Lamp)`) is an instance of the prefab, its other entities found inside it,
+and a Unity scene's contents (`local Scene.Load(UnityEngine.SceneContents.Sample.Glade)`) load the Unity scene beside
+the others for its root, its entities shown by the scene's own GameObjects: the same placement, a GameObject hidden
+while its entity's gone and the scene unloaded when its root goes, `Get`/`Set` and the live components working. The
+scene bookkeeping keys a root by its world (`SceneRoot`: handle and `local`), as the two worlds' handles can be the same
+words; the match's roots claim a scene open as the runner started before local ones do, and `SceneOf`'s fallback looks
+only among its own world's instances. The packet carries local entities with a `Source` (the runner sets Source's bit
+in the local half of `reads`), so nothing else asks for them.
+
+- Picks: the **scene's contents**, not the scene, is what local code loads. tide unity declares every Unity scene a match
+  scene (`scene Glade { }`, and `UnityEngine.OpenScene` can load any of them), so `local Scene.Load(Glade)` is refused
+  ("'Glade' is one of the match's scenes; remove 'local', or declare it 'local scene'"), and a component only local
+  entities can have (a Texture field's) can't be in a Unity scene at all (the scene is the match's to load too). Its
+  contents prefab has no side, so local code loads that. **Open for the owner:** whether tide unity should let a Unity
+  scene be a `local scene` (by a folder, a label, or a setting), which would make `local Scene.Load(Glade)` the spelling
+  and let a scene hold local-only components. A Unity prefab already has no side.
+
+**1b. A view rule naming a prefab shows local entities.** The packet's local entity rows say the prefab they're the
+root of (`TIDE_PACKET_NONE` before), and a rule naming a prefab (`Torch`, `Schema.PrefabIndex`) shows them:
+`tide_embed_view_want` takes a third set of bits, one per prefab (`prefabs`, `prefab_count`), and the packet carries
+the local entities that are the root of a prefab whose bit is set, beside those a component's bit shows. A rule
+naming a component and one naming a prefab are one rule list, the first that matches wins, in Play too (`RulesChanged`).
+
+- **How the game knows a local entity's prefab** (generated, no runtime function new): in a build for another program
+  (`tidec --embed`) whose local code spawns or loads a prefab, `tide_local` gains `tide_prefabs`, a `tide_attached`
+  table (entity, prefab number) beside the local world's entities; each local prefab site's recorder notes its root
+  (`tide_note_prefab`, `prefab_codegen.inc`), and the packet asks `tide_prefab_of`. Rows of entities that are gone are
+  taken out each time the table doubles (local handles are never made again, so a left-over row is no other entity's).
+  It's never packed (the local state's pack and unpack clear it, as the corrections' tables), so a hot reload or a
+  carried local state forgets it: a GameObject already shown stays (it's found by its handle), and a new rule would
+  find none of those roots. Only a prefab's root is noted, not a nested prefab's root inside it.
+- **Match entities still say no prefab**: a client's entities come from the server's world with no spawn of theirs
+  to note, so a rule naming a prefab shows only local entities (the tooltip says "a prefab's name" for both). Recording
+  it for the match would be a sidecar the world doesn't carry; left for the owner if wanted.
+
+**1c. Authoring components' Unity objects reach a local entity's component.** A component local entities can have (a
+placement names it: `Schema.Placed`, the generator's `placed`) has its `Texture`, `UnityEngine.Mesh`, `Material` and
+`AudioClip` fields as Unity's own in `Tide.Authoring.<X>` (a texture field was a Tide literal in text before), with
+`WriteAssets` handing them by their offsets in the component itself, as a local part's are. The runner hands them for
+a local entity by the component's own type (`assets.Type = binding.type`, the entity's raw handle), which
+`tide_embed_local_texture`/`_object` take for a placement's component (ABI 32 built that). A match entity's local
+part is handed as before. Such a field isn't in `components.json` (not baked: it's handed at run time). Spark's `image`
+in the Sample's `Lamp.prefab` reaches the local entity's Spark (Sparking reads its size).
+
+**1d. A local entity's handle says its world.** `TideEntityId` can't carry a flag (it's 16 bytes in every packet
+layout that has an entity field), so the world is in the type: **`TideLocalEntityId`** (`TideValues.cs`), laid out the
+same, is the local world's handle everywhere one appears.
+
+- `TideEntityRow.Id` is none for a local row and `LocalId` none for a match row (`Key`, internal, is the raw words, for
+  what keeps the worlds apart itself), so `(TideEntityId)view.Entity` is none for a local entity.
+- `runner.GameObjectOf(TideLocalEntityId)` (was `GameObjectOfLocal(TideEntityId)`), `runner.LocalEntityOf(GameObject)`
+  beside `EntityOf`; com.tide.game's layouts give a `LocalEntity` field `TideLocalEntityId` (and a map's key of one), so
+  a live component's `LocalEntity` field (Sparks' `first`) finds the local entity's GameObject: before, it looked among
+  the match's and found the match entity of the same words, or none. `TideCommandWriter.LocalEntity`,
+  `TideLocalWriter.Entity`/`LocalEntity`.
+- **Commands**: `SendCommand(string, TideLocalEntityId, object[])` refuses, said once a command each Play. Game C#'s
+  `view.AsEntity()` of a local entity is `default`, and `Commands.Submit` (Tide.Runtime.CSharp's sink) now **refuses a
+  command called on the null entity** (`default(Entity).Toss()`), said once a command, where it sent it to the match
+  with no entity: `TideCommands.Toss(...)`, with no entity, is the match's. Pick: a script's call on an entity that's
+  none is a mistake (the GameObject shows nothing, or a local entity); Tide code's own calls never come through the sink.
+
+**2. A local singleton's component (owner's go-ahead, 2026-12-01: Decided; its details mine).** For each local
+singleton (`local singleton` in `.tide`, `[Local]` ISingleton in C#), com.tide.game writes
+`Components/[<ns>/]<Name>.cs`, `Tide.Authoring[.Ns].<Name> : TideSingletonComponent`, in Add Component > Tide/<Name>,
+its `.meta` GUID its name's (`unity_code_guid`); TideGame.cs no longer writes the struct of that name (nothing held one),
+and `components.json` has no entry (no entity has it). `unity_code.c`'s `write_singleton_component`:
+
+- **Fields** as a TideComponent's: each authorable one serialized with its declared default (`put_initial`; the schema
+  now has a local singleton's `defaults`, below), a `Texture`/`Mesh`/`Material`/`AudioClip` as Unity's with
+  `WriteAssets`, a map, grid or container of containers read live and `[NonSerialized]`; what Unity can't hold
+  (`int4`, `T?`, Tide's resources) isn't a field.
+- **`WriteValue(byte* into, TideLocalWriter)`**: each authored field into the singleton's layout (`put_local_field`:
+  plain values as they are, text by `writer.Text`, lists by `List`/`Texts`/`List<C, L>`, a set by the new
+  `TideLocalWriter.Set(TideSet<C>, ...)` (a key it has twice once), arrays by `Array`, a struct in place by its new
+  `PutLocal(byte*, writer)`, entities by `writer.Entity`/`LocalEntity`). `into` holds what the local state has, its text
+  and containers `Keep`, so what isn't authored stays. **An entity field left empty (null GameObject) is left as it
+  is**: a GameObject can't name an entity nothing shows, and the live read gives null for one, so an edit would
+  otherwise clear it. Every live struct gets `PutLocal(byte* into, writer)` and `Value PutLocal(writer)` (from zeros,
+  for a list's element), so `PutLocal` and `WriteValue` are reserved member names (`unity_names.c`, tidels too).
+- **`ReadLive(byte* values, ...)`** reads the singleton into the fields, the same conversions as a class's.
+- **The runtime** (`Runtime/TideSingletonComponent.cs`, `TideRunner`'s "Local singletons' components"): each enabled
+  one registers in order (`Present`); `ApplySingletonComponents` runs **before** each frame's `library.Frame`, after
+  `SendReads`. Those come since (`Pending`: the game's start, via `StartOver` in the runner's `OnEnable`; a scene loading;
+  one enabled or added) are decided by singleton type: **the active scene's first come, else the first come**; it's
+  written if it hadn't been, all of that type are marked taken, and with more than one a warning names the written one,
+  why, and the rest ("2 components set the local singleton Tuning, and one is written: Tuning in Bounce, the active
+  scene's. Left out: Tuning Again in Glade. ..."). The write is `TideRunner.Set`'s path for a local singleton
+  (`TideLocalWriter`, `tide_embed_local_value`, whole), from the packet's value, or **before the first frame, from the
+  schema's declared defaults** (the local state is the game's start then), so the game's first frame's views see the
+  authored values; a write refused before the first frame is tried the next. Then `WriteAssets` with all handed.
+- **Live display and edits**: every one present shows the singleton's values each frame (`LiveSingletonComponents`,
+  after the match's singletons), the written one also handing what changed of its textures and objects. Pick: the
+  fields are the singleton's in Play (as an entity component's are) and **editable**, unlike a TideComponent's (local
+  state is this machine's): an Inspector edit (`OnValidate` in Play, editor-only) marks it, and the next frame writes it
+  whole from what it shows, before that frame's views. `component.Write()` does the same at once from a script. A
+  component left out shows the live values too, and an edit of one writes it (the user asked). Its inspector
+  (`Editor/TideSingletonComponentEditor.cs`) repaints in Play and lists what Unity doesn't keep, read-only, as a
+  TideComponent's local fields.
+- Enabling one counts as its coming (written if it wins); disabling or destroying one writes nothing, so the singleton
+  stays (owner's). A singleton type the running build hasn't, or laid out otherwise (`ValueSize`), is refused once.
+- **Reads**: the packet carries each present component's singleton (`SendReads` marks it; `Version` moves as one comes
+  or goes).
+- Gaps: a list field's declared default (`List<int> steps = [4]`) isn't the component's initial value, which is an
+  empty list (as a TideComponent's: the outline doesn't carry a list's default), so a component written as it was
+  added gives an empty list; set it in the inspector. A match singleton's `[Local]` fields get no component (they're
+  the match singleton's local part: a component of them would be the match singleton's, whose match fields Unity can't
+  write; it didn't fall out naturally, and a script's `runner.Set` writes them).
+
+**The boundary** (runtime-ownership.md, top): `tide_embed_view_want(e, bits, types, local, prefabs, prefab_count)`,
+`tide_packet.shown_local_prefabs`/`shown_local_prefab_count` and `tide_packet_shows_local_prefab`, the packet row's
+prefab for local entities, `tide_embed_game.defaults` for a game's local singletons (and the schema's `defaults` for a
+`struct` the defaults know). `TIDE_EMBED_ABI` and `TideLibrary.Abi` 33. The web: the jslib's `TideWebViewWant(bits,
+types, prefabs)` copies the third set too, and the web program's `tide_unity_view_want(bits, types, prefabs)` splits
+it (`build.c`); checked by reading, not built.
+
+**Tests.**
+
+- Native: `tide_platform_embed`'s `embed_local_prefabs_are_shown_by_name` (`platform/tests/embed.tprefab`'s Lamp, a
+  root with a Flame and a Wick child; `Lamps` in `embed.tide`: P loads one and spawns another, U unloads, K spawns and
+  puts out a hundred): the schema's prefabs and a local singleton's defaults; none shown until said; both roots shown by
+  the prefab's bit, flagged local, each saying prefab 0 (the match's rows none), Flame's rows; their wicks shown by
+  Flame's local bit, no prefab, their parents the roots; no bit, or a count short of it, shows none; the unloaded one
+  goes; two hundred spawned and put out leave the one still there saying its prefab (the table's sweep, under ASan
+  too); the hash unchanged. `tide_cli_tests`: `unity_code_writes_a_local_singletons_component` (Tuning.cs: its menu,
+  base, defaults, Unity texture, no `int4`, each `WriteValue` line, `pin.PutLocal`, `WriteAssets`, `ReadLive`, its
+  meta's GUID; no struct of it, no `components.json` entry, Pin's `PutLocal`), `unity_code_writes_a_local_entitys_
+  component_whole` (Spark's `image` a Unity texture handed by offset 24, not in `components.json`; Sparks'
+  `TideLocalEntityId` and `GameObjectOf`; the data write of a `LocalEntity` as `TideLocalEntityId`),
+  `unity_code_writes_the_samples_package` compares Spark, Flame, Tuning (and its meta) and Notes too.
+- The Sample (`Bounce.tide`: `Flame`, `Outdoors` and its `Outside` view, `Tuning` and `Tuned`; `Assets/Tide/Torch.tprefab`;
+  `Glade.unity` with Lantern (a Flame) and Wick and a second Tuning, `Lamp.prefab` (a Spark with Mark.png), and
+  Bounce.unity's Tuning, made by `SampleSetup.MakeOutdoors`): PlayMode `OutdoorTests` (3): Glade's contents loaded
+  locally show through Glade's own GameObjects (scene, `Local`, the authored values, placed, the Wick under it, `Set`
+  read back and shown, the scene unloaded with its root); Lamp.prefab's instance, its Spark's authored texture reaching
+  the local entity's Spark (its size read by Sparking, the texture itself read back); a rule naming Torch shows its root
+  (named for the rule's prefab, the row's prefab, its Flame, placed) and lets it go. `SingletonTests` (6): the authored
+  values in the singleton as the game starts (text, a list, a color, a struct, the texture; the `int4` still its
+  default; Tuned saw them), shown back by the component; an edit (a `SerializedObject`, as the Inspector) written again
+  and seen; disabling and destroying leave it; Glade's second one left out with the warning, both showing the live
+  values; with none in the active scene the first come written, with the warning; 300 `Write()`s over 30 frames make
+  0 objects. `LocalTests.ItsHandleIsTheLocalWorldsAndNoCommandTakesIt`: the spark's `Id` none and `LocalId` its,
+  `LocalEntityOf`, `GameObjectOf` by either type finding only its own world's, the ball's no local handle,
+  `SendCommand` to the local id refused once, `Commands.Submit` on its `AsEntity()` refused once. EditMode
+  `EntityPacketTests.ALocalEntitysHandleIsATypeOfItsOwn`.
+- CSharpSample: PlayMode `ALocalSingletonsComponentWritesIt` (`Tide.Authoring.Balls.Skin` added at run time: written as
+  it comes, Skinning's count and the texture's size shown back in it); the IL2CPP smoke adds one too (`singleton
+  component counted 12`).
+
+**Runs** (Unity 6000.6.0f1, hidden batch `-batchmode -nographics -noAudio`, BelowNormal, `TIDE_HIDDEN`, a scratch tide of
+this checkout's mingw-release and debug trees by `-tide-command`): the Sample PlayMode 52 passed, 43 GPU tests skipped,
+none failed (95; `OutdoorTests`, `SingletonTests` and `LocalTests`, 15, alone first too), EditMode 124 of 131 (6
+skipped, `VersionTests`' launch-argument test failing only for `-tide-command`, as before); CSharpSample PlayMode
+11/11, EditMode 7/7, the Windows IL2CPP smoke PASS (`... local entity shown True written True glow 6, singleton
+component counted 12: PASS`). Native debug: `tide_platform_embed` 42/42, `tide_platform_embed_shards`,
+`tide_platform_travel`, `tide_platform_travel_layout`, `tide_platform_reload`, `tide_platform_reload_reads`,
+`tide_platform_migrate` (8 ctests), `tide_cli_tests` unity 19/19, `tidels_tests` unity 3/3 and rename 11/11. Under
+Windows ASan (`sanitize`): `tide_platform_embed` 42/42, `tide_platform_travel`, `tide_platform_travel_layout`,
+`tide_platform_migrate`, `tide_cli_tests` unity 19/19. Docs: `npm run build`. **Not run:** web (the jslib's and the
+web program's `tide_unity_view_want` changed, a few lines, checked by reading: the runner's array is `2 * words +
+prefab words` on every backend, the jslib copies that many bytes, and the export splits it at `words` and `2 *
+words`; nothing web-only built), other players (Android, iOS, WebGL), macOS/Linux, the GPU tests, `tidec_csharp_api`,
+`tide_csharp` and `tide_csharp_analyzer_fresh` (nothing of csharp_data.c, the lowering or Tide.Api changed), an open
+Inspector's display of a singleton component in Play (the edit path is tested through `SerializedObject`, which the
+Inspector applies edits with). The Sample's `Bounce.unity` gained the Tuning GameObject alone: Unity's save of the
+scene re-serialized other objects' fields (Spinner's `steps: []`, which the converter would bake over its declared
+default), so the rest was put back as git had it.
+
+**Gaps left:**
+
+- Time travel's ticks show their own local entities (the section below; the owner's).
+- A Unity scene is always the match's (above): local code loads its contents, and it can't hold a component only local
+  entities can have. Open for the owner.
+- Match entities' packet rows say no prefab, so a rule naming a prefab shows local entities alone. A local prefab's
+  record isn't carried by a hot reload or a carried local state, and a nested prefab's root inside a prefab isn't
+  noted.
+- A singleton component's list field starts empty, not at the list's declared default; a match singleton's `[Local]`
+  fields have no component; an entity field left empty leaves the singleton's entity as it is (a component can't clear
+  one; a script's `runner.Set` can).
+
+## Local entities get GameObjects through view rules: packet 6, embed ABI 32 (2026-12-01, later still)
 
 **Decided (owner, 2026-12-01):** option (b) of the section below's item 5: **local entities get GameObjects through
 view rules, as match entities do**, so a script's `entity.Get<T>()` and `entity.Set<T>(value)` read and write a local

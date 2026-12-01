@@ -32,13 +32,23 @@ namespace Tide.Unity
             if (schema == null) return null;
             schema.parsedHash = ulong.TryParse(schema.hash, System.Globalization.NumberStyles.HexNumber, null, out var h) ? h : 0;
             schema.byName = new Dictionary<string, int>();
+            schema.placed = new bool[schema.types.Length];
             // A component's local placement has its component's name, which names the component: the packet's sections,
             // reads and writes go by the component's own type
             for (var i = 0; i < schema.types.Length; i++)
             {
                 if (schema.types[i].kind != "placement") schema.byName[schema.types[i].name] = i;
+                else if ((uint)schema.types[i].of < (uint)schema.types.Length) schema.placed[schema.types[i].of] = true;
             }
             return schema;
+        }
+
+        [NonSerialized] bool[] placed;
+
+        // Whether the type `index` is a component this machine's local entities can have (a placement names it)
+        public bool Placed(int index)
+        {
+            return placed != null && (uint)index < (uint)placed.Length && placed[index];
         }
 
         // A type's index by its Tide name (Combat.Health), or -1.

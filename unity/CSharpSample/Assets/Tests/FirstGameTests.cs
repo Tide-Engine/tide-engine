@@ -78,6 +78,31 @@ public sealed class FirstGameTests
         Assert.AreEqual(TideSessionState.Connected, runner.State, "the match runs");
     }
 
+    // A local singleton the game's C# declares ([Local] on Skin) has a component of its own, which a designer adds to a
+    // GameObject with no code: written whole as it comes, Skinning sees it the next frame, and it shows what Skinning
+    // counted (its title's 3, two words, the tag at 4 and the id; no score, a map being nothing Unity authors) and the
+    // size of the texture it hands over
+    [UnityTest]
+    public IEnumerator ALocalSingletonsComponentWritesIt()
+    {
+        yield return Started();
+        var face = new Texture2D(4, 2);
+        var holder = new GameObject("Skin settings");
+        var skin = holder.AddComponent<Tide.Authoring.Balls.Skin>();
+        skin.title = "set";
+        skin.words = new System.Collections.Generic.List<string> { "a", "b" };
+        skin.tags.Add(new Tide.Authoring.Balls.Tag { name = "tag", at = 4 });
+        skin.ids.Add(9);
+        skin.face = face;
+        yield return Until(() => skin.counted == 10 + (skin.scores?.Count ?? 0), 2f);
+        Assert.AreEqual(10 + (skin.scores?.Count ?? 0), skin.counted, "Skinning saw it, and the component shows its count");
+        Assert.AreEqual(new Vector2Int(4, 2), skin.seen, "...and the texture's size");
+        Assert.AreEqual("set", skin.title, "its own values, as the singleton has them");
+        Assert.AreEqual(1, skin.tags.Count);
+        Object.Destroy(holder);
+        Object.Destroy(face);
+    }
+
     // Setup's ball, spawned as Main starts, moves at its velocity and keeps its declared default radius ([Default(20f)])
     [UnityTest]
     public IEnumerator TheBallMovesAsTheGamesCSharpSays()

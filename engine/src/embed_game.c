@@ -316,7 +316,9 @@ static void put_type(json *j, const tide_embed_game *embed, const tide_layout_ty
     putf(j, ",\"kind\":\"%s\",\"size\":%u,\"local\":%d", kind, (unsigned)t->size, (int)local);
     if (of >= 0) putf(j, ",\"of\":%d", (int)of); // A placement's component
     if (scene) put(j, ",\"scene\":true", 13);
-    if (embed && embed->defaults && (strcmp(kind, "component") == 0 || strcmp(kind, "command") == 0) && t->size > 0) {
+    // A component's, a command's and a local singleton's (a "struct" the generated defaults know) declared defaults
+    if (embed && embed->defaults && (strcmp(kind, "component") == 0 || strcmp(kind, "command") == 0 || strcmp(kind, "struct") == 0)
+        && t->size > 0) {
         uint8_t *value = tide_realloc(NULL, 0, t->size);
         if (embed->defaults(index, value, t->size)) {
             put(j, ",\"defaults\":\"", 13);

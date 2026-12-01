@@ -16,7 +16,8 @@
 //   the schema has `_` after, as many times as it takes.
 // - A field's name is the first of its identifier, with `_` after, that its type's names haven't taken: the type's own
 //   name, and for a class (a component, singleton, event or command) or a struct of Unity code's (`members`), the
-//   members of those (Value, TideName, ReadLive, Pack, From, Tick, Verified, Target, TargetEntity). A class has its
+//   members of those (Value, TideName, ReadLive, Pack, From, Tick, Verified, Target, TargetEntity, WriteAssets,
+//   PutLocal, WriteValue). A class has its
 //   local part's fields after its own, named among them (`local_ids`).
 // - An enum's member is its identifier; a second of one identifier is left out.
 

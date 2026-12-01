@@ -120,6 +120,38 @@ view Lighting(Devices devices, mut Lights lights)
     }
 }
 
+// Local entities of a prefab (embed.tprefab's Lamp), which the other program shows by the prefab's name: P loads one and
+// spawns another, U unloads the loaded one, K spawns a hundred and puts them out the next frame
+// (embed_local_prefabs_are_shown_by_name)
+component Flame { int level; }
+
+local singleton Lamps
+{
+    LocalEntity loaded;
+    LocalEntity spawned;
+    List<LocalEntity> many;
+}
+
+view Lamping(Devices devices, mut Lamps lamps)
+{
+    if (devices.keyboard.p.down)
+    {
+        lamps.loaded = local Scene.Load(Lamp);
+        lamps.spawned = local Spawn(Lamp, Flame { level = 7 });
+    }
+    if (devices.keyboard.u.down && lamps.loaded != default)
+    {
+        Scene.Unload(lamps.loaded);
+        lamps.loaded = default;
+    }
+    for (var i = 0; i < lamps.many.count; i++) lamps.many[i].Destroy();
+    lamps.many.Clear();
+    if (devices.keyboard.k.down)
+    {
+        for (var i = 0; i < 100; i++) lamps.many.Add(local Spawn(Lamp));
+    }
+}
+
 // What a written spark holds, as the next frame's views see it
 view Sparking(mut local Spark spark)
 {

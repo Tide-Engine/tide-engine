@@ -1951,6 +1951,7 @@ static void gen_long_literal(sb *o, int64_t v);
 static void gen_value_of(gen *g, sb *o, expr *e, type want);
 static bool cached_routine(const gen *g, const decl *m);
 static bool cached_any(const gen *g);
+static bool local_prefab_roots(const gen *g); // prefab_codegen.inc
 static const char *cached_name(const decl *m, const char *what);
 static void gen_cached_wrapper(gen *g, const decl *m);
 static void gen_cached_tables(gen *g);
@@ -10737,6 +10738,9 @@ static void gen_header(gen *g)
     }
     sb_put(o, "    tide_queue commands; // Of tide_command\n");
     sb_put(o, "    uint32_t tide_chain; // While changes apply: how far down a chain of events what's recorded now is\n");
+    if (local_prefab_roots(g)) {
+        sb_put(o, "    tide_attached tide_prefabs; // Which prefab each local prefab's root is of, for another program's view rules: never packed\n");
+    }
     // What it keeps for the match: the local fields of its components, a table
     // for each (tide/attached.h); its singletons' are local singletons, above
     for (int i = 0; i < prog->local_parts.count; i++) {
@@ -27375,6 +27379,7 @@ static void gen_world_bytes(gen *g, const bool local)
     for (int i = 0; i < fields.count; i++) {
         sb_printf(o, "    tide_attached_free(&w->%s, %s);\n", fields_table(fields.items[i]), fields_columns(fields.items[i]));
     }
+    if (local && local_prefab_roots(g)) sb_put(o, "    tide_attached_free(&w->tide_prefabs, &tide_columns_prefabs);\n");
     if (world_heap(prog, local)) sb_put(o, "    tide_heaps_free(&w->heap);\n");
     if (local && program_hears(prog)) sb_put(o, "    tide_event_log_free(&w->tide_heard);\n");
     if (local && hears_visibility(prog)) sb_put(o, "    tide_local_clear_availability(w);\n");
@@ -27441,6 +27446,7 @@ static void gen_world_bytes(gen *g, const bool local)
     for (int i = 0; i < fields.count; i++) {
         sb_printf(o, "    memset(&header->%s, 0, sizeof header->%s);\n", fields_table(fields.items[i]), fields_table(fields.items[i]));
     }
+    if (local && local_prefab_roots(g)) sb_put(o, "    memset(&header->tide_prefabs, 0, sizeof header->tide_prefabs);\n");
     if (world_heap(prog, local)) sb_put(o, "    memset(&header->heap, 0, sizeof header->heap);\n");
     if (local) {
         for (int i = 0; i < prog->components.count; i++) {
@@ -27539,6 +27545,7 @@ static void gen_world_bytes(gen *g, const bool local)
     for (int i = 0; i < fields.count; i++) {
         sb_printf(o, "    memset(&w->%s, 0, sizeof w->%s);\n", fields_table(fields.items[i]), fields_table(fields.items[i]));
     }
+    if (local && local_prefab_roots(g)) sb_put(o, "    memset(&w->tide_prefabs, 0, sizeof w->tide_prefabs);\n");
     for (int i = 0; i < resident_count; i++) {
         sb_printf(o, "    w->%s.%s.pages = NULL;\n", type_cname(residents[i].singleton), field_cname(residents[i].f));
     }

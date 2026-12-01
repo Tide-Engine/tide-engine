@@ -91,14 +91,15 @@ var TideWebLibrary = {
     },
 
     // What Unity reads of the match (tide_embed_view_want): a bit for each of the schema's first `types` types, then as
-    // many again for the local entities it shows
+    // many again for the local entities it shows, then one for each of the first `prefabs` prefabs, the local entities
+    // shown by the prefab they're the root of
     TideWebViewWant__deps: ['$TideWeb'],
-    TideWebViewWant: function (bits, types) {
+    TideWebViewWant: function (bits, types, prefabs) {
         var x = TideWeb.program();
         if (!x) return;
-        var size = ((types + 63) >>> 6) * 16;
+        var size = types ? ((types + 63) >>> 6) * 16 + ((prefabs + 63) >>> 6) * 8 : 0;
         var at = size ? TideWeb.copyIn(x, bits, size) : 0;
-        x.tide_unity_view_want(at, at ? types : 0);
+        x.tide_unity_view_want(at, at ? types : 0, at ? prefabs : 0);
     },
 
     // The last frame's packet written again with what's read now, for TideWebView to copy out

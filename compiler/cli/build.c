@@ -5153,10 +5153,12 @@ static const char unity_web_asset_exports[] =
 static const char unity_web_read_exports[] =
     "\n"
     "// What the page reads of the match: `types` bits at `bits` (tide_unity_buffer's, so aligned), or none for everything;\n"
-    "// as many again after them, the local entities it shows\n"
-    "TIDE_UNITY_EXPORT(tide_unity_view_want) void tide_unity_view_want(const uint64_t *bits, uint32_t types)\n"
+    "// as many again after them, the local entities it shows; then `prefabs` bits, those shown by their prefab\n"
+    "TIDE_UNITY_EXPORT(tide_unity_view_want) void tide_unity_view_want(const uint64_t *bits, uint32_t types, uint32_t prefabs)\n"
     "{\n"
-    "    tide_embed_view_want(unity_embed, bits, types, bits ? bits + (types + 63u) / 64u : NULL);\n"
+    "    const uint32_t words = (types + 63u) / 64u;\n"
+    "    tide_embed_view_want(unity_embed, bits, types, bits ? bits + words : NULL, bits && prefabs ? bits + 2u * words : NULL,\n"
+    "                         bits ? prefabs : 0u);\n"
     "}\n"
     "TIDE_UNITY_EXPORT(tide_unity_view_again) int tide_unity_view_again(void) { return tide_embed_view_again(unity_embed); }\n";
 

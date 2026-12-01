@@ -53,7 +53,7 @@ namespace Tide.Unity
         delegate* unmanaged[Cdecl]<IntPtr, byte*, uint, byte> replayFn;
         delegate* unmanaged[Cdecl]<IntPtr, void> replayEndFn;
         delegate* unmanaged[Cdecl]<IntPtr, uint*, byte*> logFn;
-        delegate* unmanaged[Cdecl]<IntPtr, ulong*, uint, ulong*, void> viewWantFn;
+        delegate* unmanaged[Cdecl]<IntPtr, ulong*, uint, ulong*, ulong*, uint, void> viewWantFn;
         delegate* unmanaged[Cdecl]<IntPtr, byte> viewAgainFn;
         delegate* unmanaged[Cdecl]<IntPtr, uint, uint, ulong, ulong, uint, uint, uint, uint, uint, byte> localTextureFn;
         delegate* unmanaged[Cdecl]<IntPtr, uint, uint, ulong, ulong, uint, byte> localObjectFn;
@@ -62,7 +62,7 @@ namespace Tide.Unity
         delegate* unmanaged[Cdecl]<uint> abiFn;
 
         // What tide/embed.h's TIDE_EMBED_ABI says: a library that says otherwise was built by another tide.
-        public const uint Abi = 32;
+        public const uint Abi = 33;
 
         public static string LibraryName =>
             Application.platform == RuntimePlatform.Android ? AndroidLibrary
@@ -242,7 +242,7 @@ namespace Tide.Unity
             replayFn = (delegate* unmanaged[Cdecl]<IntPtr, byte*, uint, byte>)Find("tide_embed_replay");
             replayEndFn = (delegate* unmanaged[Cdecl]<IntPtr, void>)Find("tide_embed_replay_end");
             logFn = (delegate* unmanaged[Cdecl]<IntPtr, uint*, byte*>)Find("tide_embed_log");
-            viewWantFn = (delegate* unmanaged[Cdecl]<IntPtr, ulong*, uint, ulong*, void>)Find("tide_embed_view_want");
+            viewWantFn = (delegate* unmanaged[Cdecl]<IntPtr, ulong*, uint, ulong*, ulong*, uint, void>)Find("tide_embed_view_want");
             viewAgainFn = (delegate* unmanaged[Cdecl]<IntPtr, byte>)Find("tide_embed_view_again");
             localTextureFn = (delegate* unmanaged[Cdecl]<IntPtr, uint, uint, ulong, ulong, uint, uint, uint, uint, uint, byte>)Find("tide_embed_local_texture");
             localObjectFn = (delegate* unmanaged[Cdecl]<IntPtr, uint, uint, ulong, ulong, uint, byte>)Find("tide_embed_local_object");
@@ -297,8 +297,9 @@ namespace Tide.Unity
             return null;
         }
         public byte* View(IntPtr embed, uint* size) => TideWebView(size);
-        // `bits` holds what's read and then, as many words again, the local entities shown (tide_embed_view_want's `local`)
-        public void ViewWant(IntPtr embed, ulong* bits, uint types) => TideWebViewWant(bits, types);
+        // `bits` holds what's read, then as many words again, the local entities shown (tide_embed_view_want's `local`), then
+        // `prefabs` bits, those shown by the prefab they're the root of
+        public void ViewWant(IntPtr embed, ulong* bits, uint types, uint prefabs) => TideWebViewWant(bits, types, prefabs);
         public byte ViewAgain(IntPtr embed) => (byte)TideWebViewAgain();
         public byte* Schema(IntPtr embed, uint* size) => TideWebSchema(size);
         public byte* Draw(IntPtr embed, uint* size) => TideWebDraw(size);
@@ -343,7 +344,7 @@ namespace Tide.Unity
         [DllImport("__Internal")] static extern void TideWebBackground(byte hidden);
         [DllImport("__Internal")] static extern void TideWebCamera(float* matrices, int given);
         [DllImport("__Internal")] static extern byte* TideWebView(uint* size);
-        [DllImport("__Internal")] static extern void TideWebViewWant(ulong* bits, uint types);
+        [DllImport("__Internal")] static extern void TideWebViewWant(ulong* bits, uint types, uint prefabs);
         [DllImport("__Internal")] static extern int TideWebViewAgain();
         [DllImport("__Internal")] static extern byte* TideWebSchema(uint* size);
         [DllImport("__Internal")] static extern byte* TideWebDraw(uint* size);
@@ -404,8 +405,9 @@ namespace Tide.Unity
         public byte Replay(IntPtr embed, byte* data, uint size) => tide_embed_replay(embed, data, size);
         public void ReplayEnd(IntPtr embed) => tide_embed_replay_end(embed);
         public byte* Log(IntPtr embed, uint* size) => tide_embed_log(embed, size);
-        public void ViewWant(IntPtr embed, ulong* bits, uint types) =>
-            tide_embed_view_want(embed, bits, types, bits != null ? bits + ((types + 63) >> 6) : null);
+        public void ViewWant(IntPtr embed, ulong* bits, uint types, uint prefabs) =>
+            tide_embed_view_want(embed, bits, types, bits != null ? bits + ((types + 63) >> 6) : null,
+                                 bits != null && prefabs > 0 ? bits + ((types + 63) >> 6) * 2 : null, prefabs);
         public byte ViewAgain(IntPtr embed) => tide_embed_view_again(embed);
         public byte LocalTexture(IntPtr embed, uint type, uint offset, ulong birth, ulong lineage, uint image, uint width, uint height, uint filter, uint wrap) =>
             tide_embed_local_texture(embed, type, offset, birth, lineage, image, width, height, filter, wrap);
@@ -447,7 +449,7 @@ namespace Tide.Unity
         [DllImport("__Internal")] static extern byte tide_embed_replay(IntPtr embed, byte* data, uint size);
         [DllImport("__Internal")] static extern void tide_embed_replay_end(IntPtr embed);
         [DllImport("__Internal")] static extern byte* tide_embed_log(IntPtr embed, uint* size);
-        [DllImport("__Internal")] static extern void tide_embed_view_want(IntPtr embed, ulong* bits, uint types, ulong* local);
+        [DllImport("__Internal")] static extern void tide_embed_view_want(IntPtr embed, ulong* bits, uint types, ulong* local, ulong* prefabs, uint prefabCount);
         [DllImport("__Internal")] static extern byte tide_embed_view_again(IntPtr embed);
         [DllImport("__Internal")] static extern byte tide_embed_local_texture(IntPtr embed, uint type, uint offset, ulong birth, ulong lineage, uint image, uint width, uint height, uint filter, uint wrap);
         [DllImport("__Internal")] static extern byte tide_embed_local_object(IntPtr embed, uint type, uint offset, ulong birth, ulong lineage, uint item);
@@ -492,7 +494,8 @@ namespace Tide.Unity
             renderViewFn(embed, (float*)transform, (float*)projection, width, height, size);
         public byte* View(IntPtr embed, uint* size) => viewFn(embed, size);
         // What of the match the packet carries from here on: a bit for each of the schema's first `types` types
-        public void ViewWant(IntPtr embed, ulong* bits, uint types) => viewWantFn(embed, bits, types, bits != null ? bits + ((types + 63) >> 6) : null);
+        public void ViewWant(IntPtr embed, ulong* bits, uint types, uint prefabs) =>
+            viewWantFn(embed, bits, types, bits != null ? bits + ((types + 63) >> 6) : null, bits != null && prefabs > 0 ? bits + ((types + 63) >> 6) * 2 : null, prefabs);
         // The last frame's packet written again with what's wanted now, for View to give: 0 where it can't be
         public byte ViewAgain(IntPtr embed) => viewAgainFn(embed);
         public byte* Schema(IntPtr embed, uint* size) => schemaFn(embed, size);

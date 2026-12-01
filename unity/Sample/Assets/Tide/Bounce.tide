@@ -248,6 +248,68 @@ view Sparking(mut local Spark spark)
     if (spark.done) this.Destroy();
 }
 
+// This machine's local entities of Unity's scenes and prefabs, and of a prefab of Tide's (OutdoorTests): Outdoors'
+// `glade` has local code load Glade.unity's contents (its Lantern and Wick show through the scene's own GameObjects, as a
+// match scene's do), `lamp` Lamp.prefab (a Spark, authored with one of Unity's textures, which Sparking reads the size
+// of), and `torch` spawns Torch.tprefab's, which a view rule naming Torch shows
+component Flame { float size = 1; }
+
+local singleton Outdoors
+{
+    bool glade;
+    LocalEntity gladeRoot;
+    bool lamp;
+    LocalEntity lampRoot;
+    bool torch;
+    LocalEntity torchRoot;
+}
+
+view Outside(mut Outdoors outdoors)
+{
+    if (outdoors.glade && outdoors.gladeRoot == default) outdoors.gladeRoot = local Scene.Load(UnityEngine.SceneContents.Sample.Glade);
+    if (!outdoors.glade && outdoors.gladeRoot != default)
+    {
+        Scene.Unload(outdoors.gladeRoot);
+        outdoors.gladeRoot = default;
+    }
+    if (outdoors.lamp && outdoors.lampRoot == default) outdoors.lampRoot = local Scene.Load(UnityEngine.Prefabs.Sample.Lamp);
+    if (!outdoors.lamp && outdoors.lampRoot != default)
+    {
+        Scene.Unload(outdoors.lampRoot);
+        outdoors.lampRoot = default;
+    }
+    if (outdoors.torch && outdoors.torchRoot == default) outdoors.torchRoot = local Spawn(Torch);
+    if (!outdoors.torch && outdoors.torchRoot != default)
+    {
+        outdoors.torchRoot.Destroy();
+        outdoors.torchRoot = default;
+    }
+}
+
+// This machine's settings, which a designer sets in a scene with no code: Tide.Authoring.Tuning on a GameObject of
+// Bounce.unity (and another in Glade.unity, which is left out with a warning), written as the game starts
+// (SingletonTests); Tuned reads what it holds
+local singleton Tuning
+{
+    float speed = 2;
+    string greeting = "hi";
+    List<int> steps;
+    Color tint = Color(1, 1, 1);
+    Pin pin;
+    Texture badge;               // One of Unity's, from the inspector
+    int4 kept = int4(5, 6, 7, 8); // What Unity can't author, which the component's writes leave
+    int tuned;                   // What Tuned reads: the speed by ten, and how many steps
+    int2 badgeSize;
+    int keptSum;
+}
+
+view Tuned(mut Tuning tuning)
+{
+    tuning.tuned = int(tuning.speed * 10) + tuning.steps.count;
+    tuning.badgeSize = tuning.badge.size;
+    tuning.keptSum = tuning.kept.x + tuning.kept.w;
+}
+
 // A ball hitting the floor: C# hears it as local handlers do (TideRunner.On, OnVerified, the ball's TideEntity.On)
 event Bounced
 {

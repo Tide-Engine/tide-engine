@@ -13,8 +13,8 @@ namespace Balls
     // machine's player joined it (its own entity, steered right by a held D), a command called from plain C#
     // (TideCommands.Toss) tossed a ball the player's Thrower keeps, and Box3D's crate fell, its height kept in the .tide
     // file's Glow by a system of the game's C#, all read through the game's structs, and the ember of this machine's
-    // local world showed through a view rule's GameObject, found by its LocalEntity and written whole; then quits (1 if
-    // not).
+    // local world showed through a view rule's GameObject, found by its LocalEntity and written whole, and a local
+    // singleton's component (Tide.Authoring.Balls.Skin) wrote its singleton; then quits (1 if not).
     public sealed class CSharpSmoke : MonoBehaviour
     {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -98,14 +98,23 @@ namespace Balls
             var wrote = set && Mathf.Approximately(drawn, 0.25f) && seen == 2 && held && counted == 10;
             var glowed = ember != null && ember.Showing ? ember.Get<Ember>().glow : 0f;
             var local = ember != null && ember.Local && kindled && Mathf.Approximately(glowed, 6f);
+            // Skin's component, as a designer adds one: written whole as it comes ("component" 9, two words, no tags or
+            // ids, the score it keeps, as Unity can't author a map), Skinning's count shown back in it
+            var authored = new GameObject("Skin settings").AddComponent<Tide.Authoring.Balls.Skin>();
+            authored.title = "component";
+            authored.words = new List<string> { "x", "y" };
+            yield return null;
+            yield return null;
+            yield return null;
+            var component = authored.counted == 12 && runner != null && runner.Get<Skin>().title == "component";
             var ok = runner != null && runner.Running && moved && Mathf.Approximately(now.radius, 20f) && player != null && player.Mine &&
                      Mathf.Approximately(mine.radius, 16f) && Mathf.Approximately(mine.velocity.x, 250f) && tossed && dropped && told > 0 && wrote &&
-                     local;
+                     local && component;
             UnityEngine.Debug.Log($"Tide C# smoke: running {runner != null && runner.Running}, ball {now.position:F1} radius {now.radius} moved {moved}, " +
                                   $"player mine {player != null && player.Mine} radius {mine.radius} velocity {mine.velocity:F1}, tossed {thrower.tossed}, " +
                                   $"crate at {fell:F2} glow {glow:F2}, bounces heard verified {told}, written: shade drawn {drawn} texture seen {seen} " +
-                                  $"text and containers read back {held} counted {counted}, local entity shown {ember != null} written {kindled} glow {glowed}: " +
-                                  $"{(ok ? "PASS" : "FAIL")}");
+                                  $"text and containers read back {held} counted {counted}, local entity shown {ember != null} written {kindled} glow {glowed}, " +
+                                  $"singleton component counted {authored.counted}: {(ok ? "PASS" : "FAIL")}");
             Application.Quit(ok ? 0 : 1);
         }
 

@@ -12,8 +12,8 @@ using UnityEngine.TestTools;
 // GameObjects): Bounce.tide's Lighting lights a Spark as this machine starts, and a rule naming Spark shows it through
 // a GameObject of its own, placed by its Transform, with the runner's Tide.Authoring.Spark on it; Get reads it, Set
 // writes it whole (Sparking sees it the next frame, a Unity texture's size too), the Sparks singleton's LocalEntity finds
-// its GameObject, a command to it is refused, putting it out lets its GameObject go, and writes and reads make nothing
-// new.
+// its GameObject, a command to it is refused (its handle a TideLocalEntityId, which no lookup or command takes for a
+// match entity's), putting it out lets its GameObject go, and writes and reads make nothing new.
 public sealed class LocalTests
 {
     const string Bounce = "Assets/Sample/Bounce.unity";
@@ -120,6 +120,39 @@ public sealed class LocalTests
         LogAssert.Expect(LogType.Error, new Regex(@"shows a local entity, which is this machine's and not the match's, so the command ShowBonus wasn't sent"));
         Assert.IsFalse(runner.Send(new Tide.Authoring.ShowBonus { on = false }, Spark().gameObject));
         Assert.IsFalse(runner.Send(new Tide.Authoring.ShowBonus { on = false }, Spark().gameObject), "again, said once");
+        LogAssert.NoUnexpectedReceived();
+    }
+
+    // Its handle says it's the local world's (TideLocalEntityId), so nothing takes it for a match entity's: a lookup by
+    // the same two words as a match entity's finds none, a match entity's has no local handle, and a command sent to it by
+    // name, or called on its AsEntity() (none) from C#, is refused and said once
+    [UnityTest]
+    public IEnumerator ItsHandleIsTheLocalWorldsAndNoCommandTakesIt()
+    {
+        TideRunner runner = null;
+        yield return Start(r => runner = r);
+        TideEntity ball = null;
+        yield return Until(() => (ball = System.Array.Find(Object.FindObjectsByType<TideEntity>(), v => v.Showing && !v.Local && v.Has<Tide.Game.Ball>())) != null, 10f);
+        Assert.IsNotNull(ball, "a ball of the match's");
+        var spark = Spark();
+        var local = spark.Entity.LocalId;
+        Assert.IsFalse(local.IsNull);
+        Assert.IsTrue(spark.Entity.Id.IsNull, "no match entity's handle");
+        Assert.AreEqual(local, runner.LocalEntityOf(spark.gameObject));
+        Assert.AreSame(spark.gameObject, runner.GameObjectOf(local));
+        Assert.IsNull(runner.GameObjectOf(new TideEntityId { birth = local.birth, lineage = local.lineage }), "the same words as a match entity's: none");
+        Assert.IsTrue(ball.Entity.LocalId.IsNull, "a match entity has no local handle");
+        Assert.IsTrue(runner.LocalEntityOf(ball.gameObject).IsNull);
+        Assert.IsNull(runner.GameObjectOf(new TideLocalEntityId { birth = ball.Entity.Birth, lineage = ball.Entity.Lineage }));
+        Assert.AreSame(ball.gameObject, runner.GameObjectOf(ball.Entity.Id));
+        LogAssert.Expect(LogType.Error, new Regex(@"`Paint` was sent to a local entity \(LocalEntity\(.*\)\), which is this machine's and not the match's, so it wasn't sent"));
+        Assert.IsFalse(runner.SendCommand("Paint", local, new object[] { Color.red }));
+        Assert.IsFalse(runner.SendCommand("Paint", local, new object[] { Color.red }), "again, said once");
+        // Game C#'s way: its AsEntity() is none, and a command called on none is refused rather than sent to the match
+        Assert.AreEqual(default(Tide.Entity), spark.AsEntity());
+        LogAssert.Expect(LogType.Error, new Regex(@"`Paint` was called on no entity, so it wasn't sent"));
+        Tide.Commands.Submit("Paint", spark.AsEntity(), new object[] { Color.red });
+        Tide.Commands.Submit("Paint", spark.AsEntity(), new object[] { Color.red });
         LogAssert.NoUnexpectedReceived();
     }
 

@@ -203,6 +203,31 @@ namespace Tide.Unity
             return new TideMap { handle = handle };
         }
 
+        // ...or a set as Unity code authors it (a local singleton's component), in its order, a key it has twice once
+        public TideMap Set<C, L>(TideSet<C> items, Func<C, TideLocalWriter, L> conv) where L : unmanaged
+        {
+            if (items == null || items.Count == 0) return default;
+            var list = items.Items;
+            var count = 0;
+            for (var i = 0; i < list.Count; i++) count += list.IndexOf(list[i]) == i ? 1 : 0;
+            var keys = (count * sizeof(L) + 7) & ~7;
+            var handle = Reserve(8 + keys, out var at);
+            *(uint*)(held + at) = (uint)count;
+            var n = 0;
+            for (var i = 0; i < list.Count; i++)
+            {
+                if (list.IndexOf(list[i]) != i) continue;
+                var e = conv(list[i], this);
+                *(L*)(held + at + 8 + n++ * sizeof(L)) = e;
+            }
+            return new TideMap { handle = handle };
+        }
+
+        // An entity field's handle: the match entity a GameObject shows this frame (none for null, or one that shows none
+        // or a local entity), or this machine's local entity one shows (LocalEntity: none for a match entity's)
+        public TideEntityId Entity(GameObject shown) => runner != null ? runner.EntityOf(shown) : default;
+        public TideLocalEntityId LocalEntity(GameObject shown) => runner != null ? runner.LocalEntityOf(shown) : default;
+
         // A map: its count, 0, its keys (to 8 bytes), then its values, in the order C# goes through them (the order they
         // were added in, for a Dictionary nothing was taken out of)
         public TideMap Map<CK, CV, LK, LV>(Dictionary<CK, CV> items, Func<CK, TideLocalWriter, LK> key, Func<CV, TideLocalWriter, LV> value)

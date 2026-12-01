@@ -18,8 +18,9 @@ namespace Tide.Authoring
         public string label = "spark";
         public global::System.Collections.Generic.List<int> beats = new global::System.Collections.Generic.List<int>();
         /// <summary>One of Unity's, which a script hands over by Set: a component only local entities can have</summary>
-        [global::UnityEngine.Tooltip("Texture, as Tide code writes a value of it: empty for its default")]
-        public string image = "";
+        [global::UnityEngine.Tooltip("One of Unity's textures, which Tide's views draw: this machine's, never the match's")]
+        public global::UnityEngine.Texture image;
+        [global::System.NonSerialized] global::UnityEngine.Texture tideGiven_image;
         /// <summary>What Sparking reads of label and beats</summary>
         public int copied = 0;
         public global::UnityEngine.Vector2Int imageSize = new global::UnityEngine.Vector2Int(0, 0);
@@ -37,6 +38,11 @@ namespace Tide.Authoring
             copied = v.copied;
             imageSize = v.imageSize;
             done = v.done;
+        }
+
+        protected override void WriteAssets(global::Tide.Unity.TideAssets assets)
+        {
+            assets.Texture(24u, image, ref tideGiven_image);
         }
 
         // Tide's component Spark, as the game's C lays it out

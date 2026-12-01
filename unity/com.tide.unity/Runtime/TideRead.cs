@@ -275,6 +275,8 @@ namespace Tide.Unity
 
         public int Count => items.Count;
 
+        internal List<T> Items => items; // In its order, as authored (what a local write takes)
+
         public bool Contains(T item)
         {
             lookup ??= new HashSet<T>(items);

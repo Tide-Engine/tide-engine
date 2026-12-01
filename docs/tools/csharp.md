@@ -139,7 +139,21 @@ entity.Set(ball);
 runner.Set(new Skin { face = myTexture2D }); // [Local] public struct Skin : ISingleton { public Texture face; }
 ```
 
-An entity of this machine's local world, made with `Local.Spawn(...)`, shows through a GameObject too: a view rule of the runner's that names one of its components (`Balls.Ember`) shows it as it shows a match entity, and `entity.Local` says it's one. All of it is this machine's, so `entity.Set(value)` writes its component whole. A `LocalEntity` field finds the GameObject showing it, `runner.GameObjectOf(runner.Get<Hearth>().ember)`, and `entity.AsLocalEntity()` gives it back. A command goes to the match or to a match entity, never to a local one.
+An entity of this machine's local world, made with `Local.Spawn(...)`, shows through a GameObject too: a view rule of the runner's that names one of its components (`Balls.Ember`), or the prefab it's the root of, shows it as it shows a match entity, and `entity.Local` says it's one. A Unity prefab or a scene's contents loaded by local code shows through its own GameObjects, as the match's do. All of it is this machine's, so `entity.Set(value)` writes its component whole, and the textures and other Unity objects its components have in the inspector are handed to it. A `LocalEntity` field finds the GameObject showing it, `runner.GameObjectOf(runner.Get<Hearth>().ember)`, and `entity.AsLocalEntity()` gives it back. A command goes to the match or to a match entity, never to a local one: a local entity's `AsEntity()` is none, and a command called on none is refused, saying so in the Console.
+
+Each `[Local]` singleton also has a component, which a designer adds to any GameObject of a scene (Add Component > Tide) and sets with no code. Its values are the singleton's from the game's start, and again as a scene holding one loads; in Play it shows the singleton's values, and an edit in the Inspector writes them again:
+
+```csharp
+[Local]
+public struct Settings : ISingleton
+{
+    [Default(1f)] public float volume;
+    public Texture logo;
+}
+// In the first scene: a GameObject with Tide.Authoring.Settings, volume 0.5 and a logo set in the Inspector
+```
+
+A field Unity can't author, and a `Texture` or GameObject left empty, stays as the singleton has it. With two of them, the active scene's is written, and the Console names the other.
 
 The match is everyone's, so its fields change through a command alone: a value one of whose match fields isn't what the match has is refused whole, its local fields too, and `Set` returns false. The Console says which field and to write a `[Command]` instead, once a field each time you press Play, so a script that repeats it every frame doesn't fill the Console (every refused call still returns false). Read the value with `Get`, change its local fields and `Set` it, and its match fields are the match's. What you write is seen by Tide's views from the next frame, as this frame's views ran before your `Update`, and by `Get` at once. A local singleton is yours in a match or not: `runner.Get` and `runner.Set` take it before a match starts and after one ends.
 

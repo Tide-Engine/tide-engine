@@ -241,6 +241,20 @@ namespace Tide.Authoring
             return v;
         }
 
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(int*)(into + 0) = tick;
+            *(float*)(into + 4) = alpha;
+            *(bool*)(into + 8) = valid;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
+            return v;
+        }
+
         // Tide's struct ViewTime, as the game's C lays it out
         [global::Tide.Unity.TideType("ViewTime")]
         [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 12)]
@@ -280,6 +294,20 @@ namespace Tide.Authoring
             return v;
         }
 
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(global::UnityEngine.Vector2*)(into + 0) = position;
+            *(global::UnityEngine.Vector2*)(into + 8) = uv;
+            *(global::UnityEngine.Color*)(into + 16) = color;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
+            return v;
+        }
+
         // Tide's struct Vertex, as the game's C lays it out
         [global::Tide.Unity.TideType("Vertex")]
         [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 32)]
@@ -316,6 +344,20 @@ namespace Tide.Authoring
             v.position = position;
             v.uv = uv;
             v.color = color;
+            return v;
+        }
+
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(global::UnityEngine.Vector3*)(into + 0) = position;
+            *(global::UnityEngine.Vector2*)(into + 12) = uv;
+            *(global::UnityEngine.Color*)(into + 20) = color;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
             return v;
         }
 
@@ -376,6 +418,27 @@ namespace Tide.Authoring
             v.outline = outline;
             v.outlineColor = outlineColor;
             v.soft = soft;
+            return v;
+        }
+
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(global::UnityEngine.Vector2*)(into + 0) = center;
+            *(global::UnityEngine.Vector2*)(into + 8) = size;
+            *(float*)(into + 16) = rotation;
+            *(float*)(into + 20) = radius;
+            *(bool*)(into + 24) = ellipse;
+            *(global::UnityEngine.Color*)(into + 28) = color;
+            *(global::UnityEngine.Color*)(into + 44) = color2;
+            *(float*)(into + 60) = outline;
+            *(global::UnityEngine.Color*)(into + 64) = outlineColor;
+            *(float*)(into + 80) = soft;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
             return v;
         }
 
@@ -470,6 +533,35 @@ namespace Tide.Authoring
             return v;
         }
 
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(global::UnityEngine.Color*)(into + 0) = text;
+            *(global::UnityEngine.Color*)(into + 16) = panel;
+            *(global::UnityEngine.Color*)(into + 32) = control;
+            *(global::UnityEngine.Color*)(into + 48) = hot;
+            *(global::UnityEngine.Color*)(into + 64) = pressed;
+            *(global::UnityEngine.Color*)(into + 80) = field;
+            *(global::UnityEngine.Color*)(into + 96) = fieldHot;
+            *(global::UnityEngine.Color*)(into + 112) = accent;
+            *(float*)(into + 128) = radius;
+            *(global::UnityEngine.Color*)(into + 132) = border;
+            *(float*)(into + 148) = borderWidth;
+            *(float*)(into + 152) = shading;
+            *(global::UnityEngine.Color*)(into + 156) = shadow;
+            *(float*)(into + 172) = shadowSize;
+            *(float*)(into + 176) = transition;
+            *(float*)(into + 180) = textSize;
+            *(float*)(into + 184) = padding;
+            *(float*)(into + 188) = spacing;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
+            return v;
+        }
+
         // Tide's struct GUITheme, as the game's C lays it out
         [global::Tide.Unity.TideType("GUITheme")]
         [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 200)]
@@ -549,6 +641,28 @@ namespace Tide.Authoring
             return v;
         }
 
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(bool*)(into + 0) = hovered;
+            *(bool*)(into + 1) = pressed;
+            *(bool*)(into + 2) = focused;
+            *(bool*)(into + 3) = clicked;
+            *(bool*)(into + 4) = down;
+            *(bool*)(into + 5) = up;
+            *(bool*)(into + 6) = cancelled;
+            *(global::UnityEngine.Vector2*)(into + 8) = position;
+            *(float*)(into + 16) = hover;
+            *(float*)(into + 20) = press;
+            *(float*)(into + 24) = focus;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
+            return v;
+        }
+
         // Tide's struct GUIControl, as the game's C lays it out
         [global::Tide.Unity.TideType("GUIControl")]
         [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 28)]
@@ -599,6 +713,19 @@ namespace Tide.Authoring.Box3D
             return v;
         }
 
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(long*)(into + 0) = category;
+            *(long*)(into + 8) = mask;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
+            return v;
+        }
+
         // Tide's struct Box3D.QueryFilter, as the game's C lays it out
         [global::Tide.Unity.TideType("Box3D.QueryFilter")]
         [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 16)]
@@ -643,6 +770,22 @@ namespace Tide.Authoring.Box3D
             v.point = point;
             v.normal = normal;
             v.fraction = fraction;
+            return v;
+        }
+
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            if (entity != null) *(global::Tide.Unity.TideEntityId*)(into + 0) = writer.Entity(entity);
+            if (part != null) *(global::Tide.Unity.TideEntityId*)(into + 16) = writer.Entity(part);
+            *(global::UnityEngine.Vector3*)(into + 32) = point;
+            *(global::UnityEngine.Vector3*)(into + 44) = normal;
+            *(float*)(into + 56) = fraction;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
             return v;
         }
 
@@ -696,6 +839,22 @@ namespace Tide.Authoring.Box3D
             return v;
         }
 
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            if (owner != null) *(global::Tide.Unity.TideEntityId*)(into + 0) = writer.Entity(owner);
+            *(long*)(into + 16) = body;
+            *(long*)(into + 24) = shape;
+            *(global::Tide.Unity.TideList*)(into + 32) = writer.List(source);
+            *(int*)(into + 40) = kind;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
+            return v;
+        }
+
         // Tide's struct Box3D.ShapeRecord, as the game's C lays it out
         [global::Tide.Unity.TideType("Box3D.ShapeRecord")]
         [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 48)]
@@ -746,6 +905,23 @@ namespace Tide.Authoring.Box3D
             v.mesh = mesh;
             v.hull = hull;
             v.heightField = heightField;
+            return v;
+        }
+
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(int*)(into + 0) = box;
+            *(int*)(into + 4) = sphere;
+            *(int*)(into + 8) = capsule;
+            *(int*)(into + 12) = mesh;
+            *(int*)(into + 16) = hull;
+            *(int*)(into + 20) = heightField;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
             return v;
         }
 
@@ -803,6 +979,23 @@ namespace Tide.Authoring.Box3D
             return v;
         }
 
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            if (owner != null) *(global::Tide.Unity.TideEntityId*)(into + 0) = writer.Entity(owner);
+            *(long*)(into + 16) = body;
+            *(long*)(into + 24) = before;
+            *(long*)(into + 32) = after;
+            *(int*)(into + 40) = kind;
+            *(bool*)(into + 44) = sensor;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
+            return v;
+        }
+
         // Tide's struct Box3D.ShapeChange, as the game's C lays it out
         [global::Tide.Unity.TideType("Box3D.ShapeChange")]
         [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 48)]
@@ -852,6 +1045,22 @@ namespace Tide.Authoring.Box3D
             v.shapeA = shapeA;
             v.shapeB = shapeB;
             v.began = began;
+            return v;
+        }
+
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(long*)(into + 0) = a;
+            *(long*)(into + 8) = b;
+            *(long*)(into + 16) = shapeA;
+            *(long*)(into + 24) = shapeB;
+            *(bool*)(into + 32) = began;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
             return v;
         }
 
@@ -905,6 +1114,22 @@ namespace Tide.Authoring.Box3D
             return v;
         }
 
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(long*)(into + 0) = a;
+            *(long*)(into + 8) = b;
+            *(global::UnityEngine.Vector3*)(into + 16) = point;
+            *(global::UnityEngine.Vector3*)(into + 28) = normal;
+            *(float*)(into + 40) = speed;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
+            return v;
+        }
+
         // Tide's struct Box3D.Strike, as the game's C lays it out
         [global::Tide.Unity.TideType("Box3D.Strike")]
         [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 48)]
@@ -952,6 +1177,22 @@ namespace Tide.Authoring.Box3D
             v.point = point;
             v.normal = normal;
             v.fraction = fraction;
+            return v;
+        }
+
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(long*)(into + 0) = body;
+            *(long*)(into + 8) = shape;
+            *(global::UnityEngine.Vector3*)(into + 16) = point;
+            *(global::UnityEngine.Vector3*)(into + 28) = normal;
+            *(float*)(into + 40) = fraction;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
             return v;
         }
 
@@ -1003,6 +1244,21 @@ namespace Tide.Authoring.Box3D
             return v;
         }
 
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(long*)(into + 0) = box;
+            *(long*)(into + 8) = sphere;
+            *(long*)(into + 16) = capsule;
+            *(long*)(into + 24) = hull;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
+            return v;
+        }
+
         // Tide's struct Box3D.Sensors, as the game's C lays it out
         [global::Tide.Unity.TideType("Box3D.Sensors")]
         [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 32)]
@@ -1041,6 +1297,19 @@ namespace Tide.Authoring.Box3D
             var v = new Value();
             v.body = body;
             v.tick = tick;
+            return v;
+        }
+
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(long*)(into + 0) = body;
+            *(int*)(into + 8) = tick;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
             return v;
         }
 
@@ -1086,6 +1355,20 @@ namespace Tide.Authoring.Box3D
             return v;
         }
 
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            if (of != null) *(global::Tide.Unity.TideEntityId*)(into + 0) = writer.Entity(of);
+            *(long*)(into + 16) = body;
+            *(int*)(into + 24) = tick;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
+            return v;
+        }
+
         // Tide's struct Box3D.CopyPart, as the game's C lays it out
         [global::Tide.Unity.TideType("Box3D.CopyPart")]
         [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 32)]
@@ -1123,6 +1406,19 @@ namespace Tide.Authoring.Box3D
             var v = new Value();
             v.lo = lo;
             v.hi = hi;
+            return v;
+        }
+
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(global::UnityEngine.Vector3*)(into + 0) = lo;
+            *(global::UnityEngine.Vector3*)(into + 12) = hi;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
             return v;
         }
 
@@ -1201,6 +1497,31 @@ namespace Tide.Authoring.Box3D
             return v;
         }
 
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(long*)(into + 0) = body;
+            *(long*)(into + 8) = shape;
+            if (entity != null) *(global::Tide.Unity.TideEntityId*)(into + 16) = writer.Entity(entity);
+            if (part != null) *(global::Tide.Unity.TideEntityId*)(into + 32) = writer.Entity(part);
+            *(int*)(into + 48) = snaps;
+            *(global::UnityEngine.Vector3*)(into + 52) = position;
+            *(global::UnityEngine.Quaternion*)(into + 64) = rotation;
+            writer.Array<global::UnityEngine.Vector3, global::UnityEngine.Vector3>(points, (into + 80), 8, (e0, w0) => e0);
+            *(int*)(into + 176) = count;
+            *(float*)(into + 180) = radius;
+            *(bool*)(into + 184) = sensor;
+            *(int*)(into + 188) = geometry;
+            *(long*)(into + 192) = category;
+            *(long*)(into + 200) = mask;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
+            return v;
+        }
+
         // Tide's struct Box3D.Collider, as the game's C lays it out
         [global::Tide.Unity.TideType("Box3D.Collider")]
         [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 208)]
@@ -1255,6 +1576,21 @@ namespace Tide.Authoring.Box3D
             return v;
         }
 
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            writer.Array<global::UnityEngine.Vector3, global::UnityEngine.Vector3>(points, (into + 0), 128, (e0, w0) => e0);
+            writer.Array<global::UnityEngine.Vector4, global::UnityEngine.Vector4>(planes, (into + 1536), 128, (e0, w0) => e0);
+            *(int*)(into + 3584) = count;
+            *(int*)(into + 3588) = faces;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
+            return v;
+        }
+
         // Tide's struct Box3D.HullGeometry, as the game's C lays it out
         [global::Tide.Unity.TideType("Box3D.HullGeometry")]
         [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 3592)]
@@ -1293,6 +1629,20 @@ namespace Tide.Authoring.Box3D
         {
             var v = new Value();
             v.tick = tick;
+            return v;
+        }
+
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(int*)(into + 0) = tick;
+            *(global::Tide.Unity.TideList*)(into + 8) = writer.List<global::Tide.Authoring.Box3D.Collider, global::Tide.Authoring.Box3D.Collider.Value>(colliders, (e0, w0) => e0.PutLocal(w0));
+            *(global::Tide.Unity.TideList*)(into + 16) = writer.List<global::Tide.Authoring.Box3D.HullGeometry, global::Tide.Authoring.Box3D.HullGeometry.Value>(hulls, (e0, w0) => e0.PutLocal(w0));
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
             return v;
         }
 
@@ -1335,6 +1685,20 @@ namespace Tide.Authoring.Box3D
             v.min = min;
             v.max = max;
             v.valid = valid;
+            return v;
+        }
+
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(global::UnityEngine.Vector3*)(into + 0) = min;
+            *(global::UnityEngine.Vector3*)(into + 12) = max;
+            *(bool*)(into + 24) = valid;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
             return v;
         }
 
@@ -1383,6 +1747,21 @@ namespace Tide.Authoring.Box3D
             return v;
         }
 
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(global::UnityEngine.Vector3*)(into + 0) = min;
+            *(global::UnityEngine.Vector3*)(into + 12) = max;
+            *(int*)(into + 24) = collider;
+            *(int*)(into + 28) = next;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
+            return v;
+        }
+
         // Tide's struct Box3D.SceneNode, as the game's C lays it out
         [global::Tide.Unity.TideType("Box3D.SceneNode")]
         [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 32)]
@@ -1421,6 +1800,20 @@ namespace Tide.Authoring.Box3D
         public Value Pack(global::Tide.Unity.TideCommandWriter writer)
         {
             var v = new Value();
+            return v;
+        }
+
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(global::Tide.Unity.TideList*)(into + 0) = writer.List<global::Tide.Authoring.Box3D.Collider, global::Tide.Authoring.Box3D.Collider.Value>(colliders, (e0, w0) => e0.PutLocal(w0));
+            *(global::Tide.Unity.TideList*)(into + 8) = writer.List<global::Tide.Authoring.Box3D.SceneNode, global::Tide.Authoring.Box3D.SceneNode.Value>(nodes, (e0, w0) => e0.PutLocal(w0));
+            *(global::Tide.Unity.TideList*)(into + 16) = writer.List<global::Tide.Authoring.Box3D.HullGeometry, global::Tide.Authoring.Box3D.HullGeometry.Value>(hulls, (e0, w0) => e0.PutLocal(w0));
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
             return v;
         }
 
@@ -1473,6 +1866,19 @@ namespace Tide.Authoring.Box3D
             return v;
         }
 
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(long*)(into + 0) = shape;
+            hit.PutLocal((into + 8), writer);
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
+            return v;
+        }
+
         // Tide's struct Box3D.SceneHit, as the game's C lays it out
         [global::Tide.Unity.TideType("Box3D.SceneHit")]
         [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 72)]
@@ -1511,6 +1917,20 @@ namespace Tide.Authoring.Box3D
             v.bounds = bounds.Pack(writer);
             v.collider = collider;
             v.key = key;
+            return v;
+        }
+
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            bounds.PutLocal((into + 0), writer);
+            *(int*)(into + 28) = collider;
+            *(float*)(into + 32) = key;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
             return v;
         }
 
@@ -1553,6 +1973,19 @@ namespace Tide.Authoring.Box3D
             return v;
         }
 
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(int*)(into + 0) = first;
+            *(int*)(into + 4) = count;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
+            return v;
+        }
+
         // Tide's struct Box3D.SceneBranch, as the game's C lays it out
         [global::Tide.Unity.TideType("Box3D.SceneBranch")]
         [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 8)]
@@ -1585,6 +2018,19 @@ namespace Tide.Authoring.Balls
             var v = new Value();
             v.name = writer.Text(name);
             v.at = at;
+            return v;
+        }
+
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(global::Tide.Unity.TideText*)(into + 0) = writer.Text(name);
+            *(int*)(into + 8) = at;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
             return v;
         }
 
@@ -1731,6 +2177,22 @@ namespace Tide.Authoring
             return v;
         }
 
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(global::Tide.Game.SessionState*)(into + 0) = state;
+            *(uint*)(into + 4) = player;
+            *(int*)(into + 8) = ping;
+            *(bool*)(into + 12) = server;
+            *(bool*)(into + 13) = open;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
+            return v;
+        }
+
         // Tide's struct Session, as the game's C lays it out
         [global::Tide.Unity.TideType("Session")]
         [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 16)]
@@ -1866,94 +2328,6 @@ namespace Tide.Authoring.UnityEngine
 }
 namespace Tide.Authoring.Balls
 {
-    // Tide's struct Balls.Skin, as Unity code has it
-    [global::System.Serializable]
-    public unsafe partial struct Skin
-    {
-        public global::UnityEngine.Vector2Int seen;
-        public string title;
-        public global::System.Collections.Generic.List<string> words;
-        public global::System.Collections.Generic.List<global::Tide.Authoring.Balls.Tag> tags;
-        [global::System.NonSerialized] public global::System.Collections.Generic.Dictionary<string, int> scores;
-        public global::Tide.Unity.TideSet<int> ids;
-        public int counted;
-
-        public static Skin From(Value v, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, Skin had = default)
-        {
-            var s = had;
-            s.seen = v.seen;
-            s.title = v.title.Read(packet, s.title);
-            s.words = global::Tide.Unity.TideRead.Texts(packet, v.words.handle, s.words);
-            s.tags = global::Tide.Unity.TideRead.List<global::Tide.Authoring.Balls.Tag.Value, global::Tide.Authoring.Balls.Tag>(packet, runner, v.tags.handle, (e0, p0, r0) => global::Tide.Authoring.Balls.Tag.From(e0, p0, r0), s.tags);
-            s.scores = global::Tide.Unity.TideRead.Map<global::Tide.Unity.TideText, int, string, int>(packet, runner, v.scores.handle, (k0, p0, r0) => k0.Read(p0), (e0, p0, r0) => e0, s.scores);
-            s.ids = global::Tide.Unity.TideRead.Set<int, int>(packet, runner, v.ids.handle, (e0, p0, r0) => e0, s.ids);
-            s.counted = v.counted;
-            return s;
-        }
-
-        public Value Pack(global::Tide.Unity.TideCommandWriter writer)
-        {
-            var v = new Value();
-            v.seen = seen;
-            v.title = writer.Text(title);
-            v.counted = counted;
-            return v;
-        }
-
-        // Tide's struct Balls.Skin, as the game's C lays it out
-        [global::Tide.Unity.TideType("Balls.Skin")]
-        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 160)]
-        public unsafe partial struct Value
-        {
-            [global::System.Runtime.InteropServices.FieldOffset(0)] public fixed byte face[48]; // Texture: its bytes
-            [global::System.Runtime.InteropServices.FieldOffset(48)] public global::UnityEngine.Vector2Int seen;
-            [global::System.Runtime.InteropServices.FieldOffset(56)] public global::Tide.Unity.TideText title;
-            [global::System.Runtime.InteropServices.FieldOffset(64)] public global::Tide.Unity.TideList words;
-            [global::System.Runtime.InteropServices.FieldOffset(72)] public global::Tide.Unity.TideList tags;
-            [global::System.Runtime.InteropServices.FieldOffset(80)] public global::Tide.Unity.TideMap scores;
-            [global::System.Runtime.InteropServices.FieldOffset(112)] public global::Tide.Unity.TideMap ids;
-            [global::System.Runtime.InteropServices.FieldOffset(144)] public fixed byte shape[8]; // UnityEngine.Mesh: its bytes
-            [global::System.Runtime.InteropServices.FieldOffset(152)] public int counted;
-        }
-    }
-}
-namespace Tide.Authoring.Balls
-{
-    // Tide's struct Balls.Hearth, as Unity code has it
-    [global::System.Serializable]
-    public unsafe partial struct Hearth
-    {
-        public global::UnityEngine.GameObject ember;
-        public bool lit;
-
-        public static Hearth From(Value v, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner, Hearth had = default)
-        {
-            var s = had;
-            s.ember = runner.GameObjectOf(v.ember);
-            s.lit = v.lit;
-            return s;
-        }
-
-        public Value Pack(global::Tide.Unity.TideCommandWriter writer)
-        {
-            var v = new Value();
-            v.ember = writer.Entity(ember);
-            v.lit = lit;
-            return v;
-        }
-
-        // Tide's struct Balls.Hearth, as the game's C lays it out
-        [global::Tide.Unity.TideType("Balls.Hearth")]
-        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 24)]
-        public unsafe partial struct Value
-        {
-            [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Tide.Unity.TideEntityId ember;
-            [global::System.Runtime.InteropServices.FieldOffset(16)] public bool lit;
-        }
-    }
-}
-namespace Tide.Authoring.Balls
-{
     // Tide's singleton Balls.Bounces, as Tide's views see it this frame: TideRunner.Get (TideSingleton)
     public sealed partial class Bounces : global::Tide.Unity.TideSingleton
     {
@@ -2052,6 +2426,18 @@ namespace Tide.Authoring.Balls
         {
             var v = new Value();
             v.move = move;
+            return v;
+        }
+
+        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)
+        {
+            *(global::UnityEngine.Vector2*)(into + 0) = move;
+        }
+
+        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)
+        {
+            var v = new Value();
+            PutLocal((byte*)&v, writer);
             return v;
         }
 

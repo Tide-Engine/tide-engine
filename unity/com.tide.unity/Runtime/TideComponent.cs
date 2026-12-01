@@ -37,6 +37,7 @@ namespace Tide.Unity
         internal int LiveFrame = -1; // The runner's frame that last wrote it: one the entity lost isn't
         internal int AssetsRun = -1; // The runner's game its assets were handed to (TideRunner.Live)...
         internal TideEntityId AssetsOf; // ...and for which entity
+        internal bool AssetsLocal;      // ...of which world
         internal TideEntity Beside;  // The TideEntity that keeps it among its GameObject's Tide components, once it does
 
         // What GameObjects say of each generated component, counted as Unity wakes, enables, disables and destroys
@@ -310,6 +311,12 @@ namespace Tide.Unity
         public TideEntityId Entity(GameObject shown)
         {
             return runner != null ? runner.EntityOf(shown) : default;
+        }
+
+        // ...and a LocalEntity field's: the local entity a GameObject shows, none for one that shows a match entity
+        public TideLocalEntityId LocalEntity(GameObject shown)
+        {
+            return runner != null ? runner.LocalEntityOf(shown) : default;
         }
 
         public void Value<T>(T v) where T : unmanaged

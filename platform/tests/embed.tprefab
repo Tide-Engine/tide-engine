@@ -1,0 +1,12 @@
+// A prefab local code loads and spawns (embed.tide's Lamps): the other program shows its root by the prefab's name
+// (tide_embed_view_want's `prefabs`), as a Unity view rule naming it does (embed_local_prefabs_are_shown_by_name)
+prefab Lamp
+{
+    Transform { localPosition = float3(1, 2, 3) };
+    Flame { level = 4 };
+    entity Wick
+    {
+        Transform;
+        Flame { level = 1 };
+    }
+}

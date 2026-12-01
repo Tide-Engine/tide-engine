@@ -57,6 +57,9 @@ static uint64_t wanted_hash;
 // ...and which of this machine's local entities it shows (tide_embed_view_want's `local`), by the same types
 static uint64_t shown_local_bits[WANTED_WORDS];
 static bool shown_local_said;
+// ...and those that are a local prefab's root, by the prefab's number (tide_embed_view_want's `prefabs`)
+static uint64_t shown_prefab_bits[WANTED_WORDS];
+static uint32_t shown_prefab_count;
 // Whether the last packet was written of time travel's local state (travel.local) rather than the game's own: the
 // local entities it carries are that state's, whose writes go there alone
 static bool packet_of_travel;
@@ -399,6 +402,7 @@ void tide_embed_destroy(tide_embed *e)
     memset(&travel, 0, sizeof travel);
     wanted_types = 0u; // The next game's types are its own
     shown_local_said = false;
+    shown_prefab_count = 0u;
     last_view = VIEW_NONE;
     packet_of_travel = false;
     tide_platform_audio_forget(); // The clips its voices play go with the game
@@ -448,6 +452,8 @@ static void packet_wanted(const bool again)
     packet.wanted_types = said ? wanted_types : 0u;
     packet.shown_local = said && shown_local_said ? shown_local_bits : NULL;
     packet.shown_local_types = said && shown_local_said ? wanted_types : 0u;
+    packet.shown_local_prefabs = said && shown_prefab_count ? shown_prefab_bits : NULL;
+    packet.shown_local_prefab_count = said ? shown_prefab_count : 0u;
     packet.again = again;
 }
 
@@ -1068,12 +1074,14 @@ const uint8_t *tide_embed_view(const tide_embed *e, uint32_t *size)
     return packet.bytes;
 }
 
-void tide_embed_view_want(tide_embed *e, const uint64_t *bits, uint32_t types, const uint64_t *local)
+void tide_embed_view_want(tide_embed *e, const uint64_t *bits, uint32_t types, const uint64_t *local, const uint64_t *prefabs,
+                          uint32_t prefab_count)
 {
     if (e != &the_embed || !running) return;
     if (!bits || !types || !tide_run_game) {
         wanted_types = 0u;
         shown_local_said = false;
+        shown_prefab_count = 0u;
         return;
     }
     if (types > WANTED_WORDS * 64u) types = WANTED_WORDS * 64u; // The rest are read, as any type past them is
@@ -1083,6 +1091,11 @@ void tide_embed_view_want(tide_embed *e, const uint64_t *bits, uint32_t types, c
     // Local entities: none past the types said, as none before the first call
     shown_local_said = local != NULL;
     if (local) memcpy(shown_local_bits, local, (size_t)((types + 63u) / 64u) * sizeof *local);
+    // ...and by their prefab: none past the prefabs said
+    if (!prefabs) prefab_count = 0u;
+    if (prefab_count > WANTED_WORDS * 64u) prefab_count = WANTED_WORDS * 64u;
+    shown_prefab_count = prefab_count;
+    if (prefab_count) memcpy(shown_prefab_bits, prefabs, (size_t)((prefab_count + 63u) / 64u) * sizeof *prefabs);
 }
 
 bool tide_embed_view_again(tide_embed *e)

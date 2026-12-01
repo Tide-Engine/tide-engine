@@ -1,8 +1,9 @@
-{"hash": "15BD2FB4740855E4", "components": [
+{"hash": "EADD1468DAC3A148", "components": [
   {"name": "Owner", "guid": "078ba7e30478d198e2856fdcd6e936f9", "fields": [{"name": "player", "key": "player", "shape": 0}]},
   {"name": "Spinner", "guid": "c1a5056ab9f7b0462fd22449bd7fbbd1", "fields": [{"name": "speed", "key": "speed", "shape": 1}, {"name": "badge", "key": "badge", "shape": 2}, {"name": "steps", "key": "steps", "shape": 3}]},
   {"name": "Ball", "guid": "ce03b43f744b7347571b2cbb98249f29", "fields": [{"name": "velocity", "key": "velocity", "shape": 4}, {"name": "color", "key": "color", "shape": 5}, {"name": "seat", "key": "seat", "shape": 6}, {"name": "bounces", "key": "bounces", "shape": 6}, {"name": "trail", "key": "trail", "shape": 7}]},
-  {"name": "Spark", "guid": "79bb81f561133761ee7fa78eec14861e", "fields": [{"name": "heat", "key": "heat", "shape": 1}, {"name": "label", "key": "label", "shape": 8}, {"name": "beats", "key": "beats", "shape": 9}, {"name": "image", "key": "image", "shape": 10}, {"name": "copied", "key": "copied", "shape": 6}, {"name": "imageSize", "key": "imageSize", "shape": 11}, {"name": "done", "key": "done", "shape": 12}]}
+  {"name": "Spark", "guid": "79bb81f561133761ee7fa78eec14861e", "fields": [{"name": "heat", "key": "heat", "shape": 1}, {"name": "label", "key": "label", "shape": 8}, {"name": "beats", "key": "beats", "shape": 9}, {"name": "copied", "key": "copied", "shape": 6}, {"name": "imageSize", "key": "imageSize", "shape": 10}, {"name": "done", "key": "done", "shape": 11}]},
+  {"name": "Flame", "guid": "a7b8aeb4835f6d4916a7991f8ca6fca7", "fields": [{"name": "size", "key": "size", "shape": 1}]}
 ], "shapes": [
   {"form": "number", "type": "PlayerID"},
   {"form": "number", "type": "float"},
@@ -14,7 +15,6 @@
   {"form": "struct", "type": "Trail", "fields": [{"name": "length", "key": "length", "shape": 1}, {"name": "tint", "key": "tint", "shape": 5}]},
   {"form": "string", "type": "string"},
   {"form": "list", "type": "List<int>", "element": 6},
-  {"form": "literal", "type": "Texture"},
   {"form": "int2", "type": "int2"},
   {"form": "bool", "type": "bool"}
 ], "enums": [

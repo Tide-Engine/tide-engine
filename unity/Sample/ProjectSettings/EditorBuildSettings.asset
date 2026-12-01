@@ -11,4 +11,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Sample/Bonus.unity
     guid: 1fc9ad18d4875a543abaa6cced41a231
+  - enabled: 1
+    path: Assets/Sample/Glade.unity
+    guid: b23ad79ddc9b15b40890d4ac1a7e5a65
   m_configObjects: {}

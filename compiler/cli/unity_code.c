@@ -420,6 +420,13 @@ static bool unity_object(const struct ctype *t)
     return strncmp(t->tide, "UnityEngine.", 12) == 0;
 }
 
+// Whether entity `t` is the local world's (a LocalEntity), whose handles are a namespace of their own: the runtime's
+// TideLocalEntityId, never taken for a match entity's TideEntityId
+static bool local_entity(const struct ctype *t)
+{
+    return t->kind == CK_ENTITY && strcmp(t->tide, "LocalEntity") == 0;
+}
+
 static ctype *new_ctype(game *g, const ckind kind, const char *tide, const size_t n)
 {
     ctype *t = calloc(1, sizeof *t);
@@ -568,7 +575,7 @@ static char *layout_cs(const game *g, const ctype *t)
     switch (t->kind) {
     case CK_PRIM: return copy(prims[t->prim].cs);
     case CK_STRING: return copy("global::Tide.Unity.TideText");
-    case CK_ENTITY: return copy("global::Tide.Unity.TideEntityId");
+    case CK_ENTITY: return copy(local_entity(t) ? "global::Tide.Unity.TideLocalEntityId" : "global::Tide.Unity.TideEntityId");
     case CK_ENUM: return copy(g->enums[t->ref].full);
     case CK_STRUCT: return full_name(&g->types[t->ref]);
     case CK_LIST: return copy("global::Tide.Unity.TideList");
@@ -588,7 +595,9 @@ static char *live_cs(const game *g, const ctype *t, const bool key)
     switch (t->kind) {
     case CK_PRIM: return copy(prims[t->prim].cs);
     case CK_STRING: return copy("string");
-    case CK_ENTITY: return copy(key ? "global::Tide.Unity.TideEntityId" : "global::UnityEngine.GameObject");
+    case CK_ENTITY:
+        if (!key) return copy("global::UnityEngine.GameObject");
+        return copy(local_entity(t) ? "global::Tide.Unity.TideLocalEntityId" : "global::Tide.Unity.TideEntityId");
     case CK_ENUM: return copy(g->enums[t->ref].full);
     case CK_STRUCT: {
         const type *s = &g->types[t->ref];
@@ -731,7 +740,7 @@ static void put_pack(out *o, const game *g, const ctype *t, const char *expr)
 {
     switch (t->kind) {
     case CK_STRING: putf(o, "writer.Text(%s)", expr); return;
-    case CK_ENTITY: putf(o, "writer.Entity(%s)", expr); return;
+    case CK_ENTITY: putf(o, "writer.%s(%s)", local_entity(t) ? "LocalEntity" : "Entity", expr); return;
     case CK_STRUCT:
         if (g->types[t->ref].live) putf(o, "%s.Pack(writer)", expr);
         else puts_(o, expr);
@@ -757,6 +766,105 @@ static bool authorable(const game *g, const ctype *t)
             && t->elem->kind != CK_ARRAY && authorable(g, t->elem);
     case CK_SET: return t->elem->kind == CK_PRIM || t->elem->kind == CK_STRING || t->elem->kind == CK_ENUM;
     default: return false;
+    }
+}
+
+static bool native_field(const game *g, const type *t, const field *f);
+
+// A value of Unity code's `e` (an element's, an authorable value's) as the game's C lays it out, for a local write:
+// `w` the TideLocalWriter its text goes into. False for one this doesn't make.
+static bool put_local_elem(out *o, const game *g, const ctype *t, const char *e, const char *w)
+{
+    switch (t->kind) {
+    case CK_PRIM:
+    case CK_ENUM: puts_(o, e); return true;
+    case CK_STRING: putf(o, "%s.Text(%s)", w, e); return true;
+    case CK_ENTITY: putf(o, "%s.%s(%s)", w, local_entity(t) ? "LocalEntity" : "Entity", e); return true;
+    case CK_STRUCT:
+        if (!g->types[t->ref].live) return false;
+        putf(o, "%s.PutLocal(%s)", e, w);
+        return true;
+    default: return false;
+    }
+}
+
+// An authorable field of Unity code's `src` into its place `at` (a byte*) of a local value, `writer` the
+// TideLocalWriter: a statement. False for one Unity can't author (left as the value has it).
+static bool put_local_field(out *o, const game *g, const ctype *t, const char *src, const char *at, const char *indent)
+{
+    if (!authorable(g, t)) return false;
+    char *layout = t->kind == CK_ARRAY ? NULL : layout_cs(g, t);
+    out value = {0};
+    puts_(&value, "");
+    bool ok = true;
+    switch (t->kind) {
+    case CK_LIST:
+    case CK_SET: {
+        const ckind k = t->elem->kind;
+        char *elem = live_cs(g, t->elem, t->kind == CK_SET), *laid = layout_cs(g, t->elem);
+        if (t->kind == CK_LIST && k == CK_STRING) {
+            putf(&value, "writer.Texts(%s)", src);
+        } else if (t->kind == CK_LIST && (k == CK_PRIM || k == CK_ENUM)) {
+            putf(&value, "writer.List(%s)", src); // Elements Unity code lays out as the game does
+        } else if (elem && laid) {
+            putf(&value, "writer.%s<%s, %s>(%s, (e0, w0) => ", t->kind == CK_SET ? "Set" : "List", elem, laid, src);
+            ok = put_local_elem(&value, g, t->elem, "e0", "w0");
+            puts_(&value, ")");
+        } else {
+            ok = false;
+        }
+        free(elem);
+        free(laid);
+        break;
+    }
+    case CK_ARRAY: {
+        char *elem = live_cs(g, t->elem, false), *laid = layout_cs(g, t->elem);
+        ok = elem && laid;
+        if (ok) {
+            putf(o, "%swriter.Array<%s, %s>(%s, %s, %d, (e0, w0) => ", indent, elem, laid, src, at, t->length);
+            ok = put_local_elem(o, g, t->elem, "e0", "w0");
+            puts_(o, ");\n");
+        }
+        free(elem);
+        free(laid);
+        free(value.s);
+        return ok;
+    }
+    case CK_STRUCT:
+        // In place, so what C# has no type for stays as the value has it
+        putf(o, "%s%s.PutLocal(%s, writer);\n", indent, src, at);
+        free(layout);
+        free(value.s);
+        return true;
+    case CK_ENTITY:
+        // A GameObject names the entity it shows: none leaves the field as it is, as a GameObject can't name an entity
+        // nothing shows (one the live value read as none)
+        ok = put_local_elem(&value, g, t, src, "writer");
+        if (ok && layout) putf(o, "%sif (%s != null) *(%s*)%s = %s;\n", indent, src, layout, at, value.s);
+        free(layout);
+        free(value.s);
+        return ok;
+    default:
+        ok = put_local_elem(&value, g, t, src, "writer");
+        break;
+    }
+    if (ok && layout) putf(o, "%s*(%s*)%s = %s;\n", indent, layout, at, value.s);
+    free(layout);
+    free(value.s);
+    return ok && layout;
+}
+
+// Each authorable field of `t` (a struct of Unity code's, or a local singleton's component) into a local value at
+// `into`: their statements
+static void put_local_fields_of(out *o, game *g, const type *t, const char *indent)
+{
+    for (int i = 0; i < t->field_count; i++) {
+        const field *f = &t->fields[i];
+        if (native_field(g, t, f)) continue;
+        out at = {0};
+        putf(&at, "(into + %u)", f->offset);
+        put_local_field(o, g, field_ctype(g, f), t->ids[i], at.s, indent);
+        free(at.s);
     }
 }
 
@@ -1228,6 +1336,32 @@ static const char *unity_object_field(const field *f)
     return NULL;
 }
 
+// A field Unity gives a value of its own (texture_field, unity_object_field) of `t`'s, with a field beside it for what
+// Tide was handed last, and its line of WriteAssets into `assets` (by its place in `t`'s value): set in the inspector
+// for a component (`tooltip`), or by a script.
+static void put_unity_field(out *o, out *assets, game *g, const type *t, const field *f, const char *id, const bool tooltip)
+{
+    const char *plain = id[0] == '@' ? id + 1 : id;
+    put_field_summary(o, g, t, f, "        ");
+    if (texture_field(f)) {
+        if (tooltip) {
+            puts_(o, "        [global::UnityEngine.Tooltip(\"One of Unity's textures, which Tide's views draw: this machine's, "
+                     "never the match's\")]\n");
+        }
+        putf(o, "        public global::UnityEngine.Texture %s;\n", id);
+        putf(o, "        [global::System.NonSerialized] global::UnityEngine.Texture tideGiven_%s;\n", plain);
+        putf(assets, "            assets.Texture(%uu, %s, ref tideGiven_%s);\n", f->offset, id, plain);
+        return;
+    }
+    if (tooltip) {
+        puts_(o, "        [global::UnityEngine.Tooltip(\"One of Unity's own, which Tide's code hands back to Unity to draw or "
+                 "play: this machine's, never the match's\")]\n");
+    }
+    putf(o, "        public %s %s;\n", unity_object_field(f), id);
+    putf(o, "        [global::System.NonSerialized] global::UnityEngine.Object tideGiven_%s;\n", plain);
+    putf(assets, "            assets.Object(%uu, %s, ref tideGiven_%s);\n", f->offset, id, plain);
+}
+
 // The fields of a type's local part, after its own, and their lines of ReadLive: Unity doesn't keep them (they're
 // this machine's, never authored), and the inspector shows them in Play. But a Texture: that one is Unity's to set,
 // in the inspector for a component, as it draws with an image Unity imported (tide_embed_local_texture). Its lines
@@ -1242,30 +1376,8 @@ static void put_local_fields(out *o, out *live, out *assets, game *g, const type
         const field *f = &part->fields[i];
         char *id = copy(t->local_ids[i]);
         char *value = copy(part->ids[i]); // As write_value names its struct's
-        if (texture_field(f)) {
-            const char *plain = id[0] == '@' ? id + 1 : id;
-            put_field_summary(o, g, part, f, "        ");
-            if (component) {
-                puts_(o, "        [global::UnityEngine.Tooltip(\"One of Unity's textures, which Tide's views draw: this machine's, "
-                         "never the match's\")]\n");
-            }
-            putf(o, "        public global::UnityEngine.Texture %s;\n", id);
-            putf(o, "        [global::System.NonSerialized] global::UnityEngine.Texture tideGiven_%s;\n", plain);
-            putf(assets, "            assets.Texture(%uu, %s, ref tideGiven_%s);\n", f->offset, id, plain);
-            free(value);
-            free(id);
-            continue;
-        }
-        if (unity_object_field(f)) {
-            const char *plain = id[0] == '@' ? id + 1 : id;
-            put_field_summary(o, g, part, f, "        ");
-            if (component) {
-                puts_(o, "        [global::UnityEngine.Tooltip(\"One of Unity's own, which Tide's code hands back to Unity to draw or "
-                         "play: this machine's, never the match's\")]\n");
-            }
-            putf(o, "        public %s %s;\n", unity_object_field(f), id);
-            putf(o, "        [global::System.NonSerialized] global::UnityEngine.Object tideGiven_%s;\n", plain);
-            putf(assets, "            assets.Object(%uu, %s, ref tideGiven_%s);\n", f->offset, id, plain);
+        if (texture_field(f) || unity_object_field(f)) {
+            put_unity_field(o, assets, g, part, f, id, component);
             free(value);
             free(id);
             continue;
@@ -1337,6 +1449,16 @@ static void write_struct(out *o, game *g, const type *t)
             "            var s = had;\n%s            return s;\n        }\n\n", t->cs, t->cs, from.s);
     putf(o, "        public Value Pack(global::Tide.Unity.TideCommandWriter writer)\n        {\n            var v = new Value();\n%s"
             "            return v;\n        }\n\n", pack.s);
+    // ...and into a local value (a local singleton's component, TideSingletonComponent): its authored fields, what C#
+    // has no type for left as `into` has it, or zero in a value made of it alone
+    out put = {0};
+    puts_(&put, "");
+    put_local_fields_of(&put, g, t, "            ");
+    putf(o, "        public unsafe void PutLocal(byte* into, global::Tide.Unity.TideLocalWriter writer)\n        {\n%s        }\n\n"
+            "        public unsafe Value PutLocal(global::Tide.Unity.TideLocalWriter writer)\n        {\n            var v = new Value();\n"
+            "            PutLocal((byte*)&v, writer);\n            return v;\n        }\n\n",
+         put.s);
+    free(put.s);
     free(from.s);
     free(pack.s);
     write_value(o, g, t, "        ", true);
@@ -1430,8 +1552,10 @@ static void write_class(out *o, game *g, const type *t, out *map)
         put_json_text(map, t->bare);
         putf(map, ", \"guid\": \"%s\", \"fields\": [", guid);
     }
-    out live = {0};
+    out live = {0}, locals = {0}, assets = {0};
     puts_(&live, "");
+    puts_(&locals, "");
+    puts_(&assets, "");
     int mapped = 0;
     for (int i = 0; i < t->field_count; i++) {
         const field *f = &t->fields[i];
@@ -1460,6 +1584,10 @@ static void write_class(out *o, game *g, const type *t, out *map)
             free(cs);
         } else if (!component) {
             put_live_field(o, &live, g, t, f, ct, id, from.s, "", "", "        ");
+        } else if (component && t->placed && (texture_field(f) || unity_object_field(f))) {
+            // A component of local entities: a Texture or one of Unity's own objects is this machine's on one, which the
+            // inspector sets and Tide is handed by the field's place in the component (WriteAssets), as a local part's
+            put_unity_field(o, &assets, g, t, f, id, true);
         } else if (unity_field_read_back(rules, f->name)) {
             // The package's answer, as the match has it: shown in Play, never authored
             put_live_field(o, &live, g, t, f, ct, id, from.s, "", "[global::System.NonSerialized, global::Tide.Unity.TideReadBack] ", "        ");
@@ -1524,9 +1652,6 @@ static void write_class(out *o, game *g, const type *t, out *map)
         free(from.s);
         free(id);
     }
-    out locals = {0}, assets = {0};
-    puts_(&locals, "");
-    puts_(&assets, "");
     if (!command && !event) put_local_fields(o, &locals, &assets, g, t, component);
     if (component) puts_(map, "]}");
     puts_(o, "\n        public override string TideName => \"");
@@ -1570,6 +1695,99 @@ static char *write_component(game *g, const type *t, out *map)
     open_namespace(&o, t->ns);
     write_class(&o, g, t, map);
     puts_(&o, "}\n");
+    return o.s;
+}
+
+// Whether `t` is a local singleton of the game's (`local singleton`, or [Local] on an ISingleton of its C#): a struct
+// whose Unity side is a component a scene holds (TideSingletonComponent, write_singleton_component), not a C# struct
+static bool local_singleton(const game *g, const type *t)
+{
+    if (!t->live || !g->outline) return false;
+    const json *declared = declared_type(g->outline, t->bare);
+    const json *local = declared ? json_get(declared, "local") : NULL;
+    return local && local->kind == JSON_TRUE && strcmp(str(declared, "kind"), "singleton") == 0;
+}
+
+// A local singleton's component's file (Components/...): its fields as authored, written into the game's local
+// singleton as the game starts and as its scene loads, the singleton's values in Play, where an edit writes them again
+// (TideSingletonComponent); Unity's textures and objects handed over by WriteAssets, as a component's local part's.
+static char *write_singleton_component(game *g, const type *t)
+{
+    out o = {0}, live = {0}, put = {0}, assets = {0};
+    puts_(&live, "");
+    puts_(&put, "");
+    puts_(&assets, "");
+    puts_(&o, header);
+    open_namespace(&o, t->ns);
+    putf(&o, "    // Tide's local singleton %s: its fields as authored, which the game's takes as it starts or this one's scene\n"
+             "    // loads, and its values in Play, which an edit there writes again (TideSingletonComponent)\n", t->bare);
+    put_type_summary(&o, g, "    ", "singleton", t->bare, NULL);
+    puts_(&o, "    [global::UnityEngine.AddComponentMenu(\"Tide/");
+    for (const char *c = t->bare; *c; c++) {
+        if (*c == '.') puts_(&o, "/");
+        else if (*c == '"' || *c == '\\') {
+            putn(&o, "\\", 1);
+            putn(&o, c, 1);
+        } else putn(&o, c, 1);
+    }
+    puts_(&o, "\")]\n    [global::UnityEngine.DisallowMultipleComponent]\n"
+              "    [global::UnityEngine.Icon(global::Tide.Unity.TideIcon.Component)]\n");
+    putf(&o, "    public sealed partial class %s : global::Tide.Unity.TideSingletonComponent\n    {\n", t->cs);
+    for (int i = 0; i < t->field_count; i++) {
+        const field *f = &t->fields[i];
+        if (native_field(g, t, f)) continue;
+        const ctype *ct = field_ctype(g, f);
+        const char *id = t->ids[i];
+        out from = {0};
+        putf(&from, "v.%s", id);
+        if (texture_field(f) || unity_object_field(f)) {
+            put_unity_field(&o, &assets, g, t, f, id, true);
+        } else if (authorable(g, ct)) {
+            char *cs = live_cs(g, ct, false);
+            put_field_summary(&o, g, t, f, "        ");
+            putf(&o, "        public %s %s", cs, id);
+            out initial = {0};
+            puts_(&initial, "");
+            if (put_initial(&initial, g, t, f, ct)) putf(&o, " = %s", initial.s);
+            free(initial.s);
+            puts_(&o, ";\n");
+            putf(&live, "            %s = ", id);
+            put_conv(&live, g, ct, from.s, "packet", "runner", false, 0, id);
+            puts_(&live, ";\n");
+            out at = {0};
+            putf(&at, "(into + %u)", f->offset);
+            put_local_field(&put, g, ct, id, at.s, "            ");
+            free(at.s);
+            free(cs);
+        } else if (readable(g, ct)) {
+            // Read in Play, never authored: a map, a grid, a container of containers
+            put_live_field(&o, &live, g, t, f, ct, id, from.s, "", "[global::System.NonSerialized] ", "        ");
+        }
+        free(from.s);
+    }
+    puts_(&o, "\n        public override string TideName => \"");
+    put_escaped(&o, t->bare);
+    puts_(&o, "\";\n\n");
+    putf(&o, "        protected override unsafe void ReadLive(byte* values, global::Tide.Unity.TidePacket packet, global::Tide.Unity.TideRunner runner)\n"
+             "        {\n");
+    if (live.n) {
+        puts_(&o, "            var v = *(Value*)values;\n");
+        puts_(&o, live.s);
+    }
+    puts_(&o, "        }\n\n");
+    putf(&o, "        protected override unsafe void WriteValue(byte* into, global::Tide.Unity.TideLocalWriter writer)\n        {\n%s"
+             "        }\n\n", put.s);
+    putf(&o, "        protected override uint ValueSize => %uu;\n\n", t->size);
+    if (assets.n) {
+        puts_(&o, "        protected override void WriteAssets(global::Tide.Unity.TideAssets assets)\n        {\n");
+        puts_(&o, assets.s);
+        puts_(&o, "        }\n\n");
+    }
+    write_value(&o, g, t, "        ", true);
+    puts_(&o, "    }\n}\n");
+    free(live.s);
+    free(put.s);
+    free(assets.s);
     return o.s;
 }
 
@@ -1847,10 +2065,11 @@ static bool put_data_write(out *o, const game *g, const ctype *t, const char *sr
         return true;
     }
     case CK_STRING: putf(o, "%s*(global::Tide.Unity.TideText*)%s = %s.Text(%s);%s", indent, at, w, src, end); return true;
-    case CK_ENTITY:
-        putf(o, "%s*(global::Tide.Unity.TideEntityId*)%s = new global::Tide.Unity.TideEntityId { birth = %s.birth, lineage = %s.lineage };%s",
-             indent, at, src, src, end);
+    case CK_ENTITY: {
+        const char *id = local_entity(t) ? "global::Tide.Unity.TideLocalEntityId" : "global::Tide.Unity.TideEntityId";
+        putf(o, "%s*(%s*)%s = new %s { birth = %s.birth, lineage = %s.lineage };%s", indent, id, at, id, src, src, end);
         return true;
+    }
     case CK_ENUM: putf(o, "%s*(%s*)%s = (%s)%s;%s", indent, g->enums[t->ref].full, at, g->enums[t->ref].full, src, end); return true;
     case CK_STRUCT:
         if (!data_puts(g, &g->types[t->ref])) return false; // Tide's own (Random, Sound...): the game's to write
@@ -2345,6 +2564,7 @@ static char *write_types(game *g, const json *schema)
     for (int i = 0; i < g->type_count; i++) {
         const type *t = &g->types[i];
         if (t->component || t->scripted || strcmp(t->kind, "placement") == 0) continue; // A placement is its component
+        if (local_singleton(g, t)) continue; // A component of its own (Components/)
         open_namespace(&o, t->ns);
         if (t->base) write_class(&o, g, t, NULL);
         else if (t->live) write_struct(&o, g, t);
@@ -2544,15 +2764,17 @@ static bool write_code(const char *dir, const char *schema_text, const char *out
     for (int i = 0; i < g.type_count; i++) {
         const type *t = &g.types[i];
         // A component the game's C# declares is the project's own struct: authored in a TideEntity's list, read by
-        // TideEntity.Get<T>, with no class of tide's beside it
-        if (!t->component) continue;
+        // TideEntity.Get<T>, with no class of tide's beside it. A local singleton's component is a script of its own,
+        // which components.json leaves out: no entity has it
+        const bool singleton = local_singleton(&g, t);
+        if (!t->component && !singleton) continue;
         out relative = {0};
         script_of(&relative, t);
         k.paths = realloc(k.paths, sizeof *k.paths * (size_t)(k.count + 1));
         if (!k.paths) abort();
         k.paths[k.count++] = copy(relative.s);
-        puts_(&map, mapped++ ? ",\n  " : "\n  ");
-        char *code = write_component(&g, t, &map);
+        if (!singleton) puts_(&map, mapped++ ? ",\n  " : "\n  ");
+        char *code = singleton ? write_singleton_component(&g, t) : write_component(&g, t, &map);
         char *path = path_join(components, relative.s);
         write_if_changed(path, code, &failed);
         out meta = {0};

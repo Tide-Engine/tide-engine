@@ -25,12 +25,23 @@ namespace Tide.Unity
                 global::UnityEngine.Debug.LogWarning($"Tide: `{command}` was called with no match running, so it goes nowhere");
                 return;
             }
+            // Called on an entity that's none (`view.AsEntity().Toss()` where the view shows none, or shows one of this
+            // machine's local entities, which no command goes to): refused rather than sent to the match with no entity.
+            // TideCommands.Toss(...) with no entity is the match's.
+            if (entity.HasValue && entity.Value == default)
+            {
+                if (TideRunner.FirstRefusal(typeof(Entity), "no entity " + command))
+                {
+                    global::UnityEngine.Debug.LogError($"Tide: `{command}` was called on no entity, so it wasn't sent: the Entity is none, as AsEntity() gives for a GameObject that shows none or that shows a local entity (this machine's, which no command goes to). Call TideCommands.{command}(...) with no entity for the match, or on a match entity");
+                }
+                return;
+            }
             var target = entity.HasValue ? new TideEntityId { birth = entity.Value.birth, lineage = entity.Value.lineage } : default;
             runner.SendCommand(command, target, values);
         }
 
         // The entity a TideEntity's GameObject shows this frame, as game C# has it (`player.AsEntity().Grow(4)`): none
-        // where it shows none, or a local entity, which is no Entity (AsLocalEntity)
+        // where it shows none, or a local entity, which is no Entity (AsLocalEntity), and which a command refuses
         public static Entity AsEntity(this TideEntity view)
         {
             return view != null && view.Showing && !view.Local ? new Entity(view.Entity.Birth, view.Entity.Lineage) : default;
@@ -44,11 +55,14 @@ namespace Tide.Unity
             return view != null && view.Showing && view.Local ? new LocalEntity(view.Entity.Birth, view.Entity.Lineage) : default;
         }
 
-        // The GameObject a local entity shows through this frame (a view rule's): what a LocalEntity field of a data struct
-        // holds (`runner.GameObjectOf(runner.Get<Lights>().last)`). Null for none, or one no rule shows.
+        public static LocalEntity AsLocalEntity(this TideLocalEntityId id) => new LocalEntity(id.birth, id.lineage);
+
+        // The GameObject a local entity shows through this frame (a view rule's, or a local scene's): what a LocalEntity
+        // field of a data struct holds (`runner.GameObjectOf(runner.Get<Lights>().last)`). Null for none, or one nothing
+        // shows.
         public static global::UnityEngine.GameObject GameObjectOf(this TideRunner runner, LocalEntity entity)
         {
-            return runner != null ? runner.GameObjectOfLocal(new TideEntityId { birth = entity.birth, lineage = entity.lineage }) : null;
+            return runner != null ? runner.GameObjectOf(new TideLocalEntityId { birth = entity.birth, lineage = entity.lineage }) : null;
         }
     }
 }

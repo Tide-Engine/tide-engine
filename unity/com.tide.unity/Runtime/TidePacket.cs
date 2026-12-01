@@ -46,9 +46,16 @@ namespace Tide.Unity
         // One of this machine's local entities (a view rule shows it), after the match's: its Birth and Lineage are the
         // local world's, a namespace of their own, and its parent is a local entity
         public bool Local => (Flags & 4u) != 0;
+        // The prefab it's the root of (the schema's prefabs, by number): a local entity says where local code spawned or
+        // loaded one; a match entity says none yet
         public bool HasPrefab => Prefab != uint.MaxValue;
         public bool HasParent => Parent != uint.MaxValue;
-        public TideEntityId Id => new TideEntityId { birth = Birth, lineage = Lineage };
+        // Which entity it is, by its world: a match entity's handle (none for a local entity), or a local entity's (none
+        // for a match entity). The two worlds' handles are namespaces of their own, so neither is ever the other.
+        public TideEntityId Id => Local ? default : new TideEntityId { birth = Birth, lineage = Lineage };
+        public TideLocalEntityId LocalId => Local ? new TideLocalEntityId { birth = Birth, lineage = Lineage } : default;
+        // ...and its two words whatever its world, for what keeps the worlds apart itself
+        internal TideEntityId Key => new TideEntityId { birth = Birth, lineage = Lineage };
     }
 
     // A frame's view packet, read in place: what Tide's views would see this

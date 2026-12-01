@@ -1,0 +1,6 @@
+// A prefab of this machine's (Bounce.tide's Outside spawns one): a view rule naming Torch shows it (OutdoorTests)
+prefab Torch
+{
+    Transform { localPosition = float3(-2, 3, 0) };
+    Flame { size = 2 };
+}

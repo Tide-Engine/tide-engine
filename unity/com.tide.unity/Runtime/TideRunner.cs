@@ -199,7 +199,7 @@ namespace Tide.Unity
         bool sentAll = true; // The packet in hand has everything: nothing was said before it was written
         int sentSerial;      // Moves as what the packet in hand carries does
         bool readsStale = true;
-        int enabledSeen = -1, hearingSeen = -1;
+        int enabledSeen = -1, hearingSeen = -1, singletonsSeen = -1;
         bool everythingSeen;
         bool[] asked = Array.Empty<bool>(); // The types a script asked for, read from then on...
         int[] askedAt = Array.Empty<int>(); // ...the packet each was last written again for...
@@ -240,6 +240,7 @@ namespace Tide.Unity
             }
             Current = this;
             TideComponent.StartOver(); // What's read is this runner's to find out
+            TideSingletonComponent.StartOver(); // Local singletons' components a scene has are written into this game
             refused.Clear(); // A game started again says its refused writes again
             // The match decides which of the project's scenes are loaded: this goes on whichever it unloads
             if (Application.isPlaying && transform.parent == null) DontDestroyOnLoad(gameObject);
@@ -664,8 +665,9 @@ namespace Tide.Unity
                 var type = Schema.Type(index);
                 var kind = TideTypes.Of(type?.name);
                 if (kind == null || !typeof(TideComponent).IsAssignableFrom(kind)) continue;
+                // Unity's own handed to Tide: a local part's, or a component of local entities' own (one with a placement)
                 components.Add(new LiveComponent { type = index, local = type.local, size = type.size, kind = kind,
-                                                   assets = type.local >= 0 && HandsAssets(kind) });
+                                                   assets = (type.local >= 0 || Schema.Placed(index)) && HandsAssets(kind) });
                 typeOfKind[kind] = index;
             }
             liveComponents = components.ToArray();
@@ -722,14 +724,13 @@ namespace Tide.Unity
             return found;
         }
 
-        // The packet entity's UnityEngine.Source, if it has one. A local entity has none here: it shows through a view
-        // rule alone, and the match's scenes are the match's to load
+        // The packet entity's UnityEngine.Source, if it has one: a match entity's, or a local entity's of a Unity prefab
+        // or scene local code spawned or loaded (local Scene.Load), which shows through its GameObject as a match one does
         bool SourceOf(int row, out int asset, out int node)
         {
             asset = node = -1;
             if (sourceType < 0) return false;
             var r = Row(sourceType, row);
-            if (r >= 0 && Packet.Entity(row).Local) return false;
             if (r < 0) return false;
             var value = Packet.Row((uint)sourceType, r, out _);
             if (value == null) return false;
@@ -841,6 +842,7 @@ namespace Tide.Unity
             {
                 Bind();
                 SendReads(); // What the frame's packet carries
+                ApplySingletonComponents(); // Before the frame, so its views see them
             }
             frameMarker.Begin();
             fixed (TideEmbedInput* p = &input)
@@ -945,6 +947,7 @@ namespace Tide.Unity
             }
             Live(count);
             LiveSingletons(read);
+            LiveSingletonComponents(read);
             if (read) Hear(count);
         }
 
@@ -1024,15 +1027,18 @@ namespace Tide.Unity
                 if (component.LiveFrame != liveFrame) view.LiveSeen++;
                 component.LiveFrame = liveFrame;
                 component.ReadLive(values, locals, Packet, this);
-                if (binding.assets)
+                // What its fields hold of Unity's, for Tide's views: a match entity's local part's, or a local entity's
+                // component's own (all of it this machine's)
+                var handed = view.Local ? binding.type : binding.local;
+                if (binding.assets && handed >= 0)
                 {
-                    // What its fields hold of Unity's, for Tide's views: all of it for an entity it wasn't handed to
-                    // yet, then what changes
-                    assets.Type = binding.local;
-                    assets.Entity = view.Entity;
-                    assets.All = component.AssetsRun != assetsRun || component.AssetsOf != view.Entity;
+                    // All of it for an entity it wasn't handed to yet, then what changes
+                    assets.Type = handed;
+                    assets.Entity = view.Entity.Key;
+                    assets.All = component.AssetsRun != assetsRun || component.AssetsOf != view.Entity.Key || component.AssetsLocal != view.Local;
                     component.AssetsRun = assetsRun;
-                    component.AssetsOf = view.Entity;
+                    component.AssetsOf = view.Entity.Key;
+                    component.AssetsLocal = view.Local;
                     component.WriteAssets(assets);
                 }
             }
@@ -1045,27 +1051,35 @@ namespace Tide.Unity
             if (Schema == null || embed == IntPtr.Zero) return false;
             var rulesChanged = RulesChanged();
             if (!readsStale && readsSaid && !rulesChanged && enabledSeen == TideComponent.EnabledVersion && hearingSeen == TideHearing.Version
-                && everythingSeen == readEverything)
+                && everythingSeen == readEverything && singletonsSeen == TideSingletonComponent.Version)
             {
                 return false;
             }
             readsStale = false;
+            singletonsSeen = TideSingletonComponent.Version;
             enabledSeen = TideComponent.EnabledVersion;
             hearingSeen = TideHearing.Version;
             everythingSeen = readEverything;
             var types = Schema.types.Length;
             var words = (types + 63) >> 6;
-            if (readsNext.Length != words * 2) readsNext = new ulong[words * 2];
+            var prefabWords = (Schema.prefabs.Length + 63) >> 6;
+            var all = words * 2 + prefabWords;
+            if (readsNext.Length != all) readsNext = new ulong[all];
             var next = readsNext;
             for (var i = 0; i < words; i++) next[i] = readEverything ? ulong.MaxValue : 0ul;
-            for (var i = words; i < words * 2; i++) next[i] = 0ul;
-            // The local entities a view rule shows, by the component it names: those alone have GameObjects
+            for (var i = words; i < all; i++) next[i] = 0ul;
+            // The local entities a view rule shows, by the component it names or the prefab they're the root of, and
+            // those of a Unity prefab or scene local code spawned or loaded (UnityEngine.Source's): those alone have
+            // GameObjects
             foreach (var rule in views)
             {
                 if (rule == null || rule.prefab == null) continue;
                 var named = Schema.TypeIndex(rule.match);
                 if (named >= 0 && Schema.types[named].kind == "component") next[words + (named >> 6)] |= 1ul << (named & 63);
+                var prefab = Schema.PrefabIndex(rule.match);
+                if (prefab >= 0) next[words * 2 + (prefab >> 6)] |= 1ul << (prefab & 63);
             }
+            if (sourceType >= 0) next[words + (sourceType >> 6)] |= 1ul << (sourceType & 63);
             if (!readEverything)
             {
                 Mark(next, transformType);
@@ -1090,16 +1104,18 @@ namespace Tide.Unity
                             (liveEvents[i].valueKind != null && TideHearing.Heard(liveEvents[i].valueKind))) Mark(next, i);
                     }
                 }
+                // A local singleton's component in a scene shows its live values
+                foreach (var component in TideSingletonComponent.Present) Mark(next, Schema.TypeIndex(component.TideName));
             }
-            var same = readsSaid && reads.Length == words * 2;
-            for (var i = 0; same && i < words * 2; i++) same = reads[i] == next[i];
+            var same = readsSaid && reads.Length == all;
+            for (var i = 0; same && i < all; i++) same = reads[i] == next[i];
             if (same) return false;
             readsNext = reads;
             reads = next;
             readsSaid = true;
-            fixed (ulong* bits = reads) library.ViewWant(embed, bits, (uint)types);
-            if (sentAll || sent.Length != words * 2) return false;
-            for (var i = 0; i < words * 2; i++)
+            fixed (ulong* bits = reads) library.ViewWant(embed, bits, (uint)types, (uint)Schema.prefabs.Length);
+            if (sentAll || sent.Length != all) return false;
+            for (var i = 0; i < all; i++)
             {
                 if ((reads[i] & ~sent[i]) != 0) return true;
             }
@@ -1445,7 +1461,16 @@ namespace Tide.Unity
         {
             if (shown == null) return default;
             var view = shown.GetComponent<TideEntity>();
-            return view != null && view.Runner == this && view.Row >= 0 && !view.Local ? (TideEntityId)view.Entity : default;
+            return view != null && view.Runner == this && view.Row >= 0 && !view.Local ? view.Entity.Id : default;
+        }
+
+        // ...and the local entity a GameObject shows this frame (a view rule's, or a local scene's): none for null, one that
+        // shows none, or one that shows a match entity
+        public TideLocalEntityId LocalEntityOf(GameObject shown)
+        {
+            if (shown == null) return default;
+            var view = shown.GetComponent<TideEntity>();
+            return view != null && view.Runner == this && view.Row >= 0 && view.Local ? view.Entity.LocalId : default;
         }
 
         // The GameObject a match entity shows through this frame, for an entity field of a TideComponent: null for none.
@@ -1454,12 +1479,13 @@ namespace Tide.Unity
             return !entity.IsNull && shown.TryGetValue(entity, out var view) && view != null && view.Row >= 0 ? view.gameObject : null;
         }
 
-        // ...and the GameObject one of this machine's local entities shows through (a view rule's), by its local world's
-        // handle: a LocalEntity field of a data struct (TideRunner.GameObjectOf(LocalEntity), Tide.Runtime.CSharp's). Null
-        // for none, or one no rule shows.
-        public GameObject GameObjectOfLocal(TideEntityId entity)
+        // ...and the GameObject one of this machine's local entities shows through (a view rule's, or a local scene's), by
+        // its local world's handle: a LocalEntity field (a data struct's, through Tide.Runtime.CSharp's
+        // GameObjectOf(LocalEntity)). Null for none, or one nothing shows.
+        public GameObject GameObjectOf(TideLocalEntityId entity)
         {
-            return !entity.IsNull && shownLocal.TryGetValue(entity, out var view) && view != null && view.Row >= 0 ? view.gameObject : null;
+            var key = new TideEntityId { birth = entity.birth, lineage = entity.lineage };
+            return !entity.IsNull && shownLocal.TryGetValue(key, out var view) && view != null && view.Row >= 0 ? view.gameObject : null;
         }
 
         // The view of the packet's entity `row`, made or found the first time it's seen: by its UnityEngine.Source if it
@@ -1469,10 +1495,10 @@ namespace Tide.Unity
             if (byRow[row] != null) return byRow[row];
             var entity = Packet.Entity(row);
             var byId = entity.Local ? shownLocal : shown;
-            if (byId.TryGetValue(entity.Id, out var view) && view != null && !Same(view, entity, row))
+            if (byId.TryGetValue(entity.Key, out var view) && view != null && !Same(view, entity, row))
             {
                 // A rollback gave the handle to another entity: the GameObject is the other one's
-                byId.Remove(entity.Id);
+                byId.Remove(entity.Key);
                 Release(view);
                 view = null;
             }
@@ -1486,7 +1512,7 @@ namespace Tide.Unity
                 if (view == null) return null;
                 view.Runner = this;
                 view.CollectLive();
-                byId[entity.Id] = view;
+                byId[entity.Key] = view;
             }
             view.Entity = entity;
             if (entity.Born != 0) view.Born = entity.Born;
@@ -1555,7 +1581,7 @@ namespace Tide.Unity
                 }
             }
             if (made == null) made = Instantiate(prefab);
-            made.name = $"{prefab.name} ({entity.Id})";
+            made.name = entity.Local ? $"{prefab.name} ({entity.LocalId})" : $"{prefab.name} ({entity.Id})";
             return made;
         }
 
@@ -1690,19 +1716,41 @@ namespace Tide.Unity
         // The project's scenes the match has (their entities' roots, UnityEngine.Source's node 0 of a scene's asset): each
         // root has its own instance of its Unity scene, one open as this started that no other root has, else one loaded
         // beside the others as it comes, unloaded as it goes. A scene the match loads twice is two. Build Settings' first
-        // is one, which the match loads as Main starts (tide unity's UnityEngine.Begin).
+        // is one, which the match loads as Main starts (tide unity's UnityEngine.Begin). This machine's local code loads
+        // them too (local Scene.Load): a local root has an instance of its own the same way, its GameObjects showing its
+        // local entities, and the match's roots are claimed first.
         //
         // The match's scenes are Tide's to load (owner, 2026-10-22). One loaded by hand while this runs, in the editor or
         // by the game's C#, is local: nothing of it goes to the match, and no entity shows through it. One of the match's
         // that something else unloads is loaded again, as the match still has it.
-        readonly Dictionary<TideEntityId, int> sceneRoots = new Dictionary<TideEntityId, int>(); // This frame's roots, and their assets
-        readonly Dictionary<TideEntityId, UnityEngine.SceneManagement.Scene> sceneOf = new Dictionary<TideEntityId, UnityEngine.SceneManagement.Scene>();
-        readonly List<(TideEntityId root, string path)> sceneLoads = new List<(TideEntityId, string)>(); // Begun, for roots, in order
+        readonly Dictionary<SceneRoot, int> sceneRoots = new Dictionary<SceneRoot, int>(); // This frame's roots, and their assets
+        readonly Dictionary<SceneRoot, UnityEngine.SceneManagement.Scene> sceneOf = new Dictionary<SceneRoot, UnityEngine.SceneManagement.Scene>();
+        readonly List<(SceneRoot root, string path)> sceneLoads = new List<(SceneRoot, string)>(); // Begun, for roots, in order
         readonly HashSet<UnityEngine.SceneManagement.Scene> sceneUnloads = new HashSet<UnityEngine.SceneManagement.Scene>(); // Scenes this unloads
         readonly HashSet<UnityEngine.SceneManagement.Scene> scenesStarted = new HashSet<UnityEngine.SceneManagement.Scene>(); // Open as this started
-        readonly List<TideEntityId> scenesGone = new List<TideEntityId>();
+        readonly List<SceneRoot> scenesGone = new List<SceneRoot>();
         bool openSent;
         readonly List<string> scenesOpen = new List<string>(); // What the editor has open as this started, till that's sent
+
+        // A scene's root entity, the match's or one of this machine's local entities: the two worlds' handles are
+        // namespaces of their own
+        readonly struct SceneRoot : IEquatable<SceneRoot>
+        {
+            readonly TideEntityId key;
+            public readonly bool local;
+
+            public SceneRoot(TideEntityRow entity)
+            {
+                key = entity.Key;
+                local = entity.Local;
+            }
+
+            public bool Equals(SceneRoot other) => key == other.key && local == other.local;
+            public override bool Equals(object other) => other is SceneRoot root && Equals(root);
+            public override int GetHashCode() => key.GetHashCode() * 2 + (local ? 1 : 0);
+            public static bool operator ==(SceneRoot a, SceneRoot b) => a.Equals(b);
+            public static bool operator !=(SceneRoot a, SceneRoot b) => !a.Equals(b);
+        }
 
         void FollowScenes(int count)
         {
@@ -1712,9 +1760,9 @@ namespace Tide.Unity
             {
                 if (!SourceOf(i, out var asset, out var node) || node != 0) continue;
                 var a = Map.Of(asset);
-                if (a != null && a.scene) sceneRoots[Packet.Entity(i).Id] = asset;
+                if (a != null && a.scene) sceneRoots[new SceneRoot(Packet.Entity(i))] = asset;
             }
-            // What the match had and has no more
+            // What the match, or this machine's local code, had and has no more
             scenesGone.Clear();
             foreach (var pair in sceneOf)
             {
@@ -1725,23 +1773,27 @@ namespace Tide.Unity
                 Unload(sceneOf[root]);
                 sceneOf.Remove(root);
             }
-            // What it has that's not shown yet
-            foreach (var pair in sceneRoots)
+            // What it has that's not shown yet: the match's first, so a scene open as this started is the match's where
+            // both have it
+            for (var pass = 0; pass < 2; pass++)
             {
-                if (sceneOf.ContainsKey(pair.Key) || Loading(pair.Key)) continue;
-                var path = Map.Of(pair.Value).path;
-                var open = Unclaimed(path);
-                if (open.IsValid())
+                foreach (var pair in sceneRoots)
                 {
-                    sceneOf[pair.Key] = open;
-                    continue;
+                    if (pair.Key.local != (pass == 1) || sceneOf.ContainsKey(pair.Key) || Loading(pair.Key)) continue;
+                    var path = Map.Of(pair.Value).path;
+                    var open = Unclaimed(path);
+                    if (open.IsValid())
+                    {
+                        sceneOf[pair.Key] = open;
+                        continue;
+                    }
+                    if (LoadScene(path) != null) sceneLoads.Add((pair.Key, path));
                 }
-                if (LoadScene(path) != null) sceneLoads.Add((pair.Key, path));
             }
             OpenEditorScenes();
         }
 
-        bool Loading(TideEntityId root)
+        bool Loading(SceneRoot root)
         {
             foreach (var load in sceneLoads)
             {
@@ -1772,23 +1824,24 @@ namespace Tide.Unity
         }
 
         // The instance of its scene that shows the scene's entity `row` of `asset`: its root's, the entity up its
-        // parents that's its scene's node 0; else the first of the match's instances of it. Never a scene loaded by hand.
+        // parents that's its scene's node 0; else the first instance of it its world has. Never a scene loaded by hand.
         UnityEngine.SceneManagement.Scene SceneOf(int row, int asset)
         {
             for (var at = row; (uint)at < (uint)Packet.EntityCount;)
             {
                 if (SourceOf(at, out var upAsset, out var upNode) && upAsset == asset && upNode == 0)
                 {
-                    return sceneOf.TryGetValue(Packet.Entity(at).Id, out var scene) ? scene : default;
+                    return sceneOf.TryGetValue(new SceneRoot(Packet.Entity(at)), out var scene) ? scene : default;
                 }
                 var entity = Packet.Entity(at);
                 if (!entity.HasParent) break;
                 at = (int)entity.Parent;
             }
             var path = Map.Of(asset).path;
-            foreach (var scene in sceneOf.Values)
+            var local = (uint)row < (uint)Packet.EntityCount && Packet.Entity(row).Local;
+            foreach (var pair in sceneOf)
             {
-                if (scene.path == path) return scene;
+                if (pair.Key.local == local && pair.Value.path == path) return pair.Value;
             }
             return default;
         }
@@ -2172,6 +2225,168 @@ namespace Tide.Unity
             return ok;
         }
 
+        // ---------------------------------------------------------------------------------------------------------------
+        // Local singletons' components (TideSingletonComponent, Tide.Authoring.<Singleton>): set in a scene with no code,
+        // written into the singleton as they come, read back in Play.
+
+        readonly List<TideSingletonComponent> sameSingleton = new List<TideSingletonComponent>();
+
+        // Those come since the last frame (the game's start, a scene loading, one enabled) are written, one a singleton:
+        // the one in the active scene, else the first come, a warning naming the rest (the owner's, 2026-12-01). One
+        // edited in the Inspector is written again. Before the frame, so its views see them; the first frame's, from the
+        // singleton's declared defaults where no packet has it yet.
+        void ApplySingletonComponents()
+        {
+            if (!TideSingletonComponent.Pending || embed == IntPtr.Zero || !live) return;
+            TideSingletonComponent.Pending = false;
+            var present = TideSingletonComponent.Present;
+            for (var i = 0; i < present.Count; i++)
+            {
+                var c = present[i];
+                if (c == null) continue;
+                if (c.Applied && c.Edited)
+                {
+                    c.Edited = false;
+                    WriteSingletonComponent(c);
+                    continue;
+                }
+                if (c.Applied) continue;
+                // Those of its singleton: which is written, of those present
+                sameSingleton.Clear();
+                foreach (var other in present)
+                {
+                    if (other != null && other.GetType() == c.GetType()) sameSingleton.Add(other);
+                }
+                TideSingletonComponent chosen = null;
+                var active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+                foreach (var other in sameSingleton)
+                {
+                    if (other.gameObject.scene == active && (chosen == null || other.Order < chosen.Order)) chosen = other;
+                }
+                var inActive = chosen != null;
+                if (!inActive)
+                {
+                    foreach (var other in sameSingleton)
+                    {
+                        if (chosen == null || other.Order < chosen.Order) chosen = other;
+                    }
+                }
+                var write = chosen != null && !chosen.Applied;
+                if (write && !WriteSingletonComponent(chosen) && frames == 0)
+                {
+                    TideSingletonComponent.Pending = true; // The game hadn't its local state yet: the next frame
+                    continue;
+                }
+                foreach (var other in sameSingleton)
+                {
+                    other.Applied = true;
+                    other.Chosen = other == chosen;
+                }
+                if (sameSingleton.Count > 1) WarnSameSingleton(chosen, inActive);
+            }
+        }
+
+        void WarnSameSingleton(TideSingletonComponent chosen, bool inActive)
+        {
+            var left = new StringBuilder();
+            foreach (var other in sameSingleton)
+            {
+                if (other == chosen) continue;
+                if (left.Length > 0) left.Append(", ");
+                left.Append($"{other.name} in {SceneName(other)}");
+            }
+            Debug.LogWarning($"Tide: {sameSingleton.Count} components set the local singleton {chosen.TideName}, and one is written: {chosen.name} in " +
+                             $"{SceneName(chosen)}, {(inActive ? "the active scene's" : "the first loaded, as the active scene has none")}. Left out: {left}. " +
+                             "Keep one, or put the one meant in the active scene.", chosen);
+        }
+
+        static string SceneName(Component c) => string.IsNullOrEmpty(c.gameObject.scene.name) ? "no scene" : c.gameObject.scene.name;
+
+        // A local singleton's component's values written into the singleton, whole, as Set writes one: false, saying why the
+        // first time, where nothing was
+        bool WriteSingletonComponent(TideSingletonComponent c)
+        {
+            var type = SingletonComponentType(c);
+            var laid = Schema.Type(type);
+            if (laid == null)
+            {
+                if (FirstRefusal(c.GetType(), NoLocalSingleton))
+                {
+                    Debug.LogError($"Tide: {c.TideName} isn't a local singleton of the running build's laid out as {c.GetType().Name} has it, so {c.name}'s wrote nothing: tide writes com.tide.game again as it builds the game", c);
+                }
+                return false;
+            }
+            Ask(type);
+            var current = Packet.Singleton((uint)type, out var stride);
+            // The first frame's: the singleton as the game starts it, its declared defaults
+            var defaults = current == null || stride != laid.size ? laid.DefaultBytes() : null;
+            if (stride != laid.size) current = null;
+            localWriter ??= new TideLocalWriter(this);
+            fixed (byte* start = defaults)
+            {
+                var into = localWriter.Begin(current != null ? current : start, (int)laid.size, Schema, laid);
+                c.WriteValue(into, localWriter);
+            }
+            var bytes = localWriter.Bytes(out var size);
+            var ok = library.LocalValue(embed, (uint)type, 0, 0, bytes, size) != 0;
+            if (!ok)
+            {
+                if (frames > 0 && FirstRefusal(c.GetType(), GameRefused))
+                {
+                    Debug.LogError($"Tide: the game took none of {c.name}'s {c.TideName}: a text that isn't UTF-8, or a value of another build's", c);
+                }
+                return false;
+            }
+            assets.Type = type;
+            assets.Entity = default;
+            assets.All = true;
+            c.AssetsRun = assetsRun;
+            c.WriteAssets(assets);
+            written = true;
+            return true;
+        }
+
+        // ...now, for its Write: what a script's change of its fields asks
+        internal bool WriteSingletonComponentNow(TideSingletonComponent c)
+        {
+            if (embed == IntPtr.Zero || Schema == null) return false;
+            Bind();
+            return live && WriteSingletonComponent(c);
+        }
+
+        // The schema's type of a local singleton's component, or -1 for none of the running build's laid out as it is
+        int SingletonComponentType(TideSingletonComponent c)
+        {
+            if (c.TypeOf == Schema) return c.Type;
+            c.TypeOf = Schema;
+            var type = Schema.TypeIndex(c.TideName);
+            var laid = Schema.Type(type);
+            c.Type = laid != null && laid.kind == "struct" && Array.IndexOf(Schema.singletons, type) < 0 && laid.size == c.ValueSize ? type : -1;
+            return c.Type;
+        }
+
+        // Each one present, its values this frame (Applied: the one written, or those left out, after its coming); the
+        // one written hands Tide what changed of its Unity textures and objects, as an entity's components do
+        void LiveSingletonComponents(bool read)
+        {
+            if (!read || !live) return;
+            foreach (var c in TideSingletonComponent.Present)
+            {
+                if (c == null || !c.Applied) continue;
+                var type = SingletonComponentType(c);
+                if (type < 0) continue;
+                var values = Packet.Singleton((uint)type, out var stride);
+                if (values == null || stride != c.ValueSize) continue;
+                c.ReadLive(values, Packet, this);
+                if (!c.Chosen) continue;
+                assets.Type = type;
+                assets.Entity = default;
+                assets.All = c.AssetsRun != assetsRun;
+                c.AssetsRun = assetsRun;
+                c.WriteAssets(assets);
+            }
+        }
+
         // A singleton's value this frame, or false outside a match.
         public bool TryGetSingleton<T>(out T value) where T : unmanaged
         {
@@ -2374,6 +2589,17 @@ namespace Tide.Unity
             writer.Raw(bytes);
             var packed = writer.Bytes(out var size);
             fixed (byte* p = packed) return library.Command(embed, (uint)type, target.birth, target.lineage, p, (uint)size) != 0;
+        }
+
+        // ...to one of this machine's local entities, which no command goes to (a command is the match's): refused, said once
+        // a command this Play, and false. A match entity's handle is a TideEntityId, which this never is.
+        public bool SendCommand(string command, TideLocalEntityId target, object[] values)
+        {
+            if (FirstRefusal(typeof(TideLocalEntityId), LocalTarget + " " + command))
+            {
+                Debug.LogError($"Tide: `{command}` was sent to a local entity ({target}), which is this machine's and not the match's, so it wasn't sent: send it to a match entity, or to none (the match), and write a local entity's components with its TideEntity's Set", this);
+            }
+            return false;
         }
 
         // A command's value type, by its whole name or, where one command alone has it, its last part

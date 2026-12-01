@@ -24,6 +24,23 @@ public unsafe class EntityPacketTests
         Assert.AreEqual("Entity(12345678abcdef01:fedcba9876543210)", a.ToString());
     }
 
+    // A local entity's handle is the local world's, a type of its own laid out as a match entity's (a LocalEntity field),
+    // and a packet row says which: a match row has no local handle, a local row no match one, the same two words or not
+    [Test]
+    public void ALocalEntitysHandleIsATypeOfItsOwn()
+    {
+        Assert.AreEqual(16, Marshal.SizeOf<TideLocalEntityId>());
+        Assert.AreEqual(8, Marshal.OffsetOf<TideLocalEntityId>(nameof(TideLocalEntityId.lineage)).ToInt32());
+        Assert.AreEqual("LocalEntity(12345678abcdef01:fedcba9876543210)", new TideLocalEntityId { birth = Birth, lineage = Lineage }.ToString());
+        var match = new TideEntityRow { Birth = Birth, Lineage = Lineage, Flags = 1 };
+        var local = new TideEntityRow { Birth = Birth, Lineage = Lineage, Flags = 4 };
+        Assert.AreEqual(new TideEntityId { birth = Birth, lineage = Lineage }, match.Id);
+        Assert.IsTrue(match.LocalId.IsNull, "a match entity has no local handle");
+        Assert.IsTrue(local.Id.IsNull, "a local entity has no match handle");
+        Assert.AreEqual(new TideLocalEntityId { birth = Birth, lineage = Lineage }, local.LocalId);
+        Assert.IsTrue(((TideEntityId)local).IsNull, "nor does it convert to one");
+    }
+
     [Test]
     public void PacketFiveReadsFullEntityAndEventTargetsAndRejectsTruncation()
     {

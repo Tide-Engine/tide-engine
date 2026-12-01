@@ -16,7 +16,11 @@
 //                      machine's player owns it, 2: a player owns it, 4: a
 //                      local entity, this machine's, whose birth and lineage
 //                      are its local world's, a namespace of their own),
-//                      u32 prefab (UINT32_MAX: none), u32 parent (its place
+//                      u32 prefab (UINT32_MAX: none; the game's prefab, by
+//                      its number among tide_embed_game.prefabs, a local
+//                      entity says where it's the root of one that local
+//                      code spawned or loaded: the match's say none yet),
+//                      u32 parent (its place
 //                      among the entities, UINT32_MAX: a root; a local
 //                      entity's is a local entity's), u32 born (optional
 //                      presentation metadata; logical identity is solely the
@@ -112,6 +116,11 @@ typedef struct tide_packet {
     // as `wanted` is.
     const uint64_t *shown_local;
     uint32_t shown_local_types;
+    // ...and those that are a local prefab's root whose bit is set here, by the prefab's number among the game's
+    // (tide_embed_game.prefabs, below `shown_local_prefab_count`): local code's Spawn or Scene.Load of one. NULL: none.
+    // Every local entity carried says its prefab where it's the root of one (its row's prefab), however it's shown.
+    const uint64_t *shown_local_prefabs;
+    uint32_t shown_local_prefab_count;
     // The last packet written again, with what's wanted now: it carries the events the last one did, where a new
     // frame's carries those heard since
     bool again;
@@ -127,6 +136,12 @@ static inline bool tide_packet_wants(const tide_packet *p, const uint32_t type)
 static inline bool tide_packet_shows_local(const tide_packet *p, const uint32_t type)
 {
     return p->shown_local && type < p->shown_local_types && (p->shown_local[type >> 6] >> (type & 63u) & 1u) != 0;
+}
+
+// ...and the local entities that are the root of the prefab `prefab` (UINT32_MAX: none)
+static inline bool tide_packet_shows_local_prefab(const tide_packet *p, const uint32_t prefab)
+{
+    return p->shown_local_prefabs && prefab < p->shown_local_prefab_count && (p->shown_local_prefabs[prefab >> 6] >> (prefab & 63u) & 1u) != 0;
 }
 
 // Starts the frame's packet: an empty one with room for the header.
@@ -209,8 +224,8 @@ typedef struct tide_embed_game {
     bool (*start)(void *start, const char *scene);
     // The game's schema as JSON (tide_schema_json) into `out`, as much as `capacity` holds with its NUL: its length
     uint32_t (*schema)(char *out, uint32_t capacity);
-    // A match component's or a command's value with its fields' declared defaults into `out`, its text and lists
-    // empty: false for a type that's neither or a size that isn't its.
+    // A match component's, a command's or a local singleton's of the game's value with its fields' declared defaults
+    // into `out`, its text and lists empty: false for a type that's none of those or a size that isn't its.
     bool (*defaults)(int32_t type, void *out, uint32_t size);
     // The match's events whose records the packet carries (EVENTS), by the schema's type
     uint32_t event_count;

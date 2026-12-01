@@ -103,7 +103,7 @@ namespace Tide.Unity
                 }
                 return false;
             }
-            return Runner.SetComponent(this, Row, Entity.Id, value);
+            return Runner.SetComponent(this, Row, Entity.Key, value);
         }
 
         public string Text(uint handle)

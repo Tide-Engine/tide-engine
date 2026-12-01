@@ -412,7 +412,7 @@ TIDE_TEST(embed_view_carries_what_is_read)
     // The counter alone: no singleton, and none of Shelf's lists, maps and grid in STRINGS
     uint64_t bits[4] = {0};
     want(bits, counter);
-    tide_embed_view_want(e, bits, types, NULL);
+    tide_embed_view_want(e, bits, types, NULL, NULL, 0);
     frames(e, 1, NULL);
     p = tide_embed_view(e, &size);
     TIDE_REQUIRE(p != NULL && u32_at(p, 16) == size);
@@ -433,7 +433,7 @@ TIDE_TEST(embed_view_carries_what_is_read)
 
     // Asked for after the frame: the same frame's packet again, with the singleton and the counter as it was
     want(bits, tally);
-    tide_embed_view_want(e, bits, types, NULL);
+    tide_embed_view_want(e, bits, types, NULL, NULL, 0);
     TIDE_CHECK(tide_embed_view_again(e));
     p = tide_embed_view(e, &size);
     TIDE_REQUIRE(p != NULL && size > small && u32_at(p, 36) == 2u);
@@ -456,7 +456,7 @@ TIDE_TEST(embed_view_carries_what_is_read)
     }
     TIDE_CHECK(unheard == 0u);
     want(bits, (int32_t)ticked);
-    tide_embed_view_want(e, bits, types, NULL);
+    tide_embed_view_want(e, bits, types, NULL, NULL, 0);
     uint32_t heard = 0, kept = 0, later = 0;
     for (int frame = 0; frame < 30; frame++) {
         frames(e, 1, NULL);
@@ -482,7 +482,7 @@ TIDE_TEST(embed_view_carries_what_is_read)
     TIDE_CHECK(!tide_embed_view_again(e));
 
     // Everything again: with no bits, and for types past those said
-    tide_embed_view_want(e, NULL, 0, NULL);
+    tide_embed_view_want(e, NULL, 0, NULL, NULL, 0);
     char *argv2[] = {program};
     tide_embed_destroy(e);
     e = start(1, argv2);
@@ -492,7 +492,7 @@ TIDE_TEST(embed_view_carries_what_is_read)
     TIDE_REQUIRE(p != NULL);
     TIDE_CHECK(section(p, size, TIDE_PACKET_SINGLETON, shelf, &count, NULL) != NULL); // The next game starts with all
     uint64_t none[1] = {0};
-    tide_embed_view_want(e, none, 1u, NULL); // Only the first type is said, and not read: every other is
+    tide_embed_view_want(e, none, 1u, NULL, NULL, 0); // Only the first type is said, and not read: every other is
     frames(e, 1, NULL);
     p = tide_embed_view(e, &size);
     TIDE_REQUIRE(p != NULL);
@@ -518,13 +518,13 @@ TIDE_TEST(embed_view_carries_local_singletons)
     TIDE_CHECK(section(p, size, TIDE_PACKET_SINGLETON, glance, &count, NULL) != NULL); // Everything, as nothing was said
     uint64_t bits[4] = {0};
     want(bits, counter);
-    tide_embed_view_want(e, bits, types, NULL);
+    tide_embed_view_want(e, bits, types, NULL, NULL, 0);
     frames(e, 1, NULL);
     p = tide_embed_view(e, &size);
     TIDE_REQUIRE(p != NULL);
     TIDE_CHECK(section(p, size, TIDE_PACKET_SINGLETON, glance, &count, NULL) == NULL); // Not read: left out
     want(bits, glance);
-    tide_embed_view_want(e, bits, types, NULL);
+    tide_embed_view_want(e, bits, types, NULL, NULL, 0);
     TIDE_CHECK(tide_embed_view_again(e));
     p = tide_embed_view(e, &size);
     TIDE_REQUIRE(p != NULL);
@@ -2135,7 +2135,7 @@ TIDE_TEST(embed_local_entities_are_shown_and_written)
     want(bits, mark);
     want(bits, counter);
     want(local, spark);
-    tide_embed_view_want(e, bits, types, local);
+    tide_embed_view_want(e, bits, types, local, NULL, 0);
     TIDE_CHECK(tide_embed_view_again(e)); // The same frame's packet, with it
     p = tide_embed_view(e, &size);
     TIDE_REQUIRE(p != NULL && u32_at(p, 36) == 3u);
@@ -2165,7 +2165,7 @@ TIDE_TEST(embed_local_entities_are_shown_and_written)
 
     // Shown by Mark too: the child, its parent the spark's place
     want(local, mark);
-    tide_embed_view_want(e, bits, types, local);
+    tide_embed_view_want(e, bits, types, local, NULL, 0);
     frames(e, 1, NULL);
     p = tide_embed_view(e, &size);
     TIDE_REQUIRE(p != NULL && u32_at(p, 36) == 4u);
@@ -2299,7 +2299,7 @@ TIDE_TEST(embed_shown_ticks_have_their_own_local_entities)
     uint64_t bits[4] = {0}, local[4] = {0};
     want(bits, spark);
     want(local, spark);
-    tide_embed_view_want(e, bits, types, local);
+    tide_embed_view_want(e, bits, types, local, NULL, 0);
     press(e, 18); // s
     frames(e, 20, NULL);
     uint32_t size = 0, count = 0, flags = 0, parent = 0;
@@ -2344,6 +2344,107 @@ TIDE_TEST(embed_shown_ticks_have_their_own_local_entities)
     if (travel.refused[0]) printf("    %s\n", travel.refused);
     tide_embed_replay_end(e);
     free(copy);
+    tide_embed_destroy(e);
+}
+
+// The prefab the packet's entity `place` says it's the root of (UINT32_MAX: none)
+static uint32_t prefab_at(const uint8_t *p, const uint32_t place)
+{
+    return u32_at(p, TIDE_PACKET_HEADER + place * TIDE_PACKET_ENTITY + 20u);
+}
+
+// Local entities of a prefab (P loads embed.tprefab's Lamp and spawns another, Lamping), which the other program shows
+// by the prefab (tide_embed_view_want's `prefabs`, by its number among the schema's): their roots, each saying the
+// prefab, after the match's entities; a child shown by a component of its own says none, its parent the root's place;
+// no prefab bit, or a count that leaves it out, shows none; an unloaded one goes; a hundred spawned and put out at once,
+// twice, leave the one still there saying its prefab. The match's own state is as it was.
+TIDE_TEST(embed_local_prefabs_are_shown_by_name)
+{
+    char *argv[] = {program};
+    tide_embed *e = start(1, argv);
+    TIDE_REQUIRE(e != NULL);
+    frames(e, 10, NULL);
+    const int32_t flame = type_named("Flame");
+    const uint32_t types = tide_game_layout.type_count + 3u;
+    TIDE_REQUIRE(flame >= 0 && types <= 256u);
+    const uint64_t hash = tide_game_api.hash;
+    uint32_t size = 0, count = 0, flags = 0, parent = 0;
+    const char *schema = tide_embed_schema(e, &size);
+    TIDE_REQUIRE(schema != NULL);
+    TIDE_CHECK(strstr(schema, "\"prefabs\":[\"Lamp\"]") != NULL); // Lamp is prefab 0
+    // A local singleton's declared defaults, which another program's component of it is authored from
+    char said[128];
+    snprintf(said, sizeof said, "{\"name\":\"Desk\",\"kind\":\"struct\",\"size\":%u,\"local\":-1,\"defaults\":\"", (unsigned)sizeof(Desk));
+    TIDE_CHECK(strstr(schema, said) != NULL);
+
+    press(e, 15); // p
+    const uint8_t *p = tide_embed_view(e, &size);
+    TIDE_REQUIRE(p != NULL);
+    TIDE_CHECK(u32_at(p, 36) == 2u); // None shown: Main's scene and the counter
+
+    uint64_t bits[4] = {0}, local[4] = {0}, prefabs[1] = {1u};
+    want(bits, flame);
+    tide_embed_view_want(e, bits, types, NULL, prefabs, 1u);
+    TIDE_CHECK(tide_embed_view_again(e));
+    p = tide_embed_view(e, &size);
+    TIDE_REQUIRE(p != NULL && u32_at(p, 36) == 4u);
+    uint64_t first[2], second[2];
+    entity_of(p, 2u, first, &flags, &parent);
+    TIDE_CHECK(flags == TIDE_PACKET_LOCAL_ENTITY && parent == TIDE_PACKET_NONE && prefab_at(p, 2u) == 0u);
+    entity_of(p, 3u, second, &flags, &parent);
+    TIDE_CHECK(flags == TIDE_PACKET_LOCAL_ENTITY && parent == TIDE_PACKET_NONE && prefab_at(p, 3u) == 0u);
+    TIDE_CHECK(first[1] != second[1]);
+    TIDE_CHECK(prefab_at(p, 0u) == TIDE_PACKET_NONE && prefab_at(p, 1u) == TIDE_PACKET_NONE); // The match's say none
+    const uint8_t *rows = NULL;
+    const uint8_t *values = section(p, size, TIDE_PACKET_COMPONENT, flame, &count, &rows);
+    TIDE_REQUIRE(values != NULL && count == 2u);
+    Flame levels[2];
+    memcpy(levels, values, sizeof levels);
+    TIDE_CHECK(u32_at(rows, 0) >= 2u && u32_at(rows, 4) >= 2u && levels[0].level + levels[1].level == 11); // 4, and 7 spawned
+
+    // Their wicks too, by a component of their own: no prefab, their parents the roots
+    want(local, flame);
+    tide_embed_view_want(e, bits, types, local, prefabs, 1u);
+    TIDE_CHECK(tide_embed_view_again(e));
+    p = tide_embed_view(e, &size);
+    TIDE_REQUIRE(p != NULL && u32_at(p, 36) == 6u);
+    uint32_t roots = 0, wicks = 0;
+    for (uint32_t k = 2; k < 6u; k++) {
+        uint64_t key[2];
+        entity_of(p, k, key, &flags, &parent);
+        if (prefab_at(p, k) == 0u && parent == TIDE_PACKET_NONE) roots++;
+        if (prefab_at(p, k) == TIDE_PACKET_NONE && parent >= 2u && parent < 6u && prefab_at(p, parent) == 0u) wicks++;
+    }
+    TIDE_CHECK(roots == 2u && wicks == 2u);
+
+    // No prefab bit, or a count short of it: none by their prefab
+    tide_embed_view_want(e, bits, types, NULL, prefabs, 0u);
+    TIDE_CHECK(tide_embed_view_again(e));
+    p = tide_embed_view(e, &size);
+    TIDE_CHECK(p != NULL && u32_at(p, 36) == 2u);
+    tide_embed_view_want(e, bits, types, NULL, NULL, 1u);
+    TIDE_CHECK(tide_embed_view_again(e));
+    p = tide_embed_view(e, &size);
+    TIDE_CHECK(p != NULL && u32_at(p, 36) == 2u);
+
+    // U unloads the loaded one: the spawned one's left
+    tide_embed_view_want(e, bits, types, NULL, prefabs, 1u);
+    press(e, 20); // u
+    p = tide_embed_view(e, &size);
+    TIDE_REQUIRE(p != NULL && u32_at(p, 36) == 3u);
+    values = section(p, size, TIDE_PACKET_COMPONENT, flame, &count, &rows);
+    TIDE_REQUIRE(values != NULL && count == 1u);
+    memcpy(levels, values, sizeof levels[0]);
+    TIDE_CHECK(levels[0].level == 7 && prefab_at(p, 2u) == 0u);
+
+    // A hundred at once, put out the next frame, twice: what's kept of them goes, and the one left still says its prefab
+    press(e, 10); // k
+    press(e, 10);
+    frames(e, 2, NULL);
+    p = tide_embed_view(e, &size);
+    TIDE_REQUIRE(p != NULL && u32_at(p, 36) == 3u);
+    TIDE_CHECK(prefab_at(p, 2u) == 0u);
+    TIDE_CHECK(tide_game_api.hash == hash);
     tide_embed_destroy(e);
 }
 

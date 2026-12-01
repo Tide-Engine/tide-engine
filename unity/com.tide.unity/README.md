@@ -260,14 +260,32 @@ once. A local singleton is read and written outside a match too.
 
 This machine's local entities (`local Spawn(...)`, or game C#'s `Local.Spawn`)
 show the same way: a view rule naming a component shows each local entity that
-has it, in a match or not, through a GameObject of the rule's prefab, placed by
-its `Transform`, with the rule's component on it as for a match entity.
-`entity.Local` says it's one. All of its components are this machine's, so
-`entity.Set(value)` writes one whole, every field. A `LocalEntity` a data
-struct holds finds its GameObject: `runner.GameObjectOf(sparks.first)` (null
-while no rule shows it). A command isn't sent to one (`Send` says so and
-returns false), and no match event is sent to it. Its GameObject goes when the
-entity does. The same `TideEntity` holds its authored
+has it, and one naming a prefab of the game's each local entity that is the
+root of one, in a match or not, through a GameObject of the rule's prefab,
+placed by its `Transform`, with the rule's component on it as for a match
+entity. A Unity prefab or a scene's contents that local code loads
+(`local Scene.Load(...)`) shows through its own GameObjects, a scene loaded
+beside the others for it, as the match's do. `entity.Local` says it's one. All
+of its components are this machine's, so `entity.Set(value)` writes one whole,
+every field, and the Unity textures and objects its components hold in the
+inspector are handed to it. A `LocalEntity` a data struct holds finds its
+GameObject: `runner.GameObjectOf(sparks.first)` (null while nothing shows it);
+its handle is a `TideLocalEntityId`, which no lookup takes for a match
+entity's `TideEntityId` (`runner.LocalEntityOf(gameObject)` gives it). A
+command isn't sent to one (`Send` and `SendCommand` say so and return false),
+and no match event is sent to it. Its GameObject goes when the entity does.
+
+Each local singleton of the game's has a component of its own,
+`Tide.Authoring.Settings` for `local singleton Settings` (Add Component > Tide),
+which a designer puts on any GameObject of a scene and sets with no code: its
+values are written into the singleton, the whole of it, as the game starts and
+as its scene loads later, before that frame's views. In Play it shows the
+singleton's values, and an edit in the inspector writes them again
+(`component.Write()` from a script). What Unity can't author, and a `Texture`
+or GameObject left empty, stays as the singleton has it; disabling or removing
+the component leaves the singleton as it is. With more than one, the active
+scene's is written and a warning names the rest; with none in the active
+scene, the first loaded. The same `TideEntity` holds its authored
 components and live binding; `Showing` says whether it is currently bound. Scripts
 can find it and subscribe to its events before the match starts. `TideRunner.Current.Send(command)`
 sends a command, as local code's call of it does.
@@ -383,7 +401,7 @@ it has a size, as above. A script can set the field in Play
 the next frame; a field left empty keeps the default its Tide declaration
 gives it. A singleton's local `Texture` field is set the same way from a
 script, `runner.Get<Tide.Authoring.Hud>().logo = texture;`, as a singleton has no
-inspector, and a local singleton's through its data struct,
+inspector, and a local singleton's through its component in a scene or its data struct,
 `runner.Set(new Tide.Game.Hud { logo = texture })`. A player build keeps the textures as it keeps anything a prefab or
 a scene references. An image the game declares itself, `asset Texture logo =
 "logo.png";` in a `.tide` file, is Tide's own import of that file and draws in

@@ -23,7 +23,7 @@ typedef struct tide_embed tide_embed;
 
 // What another language binds against: a change to anything here that it lays
 // out or calls changes the number, and tide_embed_abi says it.
-#define TIDE_EMBED_ABI 32u
+#define TIDE_EMBED_ABI 33u
 uint32_t tide_embed_abi(void);
 
 typedef struct tide_embed_desc {
@@ -134,7 +134,11 @@ const uint8_t *tide_embed_view(const tide_embed *e, uint32_t *size);
 // `local`, as many bits, says which of this machine's local entities the packet carries, after the match's: those
 // that have a component whose bit is set (the other program shows them, as a Unity view rule naming the component
 // does), each with the components `bits` says, in, and outside, a match. NULL: none, as before the first call.
-void tide_embed_view_want(tide_embed *e, const uint64_t *bits, uint32_t types, const uint64_t *local);
+// `prefabs` has a bit for each of the game's first `prefab_count` prefabs (the schema's "prefabs", in its order): the
+// packet carries the local entities that are the root of one whose bit is set, too (local code's Spawn or Scene.Load of
+// it, as a Unity view rule naming the prefab shows). NULL or 0: none.
+void tide_embed_view_want(tide_embed *e, const uint64_t *bits, uint32_t types, const uint64_t *local, const uint64_t *prefabs,
+                          uint32_t prefab_count);
 
 // Writes the last frame's view packet again, with what's read now: the same worlds, entities in the same places and
 // events, so the other program can ask for a type the moment something of its reads it for the first time, without

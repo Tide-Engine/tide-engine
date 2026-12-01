@@ -105,4 +105,21 @@ namespace Tide.Unity
         public override string ToString() => IsNull ? "none" : $"Entity({birth:x16}:{lineage:x16})";
         public static implicit operator TideEntityId(TideEntityRow row) => row.Id;
     }
+
+    // One of this machine's local entities: the local world's handle, laid out as TideEntityId (a LocalEntity field of a
+    // value). Its handles are a namespace of their own, the same two words may be a match entity's too, so it's a type
+    // of its own: a lookup (TideRunner.GameObjectOf) or a command never takes one for the other.
+    [StructLayout(LayoutKind.Sequential)]
+    public struct TideLocalEntityId : IEquatable<TideLocalEntityId>
+    {
+        public ulong birth;
+        public ulong lineage;
+        public bool IsNull => birth == 0 && lineage == 0;
+        public bool Equals(TideLocalEntityId other) => birth == other.birth && lineage == other.lineage;
+        public override bool Equals(object value) => value is TideLocalEntityId other && Equals(other);
+        public override int GetHashCode() => unchecked(birth.GetHashCode() * 397 ^ lineage.GetHashCode());
+        public static bool operator ==(TideLocalEntityId a, TideLocalEntityId b) => a.Equals(b);
+        public static bool operator !=(TideLocalEntityId a, TideLocalEntityId b) => !a.Equals(b);
+        public override string ToString() => IsNull ? "none" : $"LocalEntity({birth:x16}:{lineage:x16})";
+    }
 }

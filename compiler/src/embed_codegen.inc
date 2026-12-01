@@ -329,17 +329,20 @@ static void gen_embed_local_entities(gen *g, const char *indent)
         }
         sb_printf(o, "%sif (tide_lshow%d) {\n%s    for (uint32_t i = 0; i < l->%s.count; i++) {\n", indent, a, indent, arch_name(g, a));
         sb_printf(o, "%s        if (tide_row_gone(%s)) continue;\n", indent, arch_cell(g, "l", a, 0, "tide_entity", "i", false));
-        if (sparse) {
-            sb_printf(o, "%s        if (!(", indent);
-            embed_local_shown(g, o, a, true);
-            sb_put(o, ")) continue;\n");
-        }
         sb_printf(o, "%s        const tide_entity e = *%s;\n", indent, arch_cell(g, "l", a, 0, "tide_entity", "i", false));
+        // Shown by a component it has, or by the prefab it's the root of (the prefab is said either way, for the
+        // other program's rules to go by)
+        if (local_prefab_roots(g)) sb_printf(o, "%s        const uint32_t prefab = tide_prefab_of(l, e);\n", indent);
+        sb_printf(o, "%s        if (!(", indent);
+        if (sparse) embed_local_shown(g, o, a, true);
+        else sb_printf(o, "tide_lcomp%d", a);
+        if (local_prefab_roots(g)) sb_put(o, " || tide_packet_shows_local_prefab(out, prefab)");
+        sb_put(o, ")) continue;\n");
         sb_printf(o, "%s        const uint32_t row[8] = {(uint32_t)e.birth, (uint32_t)(e.birth >> 32), (uint32_t)e.lineage, (uint32_t)(e.lineage >> 32),\n"
-                     "%s                                 TIDE_PACKET_LOCAL_ENTITY, TIDE_PACKET_NONE, TIDE_PACKET_NONE, tide_entity_born(&l->entities, e)};\n"
+                     "%s                                 TIDE_PACKET_LOCAL_ENTITY, %s, TIDE_PACKET_NONE, tide_entity_born(&l->entities, e)};\n"
                      "%s        memcpy(tide_packet_grow(out, TIDE_PACKET_ENTITY, false), row, sizeof row);\n"
                      "%s        tide_packet_local_place(out, e, n);\n%s        n++;\n%s    }\n%s}\n",
-                  indent, indent, indent, indent, indent, indent, indent);
+                  indent, indent, local_prefab_roots(g) ? "prefab" : "TIDE_PACKET_NONE", indent, indent, indent, indent, indent);
     }
     if (prog->hierarchy[1]) { // Parents, of the local world's, now every shown one has its place
         sb_printf(o, "%sfor (uint32_t k = local_from; k < n; k++) {\n"
@@ -351,15 +354,17 @@ static void gen_embed_local_entities(gen *g, const char *indent)
     }
 }
 
-// Whether each local archetype's entities are shown, for gen_embed_local_entities and gen_embed_local_rows
+// Whether each local archetype's entities are shown, for gen_embed_local_entities and gen_embed_local_rows: by a
+// component of theirs (tide_lcomp), or, where local code makes prefabs, any of them may be by its prefab
 static void gen_embed_local_shows(gen *g, const char *indent)
 {
     sb *o = &g->c;
     for (int a = 0; a < g->prog->archetypes.count; a++) {
         if (!embed_local_archetype(g, a)) continue;
-        sb_printf(o, "%sconst bool tide_lshow%d = ", indent, a);
+        sb_printf(o, "%sconst bool tide_lcomp%d = ", indent, a);
         embed_local_shown(g, o, a, false);
-        sb_printf(o, ";\n%s(void)tide_lshow%d;\n", indent, a);
+        sb_printf(o, ";\n%sconst bool tide_lshow%d = tide_lcomp%d%s;\n%s(void)tide_lcomp%d;\n%s(void)tide_lshow%d;\n", indent, a, a,
+                  local_prefab_roots(g) ? " || out->shown_local_prefabs != NULL" : "", indent, a, indent, a);
     }
 }
 
@@ -1374,6 +1379,23 @@ static void gen_embed(gen *g)
     for (int c = 0; c < prog->components.count; c++) {
         const decl *d = prog->components.items[c];
         if (!embed_component_listed(g, c)) continue;
+        const char *name = type_cname(d);
+        sb_printf(o, "    case %d: { // " STR_FMT "\n        if (size != sizeof(%s)) return false;\n", layout_index(&types, d),
+                  STR_ARG(d->qualified), name);
+        path_list paths = {0};
+        text_paths(d, "", &paths);
+        if (paths.count) sb_put(o, "        const uint64_t mark = tide_scratch_mark();\n");
+        sb_printf(o, "        %s v = ", name);
+        gen_value(g, o, d, NULL, 0);
+        sb_put(o, ";\n");
+        for (int k = 0; k < paths.count; k++) sb_printf(o, "        memset(&v.%s, 0, sizeof v.%s);\n", paths.items[k].path, paths.items[k].path);
+        if (paths.count) sb_put(o, "        tide_scratch_reset(mark);\n");
+        sb_put(o, "        memcpy(out, &v, sizeof v);\n        return true;\n    }\n");
+    }
+    // ...and each local singleton's of the game's, which another program's component of it is authored from
+    for (int i = 0; i < prog->singletons.count; i++) {
+        const decl *d = prog->singletons.items[i];
+        if (layout_index(&types, d) < 0 || !d->is_local || d->builtin || d->part_of) continue;
         const char *name = type_cname(d);
         sb_printf(o, "    case %d: { // " STR_FMT "\n        if (size != sizeof(%s)) return false;\n", layout_index(&types, d),
                   STR_ARG(d->qualified), name);
