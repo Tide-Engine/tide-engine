@@ -201,6 +201,16 @@ errors `tweak_field_write`, `tweak_field_value`.
   tweaks.json, `here(local)` this machine's copy, `send(local)` the command). `tide_tweaks_read` reads text over the
   code's values (a wrong shape skipped, text that isn't an object false with the code's values);
   `tide_tweaks_write` writes what differs from the code's, `%.9g` floats and `%.17g` doubles, which read back the same.
+  - **A hosted server build has no files** (2026-12-02): `tide_tweaks_write` is the one function of the engine's
+    library that opens a file (`fopen`), and tweaks.c is compiled into every game. In a managed hosting build
+    (`TIDE_SERVER_BUILD` on `__wasm__`, `tide/managed_run.h`) that made the server module import
+    `wasi_snapshot_preview1.fd_prestat_get` and `fd_prestat_dir_name`, which the hosting service's import allowlist
+    refuses ("Unsupported server import"), so no bundle built since tweaks landed could be deployed. There it now
+    returns false without touching a file; nothing calls it in a server (the CLI's dev server does, on the
+    developer's machine). Checked by building Duel's bundle with a staged tide (`tide deploy --bundle-only`): the
+    module's imports are `env.memory`, `tide_host.entropy`, `tide_host.send` and WASI's `clock_time_get`,
+    `fd_close`, `fd_seek`, `fd_write`, `sched_yield`, and the service runs it. **Gap:** no engine test reads a
+    hosted module's imports; only `Tide-Engine/tide-services`' `generated.test.mjs` does, with a staged tide.
 - **Codegen** (`gen_tweaks_api`): the table, `tide_tweaks_code` (each tweak's `code_value`, or its value where the file
   gives none), `tide_tweaks_here`, `tide_tweaks_send` (`tide_local_send_TideSetTweaks` with the local copy) and
   `tide_game_tweaks()`, which a build without dev or tweaks also has, returning NULL; the header declares it.

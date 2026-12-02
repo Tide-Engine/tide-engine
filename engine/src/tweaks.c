@@ -179,6 +179,11 @@ bool tide_tweaks_save(const tide_tweak *t, const void *values)
 bool tide_tweaks_write(const char *file, const char *name, const char *value)
 {
     if (!file || !file[0] || !name || !name[0] || !value) return false;
+#if defined(TIDE_SERVER_BUILD) && defined(__wasm__)
+    // A hosted server (tide/managed_run.h) has no files: its module may import nothing that opens one, and the
+    // hosting service refuses a module that does. Tweaks' files are a dev build's, on the developer's machine.
+    return false;
+#else
     char *text = NULL;
     size_t length = 0;
     FILE *f = fopen(file, "rb");
@@ -212,4 +217,5 @@ bool tide_tweaks_write(const char *file, const char *name, const char *value)
     if (fclose(f) != 0) ok = false;
     free(text);
     return ok;
+#endif
 }
