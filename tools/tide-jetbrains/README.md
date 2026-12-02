@@ -44,8 +44,8 @@ are in its inputs, picked from a list of what fits there; what's worked out is
 a node wired in. Edits are commands on the IDE's document, so undo,
 local history and saving work as on any file. **Convert to Tide Graph** on a
 `.tide` file makes a graph of it with `tide graph`; **Show as Tide** opens the
-Tide a graph stands for. The editor is a web page (`tools/tide-graph` in Tide's
-repository, the same as VS Code's) in the IDE's JCEF browser: on a runtime
+graph's Tide source in a read-only tab. The editor is a web page
+(`tools/tide-graph` in Tide's repository, the same as VS Code's) in the IDE's JCEF browser: on a runtime
 without JCEF, a graph shows as its JSON with a notice saying why.
 
 ## Running the game

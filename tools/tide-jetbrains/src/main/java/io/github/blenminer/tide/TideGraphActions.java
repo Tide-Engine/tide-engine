@@ -12,7 +12,7 @@ import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
-import com.intellij.openapi.fileEditor.FileEditorManager;
+import com.intellij.openapi.fileEditor.OpenFileDescriptor;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.Task;
 import com.intellij.openapi.project.DumbAwareAction;
@@ -77,7 +77,7 @@ public final class TideGraphActions {
         if (project.isDisposed()) return;
         final LightVirtualFile tide = new LightVirtualFile(graph.getNameWithoutExtension() + ".tide", text);
         tide.setWritable(false);
-        FileEditorManager.getInstance(project).openFile(tide, true);
+        new OpenFileDescriptor(project, tide).navigate(true);
     }
 
     // Runs tide with `args` in the file's folder: its output, or null after saying what went wrong
@@ -148,7 +148,9 @@ public final class TideGraphActions {
                 final VirtualFile folder = file.getParent();
                 folder.refresh(false, false);
                 final VirtualFile graph = LocalFileSystem.getInstance().refreshAndFindFileByPath(file.getPath() + "graph");
-                if (graph != null) ApplicationManager.getApplication().invokeLater(() -> FileEditorManager.getInstance(project).openFile(graph, true));
+                if (graph != null) ApplicationManager.getApplication().invokeLater(() -> {
+                    if (!project.isDisposed() && graph.isValid()) new OpenFileDescriptor(project, graph).navigate(true);
+                });
             }
         }.queue();
     }
