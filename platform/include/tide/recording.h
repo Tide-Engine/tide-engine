@@ -32,6 +32,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "tide/devices.h"
 #include "tide/net.h"
 #include "tide/timeline.h"
 
@@ -224,6 +225,9 @@ typedef struct tide_recording_replayed {
     char why[200];
 } tide_recording_replayed;
 
+// The bytes of the file at `path`, to free(), with their size: NULL, saying why into `why`, where it can't be read.
+uint8_t *tide_recording_read(const char *path, size_t *size, char *why, size_t why_size);
+
 // Replays the recording in `data`. True where it loaded, whatever it found:
 // `out` says.
 bool tide_recording_replay(const tide_recording_replay_desc *desc, const uint8_t *data, size_t size,
@@ -232,3 +236,83 @@ bool tide_recording_replay(const tide_recording_replay_desc *desc, const uint8_t
 bool tide_recording_replay_file(const tide_recording_replay_desc *desc, const char *path, tide_recording_replayed *out);
 // What a replay found, on a line, as a host says it: "SAME: 3600 ticks (0 to 3600)", "DIFFERENT at tick 812: ...".
 void tide_recording_replayed_text(const tide_recording_replayed *replayed, char *out, size_t size);
+
+// ---------------------------------------------------------------------------
+// A player's side of a match: what their machine's own code read, frame by
+// frame (platform/src/recording.c).
+//
+// A recording is the match, the same bytes whichever machine wrote it. What a
+// player saw of it also hangs on what no match holds: the mouse, keys and
+// touches their game's local code read, how long each frame was, which tick
+// each one showed, their ping. A side is those, written by the player's own
+// machine as it plays, in a file beside the recording and not in it: the
+// match's recordings stay the same for everyone, and a player's side is one
+// small part their machine can send by itself. Replayed with a recording of
+// the match (`--replay-match`, with `--replay-side`), the game's local code
+// runs again on what it read then, in that player's place.
+//
+// It is what local code read, not what it made of it: local state at the
+// side's first frame is a fresh game's, and a frame shows its tick as the
+// server made it, where the player's machine showed its own guess of it.
+//
+// The bytes: "TIDESIDE", the version (1), the game's layout hash and
+// simulation, the ticks a second, the player (tide_player_id.id), the size of
+// a tide_devices; then its frames, each its size and bytes, to a size of 0,
+// which one closed ends with, or the end of the bytes. A frame: the tick shown
+// (ticks run, predicted ones too), the last tick the server confirmed, the
+// frame's seconds, how far it was between its two ticks, the ping in
+// milliseconds, the screen's width, height and scale, what the session says
+// (bit 0: this machine runs the match, bit 1: it's open, bit 2: the room's
+// code follows, where it changed: a byte for its length, and its bytes), then
+// the devices as what changed since the frame before's (all zeros before the
+// first): pairs of bytes that stayed (u16) and bytes that changed (u16), and
+// those bytes.
+
+#define TIDE_SIDE_VERSION 1u
+
+typedef struct tide_side_frame {
+    uint32_t tick;          // The tick its views showed: ticks this machine had run, predicted ones included
+    uint32_t verified_tick; // ...and the last the server had confirmed to it
+    float seconds;          // The frame's length
+    float alpha;            // How far the frame was between the tick before and the one shown, 0 to 1
+    uint32_t ping_ms;
+    tide_float2 screen;     // The screen's size, and its pixels to a point
+    float scale;
+    bool server, open;      // Session.server and Session.open: this machine ran the match, and others could join it
+    char room[64];          // Session.room (TIDE_NETWORK_ADDRESS_BYTES), "" for none
+    tide_devices devices;   // What the frame's local code read
+} tide_side_frame;
+
+typedef struct tide_side_file tide_side_file;
+
+// Nothing is written until a frame is. `path` is copied; a side begun again
+// (tide_side_end, then a frame) is the next file, its number before its
+// extension, as a recording's. NULL without the memory.
+tide_side_file *tide_side_create(const tide_game *game, uint32_t tick_rate, const char *path);
+void tide_side_destroy(tide_side_file *s);
+// A frame of a match this machine's `player` is in, given to the system as it's written.
+void tide_side_write(tide_side_file *s, uint32_t player, const tide_side_frame *frame);
+// The match is over for this machine: the file is ended.
+void tide_side_end(tide_side_file *s);
+// As a recording's: `ticks` are its frames, and `start_bytes` its heads.
+void tide_side_status_of(const tide_side_file *s, tide_recording_status *out);
+
+typedef struct tide_side_about {
+    uint32_t tick_rate;
+    uint32_t player;
+    uint32_t frames;     // Whole frames in it
+    uint32_t first, last; // The ticks its first and last frames showed
+    bool unfinished;     // Never closed: its machine stopped, or is still writing it
+    bool other_build;    // Of another build of the same layout
+} tide_side_about;
+
+typedef struct tide_side tide_side;
+
+// A side's bytes, copied, to read frame by frame with `game`'s build. NULL,
+// saying why into `why`, for bytes that aren't one, or of a build whose data
+// or devices are laid out otherwise.
+tide_side *tide_side_load(const tide_game *game, const uint8_t *data, size_t size, tide_side_about *about, char *why,
+                          size_t why_size);
+// The next frame, in order: false at its end.
+bool tide_side_next(tide_side *s, tide_side_frame *frame);
+void tide_side_free(tide_side *s);

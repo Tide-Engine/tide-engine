@@ -209,7 +209,7 @@ Read the notes for every subsystem the task touches. Paths and former section re
 | Session/net/delta runtime, inputs, commands, lead, migration and verification | `notes/netcode.md` |
 | Dedicated server builds, multiple matches, match IDs and authentication/admission | `notes/dedicated-servers.md` |
 | Shards: one world split across servers, ghosts, handoff, the engine's orchestrator | `notes/sharding.md` |
-| `tide/recording.h`, a match kept in a file as it runs and replayed with no window (`--record-match`, `--replay-match`, `--record-matches`), the timeline's streamed format, the hosting and managed recording hooks, `bench/recording/` | `notes/recording.md` |
+| `tide/recording.h`, a match kept in a file as it runs and replayed with no window (`--record-match`, `--replay-match`, `--record-matches`), a recording shown from a player's side and the side each player's machine keeps (`--replay-player`, `--replay-side`), the timeline's streamed format, the hosting and managed recording hooks, `bench/recording/` | `notes/recording.md` |
 | Managed WASM hosting, local-build deployment, simulation compatibility, recovery and prepaid billing | `notes/managed-hosting.md` in `Tide-Engine/tide-services` |
 | Verified/local event handlers and generated listeners | `notes/verified-and-local-handlers.md` |
 | RTC, rooms, UDP/relay transport and peer tests | `notes/webrtc-and-rooms.md` |

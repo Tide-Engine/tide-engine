@@ -75,6 +75,7 @@ typedef struct tide_headless_desc {
     // notch and rounded corners make the safe area (tide_platform_safe_area); zeros for none
     float insets[4];
     uint32_t frames;   // The run ends once this many drew; 0 for when its script quits
+    bool ends;         // The host ends the run itself (tide_platform_quit): it needs neither
     // How many frames make up a second of its time, from 1 to 1000; 0 for 60. Another rate than the match's ticks
     // has frames with a tick and frames without, as a window's do. A recorded GIF still plays 30 pictures a second.
     uint32_t frame_rate;

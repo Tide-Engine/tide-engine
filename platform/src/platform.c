@@ -436,7 +436,7 @@ void tide_platform_open_headless(const tide_headless_desc *desc)
     if (headless_run.record) headless_run.record = tide_platform_players_file(headless_run.record);
     // The script first: a line that's wrong needs no window to say so
     if (headless_run.script && !tide_script_load(headless_run.script)) exit(2);
-    if (!headless_run.frames && !tide_script_quits() && !headless_run.interactive) {
+    if (!headless_run.frames && !tide_script_quits() && !headless_run.interactive && !headless_run.ends) {
         fprintf(stderr, "tide: nothing ends this run, and it has no window to close: give it --frames <n>, or its script a "
                         "`quit` line\n");
         exit(2);

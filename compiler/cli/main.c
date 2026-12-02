@@ -165,7 +165,7 @@ static const char *dispatch_folder(int argc, char **argv)
         "--script", "--microphone", "--interactive", "--frames", "--scale", "--frame-rate",
         "--latency", "--jitter", "--loss", "--players", "--seed", "--define",
         "--scene", "--title", "-o", "--assets", "--report", "--measured", "--from",
-        "--record-match", "--replay-match", "--record-matches"
+        "--record-match", "--replay-match", "--record-matches", "--replay-side", "--replay-player"
     };
     const char *zero[] = {
         "--server", "--strip-server-assets", "--strip-assets", "--asset-sizes", "--anonymous", "--udp-only",
@@ -349,7 +349,7 @@ static int command_main(const int argc, char **argv)
     bool profile = false, profile_warmup = false, profile_bounded = false;
     bool from = false; // --from: the match starts from a checkpoint
     // --record-match or --record-matches, the first of them, and --replay-match: a match kept in a file, and run again
-    bool records = false, record_one = false, replays = false;
+    bool records = false, record_one = false, replays = false, replays_shown = false;
     for (int i = 2; i < argc; i++) {
         const char *a = argv[i];
         const int left = argc - i - 1; // Arguments after this one
@@ -409,6 +409,22 @@ static int command_main(const int argc, char **argv)
             else records = true;
             server_args |= folder;
             record_one |= !folder && !replay;
+        } else if (run && (strcmp(a, "--replay-side") == 0 || strcmp(a, "--replay-player") == 0)) {
+            // Whose side --replay-match shows a recording from: a player's number, or the file their machine kept
+            const bool side = a[9] == 's';
+            if (left < 1 || !argv[i + 1][0] || argv[i + 1][0] == '-') {
+                fputs(side ? "tide: --replay-side takes a player's side of the match, the file kept beside its recording, like "
+                             "`--replay-side match-2.side`\n"
+                           : "tide: --replay-player takes the player whose side the recording is shown from, like "
+                             "`--replay-player 2`\n", stderr);
+                free(defines);
+                return 2;
+            }
+            game_args[game_arg_count++] = a;
+            game_args[game_arg_count] = side ? path_absolute(argv[i + 1]) : argv[i + 1];
+            game_arg_count++;
+            i++;
+            replays_shown = true;
         } else if (run && strcmp(a, "--from") == 0) {
             // The game says what's wrong with a name
             if (left < 1 || !argv[i + 1][0] || argv[i + 1][0] == '-' || from) {
@@ -663,6 +679,12 @@ static int command_main(const int argc, char **argv)
     if (opts.server && record_one) {
         fputs("tide: a server keeps each of its matches in a file of a folder: `--server --record-matches <folder>`, not "
               "--record-match <file>\n", stderr);
+        free(defines);
+        return 2;
+    }
+    if (replays_shown && !replays) {
+        fputs("tide: --replay-player and --replay-side say whose side a recording is shown from: they go with "
+              "`--replay-match <file>`\n", stderr);
         free(defines);
         return 2;
     }

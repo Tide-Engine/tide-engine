@@ -1,8 +1,9 @@
 # Match recordings: a match kept in a file, and run again
 
 `platform/include/tide/recording.h`, `platform/src/recording.c`, `platform/src/timeline.c`, the standard host's
-`--record-match` / `--replay-match`, `tide_serve`'s `--record-matches`, `tide_hosting_desc.record_*`, the managed
-reactor's `tide_managed_recording*`, `bench/recording/`. Built 2026-12-02 (Claude). Off everywhere unless asked.
+`--record-match` / `--replay-match` / `--replay-player` / `--replay-side`, `tide_serve`'s `--record-matches`,
+`tide_hosting_desc.record_*`, the managed reactor's `tide_managed_recording*`, `bench/recording/`. Built 2026-12-02
+(Claude). Off everywhere unless asked.
 
 The last two sections are **proposals for the owner**, not decisions: what a training pipeline still lacks, and the
 service side (storage, upload, stitching, consent, identity). Nothing in them is built or agreed.
@@ -99,16 +100,151 @@ Limits:
 
 - The whole file and every record are in memory during a replay (the loader is the timeline's). At the sizes below
   an hour is under 9 MB, so this is a limit for day-long server matches, not for a game's rounds.
-- `--replay-match` draws nothing. Frames from a recording come through the timeline instead: `tide_embed_replay`
-  shows a streamed recording (tested), and the dev menu's Recordings list loads `checkpoints/<name>.recording`
-  through the same loader (not exercised through the menu with a version 3 file). Both show the side of the player
-  in the head, with this machine's local state as it is now: see the proposals.
+- `--replay-match` alone draws nothing. Frames come from the shown replay (next section), from `tide_embed_replay`
+  (a streamed recording, tested) and from the dev menu's Recordings list, which loads `checkpoints/<name>.recording`
+  through the same loader (not exercised through the menu with a version 3 file). The last two show the side of the
+  player in the head, with this machine's local state as it is now.
 - The replay runs on the host's pool. See the open bug below.
+
+## Shown from a player's side, and a player's own part: the side (2026-12-02, later the same day)
+
+The owner's direction after the first merge: player views are needed; replay "acting as player X" with their events
+replayed; local state won't match by itself, so each client keeps its part and the parts are merged, which also
+takes work off the host. Consent and the legal side are the owner's, after this is shown to work. Built here: the
+replay through the views, and each machine's part as a file. Upload and merging are the service's and not built.
+
+### `--replay-match` shown
+
+`tide_run_match_replay_shown`: `--replay-match` with any of `--replay-player <n>`, `--replay-side <file>`,
+`--frames`, `--script`, `--capture`, `--record`. Without them it is the check as before (no platform, exits in
+`tide_run_begin`).
+
+- The platform opens headless with `tide_headless_desc.ends` (new: the host ends the run itself, so neither
+  `--frames` nor a script's quit is needed, and a `TIDE_HIDDEN` run is accepted). Local state and a session are made
+  as usual, but no match starts: `tide_run_replay_show` loads the file into the dev timeline's replay slot
+  (`tide_run_travel.replay`), playing.
+- Whose side: `about.player` is the head's (the recording machine's), overridden by a side's player, then by
+  `--replay-player`. `set_session` gets that player each frame. A server's recording has player 0: the line says so
+  and names `--replay-player`.
+- A tick a frame without a side (`tide_run_travel_seconds` advances by the run's fixed frame length at the match's
+  rate), to the last tick, then `tide_platform_quit`. `--frames` ends it sooner ("stopped there").
+- **Events.** `tide_run_travel_gather`: before a frame's world is asked for, the events of every tick passed since
+  the last frame (`tide_timeline_heard`, at most `TIDE_RUN_TRAVEL_HEARD_MOST` 64 ticks, a longer jump hears the tick
+  it lands on alone) go into a log that `game->events` gets that frame. This is in the shared replay path, so the
+  dev menu's replay of a recording now hears its events too (it heard none before). What the frame's own views
+  send still goes nowhere (`tide_run_travel_discard`).
+- The verdict is `tide_timeline_check_of` for the ticks the frames came to, printed by `tide_run_replay_said` from
+  `tide_run_close` (before the session and its replay go) and the headless finish; `tide_run_said_failed` carries
+  DIFFERENT to exit code 1. Not loaded is exit 2 before any frame.
+
+### The side: format
+
+A file of its own, not a track in the recording, so that every machine's recording of one match stays the same
+ticks (parts can be told apart from the match and the match stored once), and so that a part is only ever one
+player's. `TIDE_SIDE_VERSION` 1:
+
+| At | What |
+|---|---|
+| 0 | `TIDESIDE` |
+| 8 | version, u32 |
+| 12 | layout hash, u64 |
+| 20 | simulation ID, 32 bytes |
+| 52 | ticks a second |
+| 56 | the player (`tide_player_id.id`) |
+| 60 | `sizeof(tide_devices)` |
+| 64 | frames: `u32 size` + bytes, to a size of 0 (closed) or the end of the bytes |
+
+A frame (36 fixed bytes, `SIDE_FIXED`): tick shown (`status.client.predicted_tick`), verified tick, seconds f32,
+blend f32, ping ms, screen width and height f32, scale f32, flags u32 (bit 0 `Session.server`, bit 1 `Session.open`,
+bit 2 the room follows: u8 length and bytes, written only when it changed); then the devices as runs against the
+frame before's (zeros before the first): u16 bytes the same, u16 bytes changed, those bytes. A frame in which nothing
+changed is 40 bytes. `tide_devices` is plain data with no padding the compiler adds, the same size everywhere.
+
+- Written by `tide_run_side_frame`, right after `tide_session_view`, whenever `--record-match` is set, the frame has
+  a world to show and this machine has a player id; a frame outside a match ends the file and the next match is
+  `name.2.side`. `fflush` per frame, so a crash leaves every frame before it. The devices are the frame's as polled
+  (`tide_run_side_devices`: a script's input and the host's `tide_run_input` included), before the dev drawer or
+  the frame's code changes any of it.
+- Named from the recording's path: `match.recording` gives `match.side`, each of `--players` its number
+  (`match-2.side`).
+- Read by `tide_side_load` / `tide_side_next`. Refused: wrong magic, another version, another layout hash, another
+  devices size. Another simulation ID of the same layout loads (`about.other_build`), as recordings do. A side is a
+  file from a player's machine, so reading is bounded: sizes are checked, seconds and blend are clamped to 0..1,
+  non-finite floats read 0, typed text's count is clamped to `TIDE_TEXT_MAX`, the room is always terminated. Bools
+  and other floats are taken as written: the views get what game code would get from a script's devices.
+- What it does not hold: the player's local state, the events their machine heard and when, their predicted world,
+  audio, the microphone. It holds typed text (`keyboard.text`), which is why it is personal data in a way the
+  recording is not: see the service proposal, 4 and 6.
+
+### Shown with a side
+
+`--replay-side <file>`, or the side beside the recording where there is one (a file beside it that is another
+player's than `--replay-player` is passed over; one named that is another's is refused, exit 2).
+
+- `tide_run_replay_side_step`, first thing in `tide_run_frame`: the side's next frame gives the frame its length
+  and the tick shown (clamped to the recording's ticks: a client runs ahead of its server, so its last ticks may be
+  past the host's last), one frame read ahead so the side's last frame is the run's last.
+- After the platform's poll, the devices are the side's. `set_session` gets the side's ping, server, open and room.
+  The views blend as the player's did: previous is the world a tick before, blend is the side's, verified is the
+  world at the side's verified tick. The stats line's ping and `remote` are the side's.
+- A run whose screen isn't the side's says so once, with the `--size` to use.
+
+### How close it comes (Duel, 640x360, two scripted players, release)
+
+Pictures of the live run's frames against the replay's, every 10th frame, pixels differing of 230,400:
+
+| | Quiet frames | Around hits and jumps | First frames |
+|---|---|---|---|
+| Player 1 with its side | 0 to 101 (one frame identical) | 1,446 to 77,518 | 22,113 at frame 10, 1,850 at 20, 18 at 30 |
+| Player 2 with its side | 38 to 230 | 2,643 to 230,176 (one whole-screen flash a frame apart) | 32,058, 3,442, 1,248, 38 |
+
+Sumo (640x360): 12,327 to 23,073 for player 1 and 48,795 to 78,455 for player 2, the same picture slightly
+shifted. Without a side the match and the HUD's side are right and everything device-driven is not (cursor, what
+depends on `Session.server`, ping, room).
+
+Why it isn't exact, in order of size:
+
+1. **The world shown is the server's, the player's machine showed its prediction.** A hit the client hadn't heard
+   of yet lands a few frames later there. Fixing this means running a client against the recording (its own input
+   ahead, others' guessed, corrections arriving when they did), which needs the arrival time of each tick at that
+   client: not recorded.
+2. **Events are heard at their tick**, the client heard them when the correction came. Recording the client's
+   heard-event log per frame in its side would fix this one; not built.
+3. **Local state starts fresh at the side's first frame.** A recording's first tick sends no events, and what the
+   player did before the match (a menu) isn't in the side. Recording from the program's start, or a snapshot of
+   local state at the side's first frame, would; local state's bytes are the game's own, so the second is a
+   language question (proposal 1 below).
+4. **Hidden state**: the views get the recording's whole world. A host's recording shown as player N shows what N
+   was not sent. No per-recipient projection over a replayed world exists (proposal 3 below).
+
+For the training use: positions, what the player did and each frame's timing are exact; the picture is close but
+not the player's pixels. If pixels matter, 1 and 2 are the work.
+
+### Size of a side
+
+| Run | Frames | Bytes | A frame | An hour at 60 | zlib -6 | xz -6 |
+|---|---|---|---|---|---|---|
+| Duel, scripted, a few inputs | 309 | 12,736 | 41 | 8.9 MB | | |
+| Duel, the mouse moving every frame, keys and clicks (60 s) | 3,631 | 338,969 | 93 | 20.2 MB | 5.4 MB | 3.5 MB |
+| Sumo, scripted | 369 | 14,904 | 40 | 8.7 MB | | |
+
+The same minute's recording is 197,317 bytes (11.7 MB an hour raw, 5.2 xz). A side is per frame, so a 144 Hz
+player's is 2.4 times these. The 36 fixed bytes are most of a quiet frame; they could be deltas too if size comes
+to matter.
+
+### Not built
+
+- A side on the web or Android (`--record-match` is refused there), or in memory for an upload.
+- Upload and merge (the service proposal, 2 and 6).
+- A side for more than one local player of one machine outside `--players` (each `--players` player has its own).
+- Reading a side from the game's C during the plain check (`tide_replayed` gets worlds, not frames).
 
 ## Tests
 
 | Test | What it pins |
 |---|---|
+| `tide_platform_recording`: `recording_a_players_side_is_read_back_frame_by_frame` | 120 made-up frames written and read back the same; a quiet frame is 40 bytes; a second beginning is `name.2.side`; read while open, cut by 1, 5, 9 bytes, closed; another build; another layout, version and magic refused; out-of-range seconds and blend clamped; every third byte flipped reads in range (ASan) ; a path that can't be written says why |
+| `duel_replay` (`examples/duel/replay_test.cmake`, a GPU test) | Two scripted players recorded with their sides; the host's recording shown as player 2, with player 2's side, a player's own finding its side, `--frames` stopping it; another player's side, a missing one, a file that isn't one and `--replay-side` alone refused; the plain check still checks |
 | `tide_platform_recording` (`platform/tests/recording.c`, on `hosting.tide`) | A lossy two-player match recorded to a file; read while open; last record cut by 1, 5, 9 bytes; closed; the callback's worlds in order; stopping; a flipped hash byte is `DIFFERENT at tick 121`; another build of the layout; not a recording; a second beginning is `name.2.recording`; a path that can't be written says why |
 | `tidec_e2e_hosting`: `hosting_records_each_match_from_its_start_to_its_end` | The hooks: shadow worlds made from them equal the matches', end told once on stop and on destroy |
 | `tidec_e2e_managed_store`: `managed_recording_is_taken_as_the_match_runs_and_makes_its_worlds_again` | The reactor's bytes replay, store answers and all; a restore is part 2; a host that never offers gets nothing |
@@ -155,6 +291,8 @@ Replay, ticks a second (times real time):
 
 On the web only the unoptimized `web-debug` build was run, under Node's WASI: Duel 17,618 ticks a second, Sumo 295
 on one thread, both SAME. Those say nothing of a release build's speed; none was built.
+
+Sides are measured in their own section above.
 
 Native and web: a native recording replays SAME on the web build and a web recording SAME natively, for Duel (1,800
 ticks, pool) and for Sumo on one thread (1,200 and 720 ticks), with equal final hashes.
@@ -212,17 +350,12 @@ The Sumo quick test runs `--threads 1` for this reason; drop that flag when the 
 For "what did this player see and do", a recording gives the whole world at every tick and each player's input as
 its tick read it. What it doesn't give, with the smallest change that would:
 
-1. **The player's camera and other local state.** Local state is not in the match and not in the file. Where a
-   camera follows match state alone it can be made again by running the game's views for that player on the replayed
-   world; where it has state of its own (free look, zoom, smoothing) it can't. Proposal: an optional local track
-   beside the recording, written by the recording machine: per tick, the bytes of the local singletons the game
-   names. Which state and how it's named is a language decision (an attribute on a local singleton, or a host-side
-   C hook first). Not built.
-2. **A chosen player's view.** The timeline shows the side of the player in the head. `--replay-match` exits before
-   any window. Missing for frames from player N's side: a replay mode of the standard host that steps the timeline
-   under `--frames`/`--capture` with the views' player set to N (`--replay-player N`), and local state begun fresh
-   for N. The pieces exist (`tide_run_travel_replay`, headless capture); joining them is host work not done here, with
-   the caveat of item 1.
+1. **The player's camera and other local state.** *Partly built: the side.* Local state is not in the match and not
+   in the recording. With the player's side, their local code runs again on what it read, so state that follows
+   devices and the match (free look, zoom, smoothing, menus opened during the match) comes back; what it was at the
+   side's first frame does not. Still open: a snapshot of the local singletons at that frame. Which state and how
+   it's named is a language decision (an attribute on a local singleton, or a host-side C hook first).
+2. **A chosen player's view.** *Built:* `--replay-player`, `--replay-side` (the section above).
 3. **What the player was allowed to see.** In a game that hides state, the replayed world is the server's whole
    world. The per-recipient projection exists for the network; `tide_replayed_tick` doesn't offer "is this entity or
    component shown to player N". A function over the replayed world would do.
@@ -230,14 +363,16 @@ its tick read it. What it doesn't give, with the smallest change that would:
    The record has the tick the input was applied at, not the lead it arrived with. The server measures that lead
    (notes/netcode.md); it isn't recorded. Proposal: per player, per tick, one byte in a sidecar, not in the match's
    record (it would change every journal consumer).
-5. **Device input the match doesn't read.** Only the fields match code reads are sent and recorded, sampled per
-   tick. Mouse position used for a local camera, menu clicks and text are absent by design.
-6. **Events.** `tide_timeline_heard` gives a tick's events; the replay callback doesn't pass them on. Small.
+5. **Device input the match doesn't read.** *Built: the side*, per frame, the whole of `tide_devices`. The
+   recording itself still has only the fields match code reads, per tick.
+6. **Events.** *Half built:* a shown replay's local handlers hear each tick's events. The plain check's callback
+   (`tide_replayed`) still doesn't pass them on. Small.
 7. **Long matches.** The replay holds the file and its records in memory. A streaming reader (a record at a time
    from a `FILE*`) is small and only matters past hours.
 8. **Sumo on the pool** (above) has to be fixed before pool hosts' Sumo recordings are usable.
 
-Small and clearly right, if wanted next: 6 and 7. The rest need the owner's word on the language or the host.
+Small and clearly right, if wanted next: 6 and 7, and the client's heard events in its side (How close it comes,
+2). The rest need the owner's word on the language or the host.
 
 ## Proposal: the service side (for the owner to decide)
 
@@ -286,3 +421,27 @@ come out of its records. The service keeps a separate table: recording, player i
 player's rows leaves an anonymous match. A caveat for developers: a recording carries whatever the match world
 holds, so a game that puts a name or an account ID in a component has put it in the recording. Native hosts have
 `tide_hosting_player_identity` for the same sidecar; `tide_serve` writes none.
+
+**6. Each client's part, merged.** *The owner's direction (2026-12-02); engine: the files, built; tide-services:
+upload and merge, not built.* A match's whole is one recording and one side per player. Every machine that plays
+in a match that hides nothing writes the same ticks, so the service needs the recording from one of them (the host,
+or the managed reactor, which already has it) and only the side from the others: a side is 9 to 20 MB an hour raw,
+under 4 compressed, and the host carries nothing for it.
+
+- **Matching a side to a match.** A side has the layout hash, the simulation ID, its player and the ticks it
+  showed, not which match. Proposal: the upload grant (item 2) is per match and player, so the service names the
+  match; the check is that the side's player was in the match for the side's ticks (joins and leaves are in the
+  records). A match-wide ID in both heads only if that proves weak.
+- **A side can't be verified.** A recording replays SAME or it doesn't; a side is whatever the client says its
+  player did locally. The devices the match read can be checked against the recording's inputs (the fields match
+  code reads, at the ticks they were applied), which catches a side from another match or a made-up one, not a
+  doctored mouse path. Good enough for training data; say so to whoever consumes it.
+- **Hidden state.** A client of a game that hides state has no recording to send, only its side, and a host's
+  recording shown as that player shows too much until item 3 of the training list exists.
+- **Web clients** need a side kept in memory and sent, as recordings do (item 2).
+- **Personal data.** A recording has player indexes and whatever the match world holds. A side has every key,
+  click and touch a player made in the game during the match, typed text included (chat, a name typed into a
+  field, anything a game's own login box reads). Index-only naming makes both pseudonymous, not plainly anonymous:
+  input timing and typed text can identify a person. The owner has said the legal reading is theirs and comes after
+  validation; the engineering facts for it are these, and two cheap options if wanted: drop `keyboard.text` from
+  sides by default, and never write a side while a text field has focus.

@@ -284,28 +284,38 @@ bool tide_recording_replay(const tide_recording_replay_desc *desc, const uint8_t
     return true;
 }
 
+uint8_t *tide_recording_read(const char *path, size_t *size, char *why, const size_t why_size)
+{
+    *size = 0;
+    FILE *f = path ? open_file(path, "rb") : NULL;
+    if (!f) {
+        snprintf(why, why_size, "the file can't be opened");
+        return NULL;
+    }
+    bool ok = fseek(f, 0, SEEK_END) == 0;
+    const long end = ok ? ftell(f) : -1;
+    ok = end >= 0 && fseek(f, 0, SEEK_SET) == 0;
+    uint8_t *bytes = ok ? malloc(end ? (size_t)end : 1u) : NULL;
+    ok = bytes && fread(bytes, 1, (size_t)end, f) == (size_t)end;
+    fclose(f);
+    if (!ok) {
+        free(bytes);
+        snprintf(why, why_size, "the file can't be read");
+        return NULL;
+    }
+    *size = (size_t)end;
+    return bytes;
+}
+
 bool tide_recording_replay_file(const tide_recording_replay_desc *desc, const char *path, tide_recording_replayed *out)
 {
     tide_recording_replayed none;
     if (!out) out = &none;
     *out = (tide_recording_replayed){0};
-    FILE *f = path ? open_file(path, "rb") : NULL;
-    if (!f) {
-        snprintf(out->why, sizeof out->why, "the file can't be opened");
-        return false;
-    }
-    bool ok = fseek(f, 0, SEEK_END) == 0;
-    const long size = ok ? ftell(f) : -1;
-    ok = size >= 0 && fseek(f, 0, SEEK_SET) == 0;
-    uint8_t *bytes = ok ? malloc(size ? (size_t)size : 1u) : NULL;
-    ok = bytes && fread(bytes, 1, (size_t)size, f) == (size_t)size;
-    fclose(f);
-    if (!ok) {
-        free(bytes);
-        snprintf(out->why, sizeof out->why, "the file can't be read");
-        return false;
-    }
-    const bool loaded = tide_recording_replay(desc, bytes, (size_t)size, out);
+    size_t size = 0;
+    uint8_t *bytes = tide_recording_read(path, &size, out->why, sizeof out->why);
+    if (!bytes) return false;
+    const bool loaded = tide_recording_replay(desc, bytes, size, out);
     free(bytes);
     return loaded;
 }
@@ -335,4 +345,299 @@ void tide_recording_replayed_text(const tide_recording_replayed *p, char *out, c
                  p->stopped ? ", stopped there" : "",
                  p->about.other_build ? ", recorded by another build of the same layout" : "", tail);
     }
+}
+
+// ---------------------------------------------------------------------------
+// A player's side
+
+#define SIDE_HEAD 64u  // The magic, version, layout hash, simulation, tick rate, player, devices' size
+#define SIDE_FIXED 36u // A frame's bytes before its room, where it says one, and its devices
+#define SIDE_SERVER 1u
+#define SIDE_OPEN 2u
+#define SIDE_ROOM 4u
+
+struct tide_side_file {
+    const tide_game *game;
+    uint32_t tick_rate;
+    char *path;
+    FILE *file;
+    tide_devices before; // The frame before's, which the next is written as changes from
+    char room[64];       // ...and its room
+    tide_recording_status status;
+};
+
+tide_side_file *tide_side_create(const tide_game *game, const uint32_t tick_rate, const char *path)
+{
+    if (!game || !path || !path[0]) return NULL;
+    tide_side_file *s = calloc(1, sizeof *s);
+    const size_t n = strlen(path) + 1u;
+    char *copy = malloc(n);
+    if (!s || !copy) {
+        free(s);
+        free(copy);
+        return NULL;
+    }
+    memcpy(copy, path, n);
+    s->game = game;
+    s->tick_rate = tick_rate ? tick_rate : game->tick_rate ? game->tick_rate : 60u;
+    s->path = copy;
+    return s;
+}
+
+static void side_failed(tide_side_file *s, const char *what)
+{
+    if (s->file) fclose(s->file);
+    s->file = NULL;
+    s->status.recording = false;
+    if (s->status.failed) return;
+    s->status.failed = true;
+    snprintf(s->status.why, sizeof s->status.why, "%s", what);
+}
+
+void tide_side_end(tide_side_file *s)
+{
+    if (!s || !s->file) return;
+    const uint8_t end[4] = {0};
+    const bool written = fwrite(end, 1, sizeof end, s->file) == sizeof end;
+    const bool closed = fclose(s->file) == 0;
+    s->file = NULL;
+    s->status.recording = false;
+    if (written) s->status.bytes += sizeof end;
+    if (!written || !closed) side_failed(s, "its end couldn't be written (the disk may be full): it reads as one never closed");
+}
+
+void tide_side_destroy(tide_side_file *s)
+{
+    if (!s) return;
+    tide_side_end(s);
+    free(s->path);
+    free(s);
+}
+
+void tide_side_status_of(const tide_side_file *s, tide_recording_status *out)
+{
+    *out = s ? s->status : (tide_recording_status){0};
+}
+
+static void side_write_f32(tide_writer *w, const float value)
+{
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof bits);
+    tide_write_u32(w, bits);
+}
+
+// The file's head, as the side begins
+static bool side_begin(tide_side_file *s, const uint32_t player)
+{
+    const tide_recording_file named = {.path = s->path};
+    char path[sizeof s->status.path];
+    file_path(&named, s->status.files + 1u, path, sizeof path);
+    snprintf(s->status.path, sizeof s->status.path, "%s", path);
+    tide_writer w = {.grows = true};
+    tide_write_bytes(&w, "TIDESIDE", 8);
+    tide_write_u32(&w, TIDE_SIDE_VERSION);
+    tide_write_u64(&w, s->game->hash);
+    tide_write_bytes(&w, s->game->simulation, 32);
+    tide_write_u32(&w, s->tick_rate);
+    tide_write_u32(&w, player);
+    tide_write_u32(&w, (uint32_t)sizeof(tide_devices));
+    s->file = w.overflow ? NULL : open_file(path, "wb");
+    const bool ok = s->file && fwrite(w.data, 1, w.size, s->file) == w.size;
+    if (!s->file) side_failed(s, "the file can't be made (its folder isn't there, or can't be written in)");
+    else if (!ok) side_failed(s, "its head couldn't be written (the disk may be full)");
+    if (ok) {
+        s->status.files++;
+        s->status.recording = true;
+        s->status.bytes += w.size;
+        s->status.start_bytes += w.size;
+        memset(&s->before, 0, sizeof s->before);
+        memset(s->room, 0, sizeof s->room);
+    }
+    free(w.data);
+    return ok;
+}
+
+void tide_side_write(tide_side_file *s, const uint32_t player, const tide_side_frame *frame)
+{
+    if (!s || !frame || s->status.failed) return;
+    if (!s->file && !side_begin(s, player)) return;
+    // The devices as runs of bytes that stayed and bytes that changed: a frame nothing moved in is a few bytes
+    uint8_t bytes[4u + SIDE_FIXED + 1u + sizeof s->room + sizeof(tide_devices) + 4u * (sizeof(tide_devices) / 2u + 2u)];
+    tide_writer w = {.data = bytes, .capacity = sizeof bytes};
+    tide_write_u32(&w, 0u); // Its size, once known
+    tide_write_u32(&w, frame->tick);
+    tide_write_u32(&w, frame->verified_tick);
+    side_write_f32(&w, frame->seconds);
+    side_write_f32(&w, frame->alpha);
+    tide_write_u32(&w, frame->ping_ms);
+    side_write_f32(&w, frame->screen.x);
+    side_write_f32(&w, frame->screen.y);
+    side_write_f32(&w, frame->scale);
+    char room[sizeof s->room] = {0};
+    snprintf(room, sizeof room, "%s", frame->room);
+    const bool moved = memcmp(room, s->room, sizeof room) != 0;
+    tide_write_u32(&w, (frame->server ? SIDE_SERVER : 0u) | (frame->open ? SIDE_OPEN : 0u) | (moved ? SIDE_ROOM : 0u));
+    if (moved) {
+        const size_t length = strlen(room);
+        tide_write_u8(&w, (uint8_t)length);
+        tide_write_bytes(&w, room, (uint32_t)length);
+    }
+    const uint8_t *now = (const uint8_t *)&frame->devices, *was = (const uint8_t *)&s->before;
+    for (size_t at = 0; at < sizeof(tide_devices);) {
+        size_t same = at;
+        while (same < sizeof(tide_devices) && now[same] == was[same]) same++;
+        if (same == sizeof(tide_devices)) break; // Nothing more changed
+        // A change goes on over short stretches that stayed: a run's own four bytes cost more than they do
+        size_t end = same + 1u, quiet = 0;
+        while (end < sizeof(tide_devices) && quiet < 4u) {
+            quiet = now[end] == was[end] ? quiet + 1u : 0u;
+            end++;
+        }
+        end -= quiet;
+        tide_write_u16(&w, (uint16_t)(same - at));
+        tide_write_u16(&w, (uint16_t)(end - same));
+        tide_write_bytes(&w, now + same, end - same);
+        at = end;
+    }
+    const uint32_t size = (uint32_t)(w.size - 4u);
+    memcpy(bytes, &(uint8_t[4]){(uint8_t)size, (uint8_t)(size >> 8), (uint8_t)(size >> 16), (uint8_t)(size >> 24)}, 4);
+    if (w.overflow || fwrite(bytes, 1, w.size, s->file) != w.size || fflush(s->file) != 0) {
+        side_failed(s, "a frame couldn't be written (the disk may be full): the file has the frames before it");
+        return;
+    }
+    s->before = frame->devices;
+    memcpy(s->room, room, sizeof room);
+    s->status.ticks++;
+    s->status.bytes += w.size;
+}
+
+// What a frame is read over: the frame before's devices and room
+typedef struct side_before {
+    tide_devices devices;
+    char room[64];
+} side_before;
+
+struct tide_side {
+    uint8_t *data;
+    size_t size, at;
+    side_before before;
+};
+
+static uint32_t side_u32(const uint8_t *at)
+{
+    return (uint32_t)at[0] | (uint32_t)at[1] << 8 | (uint32_t)at[2] << 16 | (uint32_t)at[3] << 24;
+}
+
+static float side_f32(const uint8_t *at)
+{
+    const uint32_t bits = side_u32(at);
+    float value;
+    memcpy(&value, &bits, sizeof value);
+    return tide_is_finite_f(value) ? value : 0.0f;
+}
+
+// The frame at `*at`, which moves past it, read over `before`'s devices: false at the side's end, or at bytes that
+// aren't a whole frame
+static bool side_read(const uint8_t *data, const size_t size, size_t *at, side_before *before, tide_side_frame *frame)
+{
+    if (*at + 4u > size) return false;
+    const uint32_t n = side_u32(data + *at);
+    if (!n || n < SIDE_FIXED || n > size - *at - 4u) return false;
+    const uint8_t *b = data + *at + 4u;
+    tide_side_frame f = {.tick = side_u32(b), .verified_tick = side_u32(b + 4), .seconds = side_f32(b + 8),
+                         .alpha = side_f32(b + 12), .ping_ms = side_u32(b + 16),
+                         .screen = {side_f32(b + 20), side_f32(b + 24)}, .scale = side_f32(b + 28),
+                         .devices = before->devices};
+    const uint32_t says = side_u32(b + 32);
+    f.server = (says & SIDE_SERVER) != 0u;
+    f.open = (says & SIDE_OPEN) != 0u;
+    memcpy(f.room, before->room, sizeof f.room);
+    uint32_t i = SIDE_FIXED;
+    if (says & SIDE_ROOM) {
+        if (n - i < 1u || b[i] >= sizeof f.room || b[i] > n - i - 1u) return false;
+        memset(f.room, 0, sizeof f.room);
+        memcpy(f.room, b + i + 1u, b[i]);
+        i += 1u + b[i];
+    }
+    // What a frame's code is given is in range whatever the file says
+    if (f.seconds < 0.0f) f.seconds = 0.0f;
+    if (f.seconds > 1.0f) f.seconds = 1.0f;
+    if (f.alpha < 0.0f) f.alpha = 0.0f;
+    if (f.alpha > 1.0f) f.alpha = 1.0f;
+    uint8_t *devices = (uint8_t *)&f.devices;
+    size_t to = 0;
+    while (i < n) {
+        if (n - i < 4u) return false;
+        const uint32_t same = (uint32_t)b[i] | (uint32_t)b[i + 1u] << 8, changed = (uint32_t)b[i + 2u] | (uint32_t)b[i + 3u] << 8;
+        i += 4u;
+        if (same > sizeof(tide_devices) - to || changed > sizeof(tide_devices) - to - same || changed > n - i) return false;
+        memcpy(devices + to + same, b + i, changed);
+        to += same + changed;
+        i += changed;
+    }
+    if (f.devices.keyboard.text.count > TIDE_TEXT_MAX) f.devices.keyboard.text.count = TIDE_TEXT_MAX;
+    before->devices = f.devices;
+    memcpy(before->room, f.room, sizeof f.room);
+    *frame = f;
+    *at += 4u + n;
+    return true;
+}
+
+tide_side *tide_side_load(const tide_game *game, const uint8_t *data, const size_t size, tide_side_about *about, char *why,
+                          const size_t why_size)
+{
+    tide_side_about none;
+    if (!about) about = &none;
+    *about = (tide_side_about){0};
+    if (!game || !data || size < SIDE_HEAD || memcmp(data, "TIDESIDE", 8) != 0) {
+        snprintf(why, why_size, "it isn't a player's side of a match");
+        return NULL;
+    }
+    if (side_u32(data + 8) != TIDE_SIDE_VERSION) {
+        snprintf(why, why_size, "it's version %u of a side, and this build reads version %u", (unsigned)side_u32(data + 8),
+                 (unsigned)TIDE_SIDE_VERSION);
+        return NULL;
+    }
+    uint64_t hash = 0;
+    for (uint32_t k = 0; k < 8u; k++) hash |= (uint64_t)data[12u + k] << (8u * k);
+    if (hash != game->hash || side_u32(data + 60) != sizeof(tide_devices)) {
+        snprintf(why, why_size, "it's of a build whose data or devices are laid out otherwise");
+        return NULL;
+    }
+    tide_side *s = calloc(1, sizeof *s);
+    uint8_t *copy = malloc(size);
+    if (!s || !copy) {
+        free(s);
+        free(copy);
+        snprintf(why, why_size, "there wasn't enough memory");
+        return NULL;
+    }
+    memcpy(copy, data, size);
+    s->data = copy;
+    s->size = size;
+    s->at = SIDE_HEAD;
+    about->other_build = memcmp(data + 20, game->simulation, 32) != 0;
+    about->tick_rate = side_u32(data + 52);
+    about->player = side_u32(data + 56);
+    // Its frames counted, to where they end
+    size_t at = SIDE_HEAD;
+    side_before before = {0};
+    for (tide_side_frame f; side_read(copy, size, &at, &before, &f); about->frames++) {
+        if (!about->frames) about->first = f.tick;
+        about->last = f.tick;
+    }
+    about->unfinished = !(at + 4u == size && side_u32(copy + at) == 0u);
+    return s;
+}
+
+bool tide_side_next(tide_side *s, tide_side_frame *frame)
+{
+    return s && side_read(s->data, s->size, &s->at, &s->before, frame);
+}
+
+void tide_side_free(tide_side *s)
+{
+    if (!s) return;
+    free(s->data);
+    free(s);
 }

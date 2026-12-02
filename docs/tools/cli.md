@@ -204,6 +204,7 @@ without those characters.
 | `--capture`, `--record`, `--capture-audio`, `--microphone`, `--frames`, `--script`, `--interactive`, `--scale`, `--players` | `run` only: plays the game [without a window](#without-a-window), to see what it draws and hear what it plays, with [several players](#several-players) if you like |
 | `--latency <ms>`, `--jitter <ms>`, `--loss <percent>` | `run` only: plays a match this machine joins as if it were further from its server (see [A slow network](#a-slow-network)) |
 | `--record-match <file>`, `--replay-match <file>` | `run` only, native desktop: keeps the match in a file as it runs, and runs a file's ticks again with no window, checking each one (see [A match kept in a file](#a-match-kept-in-a-file)) |
+| `--replay-player <n>`, `--replay-side <file>` | With `--replay-match`: the recording plays through the game's views as that player's machine drew it, for pictures of it (see [From a player's side](#from-a-player-s-side)) |
 | `--from <name>` | `run` only, a dev build: the match starts from the [checkpoint](dev-tools.md#checkpoints) `checkpoints/<name>.checkpoint` in the project. One that won't load ends the run, saying why; with `--force`, what of it carries over is loaded |
 | `--seed <n>` | `run` only: the seed of the matches the game starts, [`Random.seed`](../language/math.md#the-match-s-seed), from 0 to 2147483647. Without it, every match gets another one |
 | `--data-dir <folder>` | `run` only, native desktop: use this save directory, relative to where the command was invoked. Useful for disposable test saves |
@@ -894,7 +895,7 @@ tide: 18000 ticks in 0.091 seconds, 197719 a second (3295.3 times the match's 60
 - **Who records.** The machine that runs the match: a run alone, `--host`, or a [dedicated server](#dedicated-servers) with `--record-matches <folder>`, which keeps a file for each of its matches. A machine that plays in another's match records it too when the game hides nothing from its players; in a game that hides state from some of them, only the machine that runs the match has all of it. With `--players`, each player's file gets its number, as pictures do: `fight-1.recording`, `fight-2.recording`.
 - **Written as the match goes.** A tick's record is given to the system as the tick ends, and the file has no size limit. A run that stops or crashes leaves every tick before it: such a file replays, and the line says it was never closed.
 - **One match, one file.** A match that starts after another in the same run is the next file, `fight.2.recording`. So is one that goes on with another build after a hot reload, or that this machine took over from its host.
-- **What isn't in it.** Nothing of a player's own machine: no camera, no menus, no local state, no name or account. Players are their numbers in the match.
+- **What isn't in it.** Nothing of a player's own machine: no camera, no menus, no local state, no name or account. Players are their numbers in the match. What a player's machine read and showed goes in a file of its own beside it, their [side](#from-a-player-s-side).
 - **Which build replays it.** One with the same data layout as the build that recorded it; any other is refused, saying why. The build that recorded it says `SAME`. Another build of the same layout replays it too, and a change to the code shows as the first tick it changes: `DIFFERENT at tick 412`, with both hashes.
 - **Where it runs.** Recording and replaying are a desktop build's, with a window or without. A recording made by a web build of the game replays the same on a desktop build of it, and the other way round.
 
@@ -920,8 +921,41 @@ bool tide_replayed(const tide_replayed_tick *tick)
 }
 ```
 
+#### From a player's side
+
+With `--replay-player <n>`, or any of `--frames`, `--script`, `--capture` and `--record`, `--replay-match` plays the recording through the game's views instead of only checking it, still with no window. Nothing of a match starts: each frame shows the recording's next tick as player n's game draws it (`Session.player` is that player), the game's local code hears the events that tick sent, and the run ends at the recording's last tick with the same line and exit codes:
+
+```
+tide run --replay-match fight-1.recording --replay-player 2 --record seen.gif   # the host's recording, as player 2's game draws it
+```
+
+```
+tide: fight-1.recording: shown from player 2's side: SAME: 173 ticks (0 to 173)
+```
+
+A recording says what the match was, not what a player's machine did with it: where their mouse was, a menu they opened, how long each of their frames took, how far ahead of the server they were. `--record-match` keeps that too, in a second file beside the recording, that player's **side**: `fight.side` beside `fight.recording`, and `fight-2.side` for the second of `--players`. Each frame their game drew adds a few bytes to it: the tick it showed, how long the frame was, the ping, the screen's size, and the keyboard, mouse, gamepad and touches the game's local code read.
+
+`--replay-side <file>` shows a recording with a side. Each of the side's frames is a frame of the run, as long as it was and showing the tick it showed, and the game's local code reads the devices as they were then:
+
+```
+tide run --replay-match fight-1.recording --replay-side fight-2.side --size 640 360 --record seen.gif
+tide run --replay-match fight-2.recording --capture last.png    # a player's own recording finds the side beside it
+```
+
+- **Any recording of the match.** The recording and the side needn't be one machine's: the host's recording with player 2's side shows what player 2 saw. Every machine's recording of a match has the same ticks, so one of them and each player's side are the whole of it.
+- **The size it was recorded at.** A side's mouse and touches are where they were on its screen. Run with the same `--size`; a run of another says so.
+- **What comes out the same.** The match at every tick, whose side the game draws, the mouse, keys and touches, and each frame's length. A frame in which little moves on screen comes out the same picture, or within some tens of pixels of it.
+- **What doesn't.** The game's local state starts fresh at the side's first frame, so a menu opened before the match began is closed. Each frame shows the match as it was at that tick: the player's machine showed its guess of it, corrected a moment later, so a hit lands a few frames apart and effects that start from an event start at the tick, not when that machine heard of it. In a game that hides state from some players, a recording made by the machine that ran the match has all of it, and the views are given all of it.
+- **What a side holds.** Every key, click and touch the player made in the game while the match ran, typed text included, and nothing of who they are. It is about 40 bytes a frame while nothing moves and about 90 while the mouse does: 9 to 20 MB an hour at 60 frames a second, which compresses to under 4.
+
+| Exit code | What happened |
+|---|---|
+| 0 | Every tick the frames came to is the recording's |
+| 1 | A tick's world differs from the recording's |
+| 2 | The recording or the side isn't there, isn't one, is of another data layout, or the side is another player's than `--replay-player` says: nothing ran |
+
 ::: info Provisional
-These options are new: their names, the files' names and what a recording carries may still change. Nothing is recorded unless one of them asks.
+These options are new: their names, the files' names and what a recording and a side carry may still change. Nothing is recorded unless one of them asks.
 :::
 
 ### In a web page's address

@@ -42,9 +42,21 @@ tests, measurements and limits). What the host adds:
 - The file is `tide_platform_players_file` of the path, so each of `--players` writes its own. A match that starts
   after another, a hot reload's new build and a match taken over are the next file. The run's end says the file,
   its ticks and bytes, or that nothing was recorded and why; a file that couldn't be written makes the exit code 1.
-- `--replay-match` ends the program before any window or session (`tide_run_replay_match`, first thing in
+- `--replay-match` alone ends the program before any window or session (`tide_run_replay_match`, first thing in
   `tide_run_begin`): exit 0 same, 1 different or unreadable, 2 not loaded. It takes none of `--record-match`,
-  `--players`, `--frames`, `--script`, `--interactive`, `--capture`, `--record`. It runs on the pool.
+  `--players`, `--interactive`. It runs on the pool.
+- `--replay-match` **shown** (with `--replay-player`, `--replay-side`, `--frames`, `--script`, `--capture` or
+  `--record`; `tide_run_match_replay_shown`): the headless platform opens with `tide_headless_desc.ends`, local
+  state and a session are made, no match starts, and the recording plays in the dev timeline's replay slot a tick a
+  frame to its last, then the host quits. The views' player is `--replay-player`'s, a side's, or the head's.
+  `tide_run_replay_said` prints the verdict from `tide_run_close`, before the session goes.
+- A replay's frames hear the recording's events (`tide_run_travel_gather`, into `game->events`): the shown replay
+  and the dev menu's alike. Before this a replayed recording's local handlers heard nothing.
+- `--record-match` also writes this machine's player's side (`tide_run_side_frame`, after `tide_session_view`): a
+  frame of `tide_side_frame` for every frame drawn in a match. `--replay-side`, or a side found beside the
+  recording, drives the shown replay's frames: their length, the tick shown, the devices local code reads
+  (overwritten after the poll), and the session's ping, server, open and room (`tide_run_replay_side_step`).
+  Format, fidelity and sizes: notes/recording.md, Shown from a player's side.
 - `tide_host_game.replayed` is the game's C `tide_replayed` (weak in `tide/run.h`), given every world of the replay.
 - Both are refused on the web and Android. A `TIDE_HIDDEN` run takes `--replay-match` without `--frames`: it opens
   nothing and ends by itself (`tide_cli_hidden`).

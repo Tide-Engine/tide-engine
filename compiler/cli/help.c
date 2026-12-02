@@ -404,8 +404,11 @@ static const argument_help arguments[] = {
      "and so does a player of a game that hides nothing from its players.\n"
      "A match that starts again, or goes on from another machine's, is the\n"
      "next file (match.2.recording). Nothing of the player's own machine is in\n"
-     "it: no camera, no menus, no name. Native desktop only; off unless asked.\n"
-     "Paths are relative to where tide was invoked.", RUN},
+     "it: no camera, no menus, no name. Beside it goes this machine's player's\n"
+     "side (match.side): the mouse, keys and touches the game's own code read\n"
+     "each frame, how long the frame was and the tick it showed, for\n"
+     "--replay-side. Native desktop only; off unless asked. Paths are relative\n"
+     "to where tide was invoked.", RUN},
     {"--replay-match", "--replay-match <file>", "Run a recorded match again and check every tick",
      "No window and no match: each tick is made again with this build and its\n"
      "world's hash checked against the one the recording has. Prints SAME, or\n"
@@ -413,7 +416,23 @@ static const argument_help arguments[] = {
      "where every tick was the same, 1 where one differs or can't be run, 2\n"
      "where the file isn't a recording this build replays. The game's C can\n"
      "read every tick's world as it goes: bool tide_replayed(const\n"
-     "tide_replayed_tick *tick) (tide/recording.h). Also with run --server.", RUN},
+     "tide_replayed_tick *tick) (tide/recording.h). Also with run --server.\n"
+     "With --replay-player, --replay-side, --frames, --script, --capture or\n"
+     "--record, the recording plays through the game's views instead, still\n"
+     "with no window: a tick a frame, to its last.", RUN},
+    {"--replay-player", "--replay-player <n>", "Show a recording from this player's side",
+     "With --replay-match: the game's views draw the recording as player n's\n"
+     "machine would, and its local code hears what each tick sent. Add\n"
+     "--capture, --record or a script's capture lines for pictures. What the\n"
+     "player's machine had that the match doesn't say (their mouse, a menu\n"
+     "they opened) isn't there without their side: see --replay-side.", RUN},
+    {"--replay-side", "--replay-side <file>", "Show a recording as a player's machine saw it",
+     "With --replay-match: the side --record-match kept on that player's\n"
+     "machine. Each of its frames is a frame of the run, as long as it was,\n"
+     "showing the tick it showed, the game's local code reading the mouse,\n"
+     "keys and touches it read then. The recording can be any machine's of\n"
+     "the same match. Without the flag, the side beside the recording is\n"
+     "used where there is one. Run at the size it was recorded at (--size).", RUN},
     {"--record-matches", "--record-matches <folder>", "Keep each of a server's matches in a file",
      "Requires run --server. Each match is a file of the folder, written as it\n"
      "runs and named by the server's run and the match's id; --replay-match\n"

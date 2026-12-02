@@ -196,6 +196,9 @@ three hooks over `tide/recording.h`, which writes the files and reads them back:
 | `tide_recording_status_of` | Files, ticks and bytes written, and why a write failed |
 | `tide_recording_replay_file`, `tide_recording_replay` | Run a recording's ticks again with this build, checking each world's hash, and give each world to a callback |
 | `tide_recording_replayed_text` | The one line `--replay-match` prints: `SAME`, `DIFFERENT at tick ...`, or why nothing ran |
+| `tide_recording_read` | A file's bytes, or why it couldn't be read |
+| `tide_side_create`, `tide_side_write`, `tide_side_end`, `tide_side_destroy`, `tide_side_status_of` | A player's side of a match, written a frame at a time beside its recording: the tick the frame showed, its length, and the devices its local code read (`tide_side_frame`) |
+| `tide_side_load`, `tide_side_next`, `tide_side_free` | A side's frames read back in order. Bytes of another data layout are refused, and whatever a file says, a frame's values are in range |
 
 A recording carries the game's layout hash and simulation ID, the match's ticks
 a second and first tick, its starting world and every tick's record. It says

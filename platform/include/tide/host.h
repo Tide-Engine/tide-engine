@@ -395,6 +395,31 @@ static bool tide_run_match_reloaded; // Another build took over: its ticks go to
 // --replay-match <file>: no window and no match: the recording's ticks run again with this build, each world checked
 // against the hash the recording has of it, and the program ends saying what it found (tide_run_replay_match)
 static const char *tide_run_match_replay_path;
+// ...and shown, with --replay-player <n> or a run's --frames, --script, --capture or --record: still no window and no
+// match, but the recording's ticks play through the game's views, a tick a frame at the match's rate, from that
+// player's side (the recording's own without the flag), and what each tick sent goes to the game's local handlers as
+// that player's machine would hear it. This machine's local state is its own, begun fresh: what the player's machine
+// had that the match doesn't say (a camera the mouse turned, a menu left open) isn't in a recording
+// (tide_run_replay_show).
+static uint32_t tide_run_match_replay_player;
+static bool tide_run_match_replay_shown;
+// What the ticks a replay's frames came past sent, for the frame's local handlers (tide_run_travel_gather)
+static tide_event_log tide_run_travel_events;
+// This machine's player's side of the match --record-match keeps (tide/recording.h): what its local code read each
+// frame, in a file of its own beside the recording's, `match.side` for `match.recording`. Written by every machine
+// in a match, whether or not it can record the match itself (a client of a game that hides state can't).
+static tide_side_file *tide_run_side_recording;
+static tide_devices tide_run_side_devices; // What this frame's poll read, before the frame's code changed any of it
+// --replay-side <file>: with a recording shown, the side of the player it's shown from: each of its frames is a frame
+// of the run, as long as it was, showing the tick it showed, its devices the ones the game's local code reads. Without
+// the flag, the file beside the recording is read where there is one.
+static const char *tide_run_replay_side_path;
+static tide_side *tide_run_replay_side;
+static tide_side_frame tide_run_replay_side_frame, tide_run_replay_side_ahead; // This frame's, and the next
+static bool tide_run_replay_side_more; // There is a next
+static bool tide_run_replay_side_on;   // This frame is one of the side's
+static const tide_timeline *tide_run_travel_heard_of;
+static uint32_t tide_run_travel_heard_tick;
 // The recordings in the checkpoints' folder, newest first, as last listed
 static char tide_run_recording_names[TIDE_RUN_CHECKPOINTS_LISTED][TIDE_CHECKPOINT_NAME];
 static uint32_t tide_run_recording_count;
@@ -902,11 +927,16 @@ static inline void tide_run_condition(int *i, const char *flag, double said[3][3
 }
 
 static inline bool tide_run_record_said(void);
+static inline bool tide_run_replay_said(void);
+// What either said as the host closed, before the run's end asks: a file that couldn't be written, a tick that differed
+static bool tide_run_said_failed;
 
-// A run with no window ends: the file --record-match kept is ended whole and said, and the profile written
+// A run with no window ends: the file --record-match kept is ended whole and said, what a recording shown came to is
+// said, and the profile written
 static int tide_run_headless_finish(int code)
 {
-    if (!tide_run_record_said() && code == 0) code = 1;
+    if (!tide_run_record_said() || !tide_run_replay_said()) tide_run_said_failed = true;
+    if (tide_run_said_failed && code == 0) code = 1;
     return tide_run_report_path ? tide_run_report_finish(code) : code;
 }
 
@@ -1037,6 +1067,16 @@ static inline void tide_run_configure(const tide_run_desc *desc)
             tide_run_match_replay_path =
                 tide_run_value(&i, arg, "a recording --record-match kept, to run again, like --replay-match match.recording");
             tide_run_headless = true; // No window: it says what it found and ends
+        } else if (strcmp(arg, "--replay-side") == 0) {
+            tide_run_replay_side_path =
+                tide_run_value(&i, arg, "a player's side of the match, kept beside its recording, like --replay-side match-2.side");
+        } else if (strcmp(arg, "--replay-player") == 0) {
+            const char *takes = "the player whose side --replay-match shows the recording from, like --replay-player 2";
+            tide_run_match_replay_player = tide_run_whole(&i, arg, 65536u, takes);
+            if (!tide_run_match_replay_player) {
+                fprintf(stderr, "tide: --replay-player takes %s, not '0'\n", takes);
+                exit(2);
+            }
         } else if (strcmp(arg, "--capture-audio") == 0) {
             tide_run_headless_desc.capture_audio =
                 tide_run_value(&i, arg, "the file everything the run plays goes to, like --capture-audio run.wav");
@@ -1144,16 +1184,26 @@ static inline void tide_run_configure(const tide_run_desc *desc)
         tide_run_headless = false;
     }
 #endif
-    if (tide_run_match_replay_path && (tide_run_match_record_path || tide_run_headless_desc.players
-                                       || tide_run_headless_desc.frames || tide_run_headless_desc.script
-                                       || tide_run_headless_desc.interactive || tide_run_headless_desc.capture
-                                       || tide_run_headless_desc.record)) {
-        fprintf(stderr, "tide: --replay-match runs a recording's ticks again with no window and no match, and ends: it takes "
-                        "no --record-match, --players, --frames, --script, --interactive, --capture or --record\n");
+    if ((tide_run_match_replay_player || tide_run_replay_side_path) && !tide_run_match_replay_path) {
+        fprintf(stderr, "tide: --replay-player and --replay-side say whose side a recording is shown from: they go with "
+                        "--replay-match <file>\n");
         exit(2);
     }
+    if (tide_run_match_replay_path && (tide_run_match_record_path || tide_run_headless_desc.players
+                                       || tide_run_headless_desc.interactive)) {
+        fprintf(stderr, "tide: --replay-match runs a recording's ticks again with no window and no match, and ends: it takes "
+                        "no --record-match, --players or --interactive\n");
+        exit(2);
+    }
+    tide_run_match_replay_shown = tide_run_match_replay_path
+                               && (tide_run_match_replay_player || tide_run_replay_side_path
+                                   || tide_run_headless_desc.frames || tide_run_headless_desc.script
+                                   || tide_run_headless_desc.capture || tide_run_headless_desc.record);
+    tide_run_headless_desc.ends = tide_run_match_replay_shown; // At the recording's last tick
     if (tide_run_report_path) tide_run_report_identity();
-    if (tide_run_report_path || tide_run_match_record_path) tide_run_headless_desc.finished = tide_run_headless_finish;
+    if (tide_run_report_path || tide_run_match_record_path || tide_run_match_replay_shown) {
+        tide_run_headless_desc.finished = tide_run_headless_finish;
+    }
 }
 
 // Opens tide_run_game's window, as `desc` and the game's settings say, or
@@ -1165,8 +1215,9 @@ static inline void tide_run_end(void);
 // go before the program ends (tide_platform_on_close).
 static inline void tide_run_close(void)
 {
+    if (!tide_run_replay_said()) tide_run_said_failed = true; // Before its recording goes with the session
     if (tide_run_session) tide_run_end();
-    (void)tide_run_record_said();
+    if (!tide_run_record_said()) tide_run_said_failed = true;
 }
 
 static inline const char *tide_run_name_game(const tide_host_game *game, char *fallback, size_t size);
@@ -1179,7 +1230,8 @@ static inline void tide_run_open(const tide_run_desc *desc)
     // Vulkan starts, and not after (tide_platform_driver_cache)
     char fallback[512];
     (void)tide_run_name_game(tide_run_game, fallback, sizeof fallback);
-    if (tide_run_match_replay_path) return; // Nothing opens: tide_run_begin replays it once the game's assets are in
+    // Nothing opens for a recording only checked: tide_run_begin replays it once the game's assets are in
+    if (tide_run_match_replay_path && !tide_run_match_replay_shown) return;
     if (tide_run_headless) {
         tide_platform_open_headless(&tide_run_headless_desc);
         return;
@@ -2649,12 +2701,116 @@ _Noreturn static inline void tide_run_replay_match(void)
     exit(!found.loaded ? 2 : found.same ? 0 : 1);
 }
 
+static inline void tide_run_travel_stop_replay(void);
+
+// The file a player's side goes in beside the recording at `path`: `match.side` for `match.recording`. To free().
+static inline char *tide_run_side_path(const char *path)
+{
+    const size_t n = strlen(path);
+    const char *from = ".recording";
+    const size_t cut = n > strlen(from) && strcmp(path + n - strlen(from), from) == 0 ? n - strlen(from) : n;
+    char *out = malloc(cut + sizeof ".side");
+    if (!out) return NULL;
+    memcpy(out, path, cut);
+    memcpy(out + cut, ".side", sizeof ".side");
+    return out;
+}
+
+// --replay-match shown (tide_run_match_replay_shown): the recording loaded to play through the frames from its first
+// tick, its views' player the one --replay-player says. One that can't be replayed ends the program, as one only
+// checked does.
+static inline void tide_run_replay_show(void)
+{
+    const char *path = tide_run_match_replay_path;
+    char why[200] = "";
+    size_t size = 0;
+    uint8_t *bytes = tide_recording_read(path, &size, why, sizeof why);
+    tide_timeline_about about = {0};
+    tide_timeline *r = bytes ? tide_timeline_load(&(tide_timeline_desc){.game = tide_run_game->game, .jobs = tide_run_jobs(),
+                                                                        .layout = tide_run_layout()},
+                                                  bytes, size, &about, why, sizeof why)
+                             : NULL;
+    free(bytes);
+    if (!r) {
+        printf("tide: %s: NOT REPLAYED: %s\n", path, why[0] ? why : "it couldn't be read");
+        fflush(stdout);
+        exit(2);
+    }
+    // The side of the player it's shown from: the one named, or the file beside the recording
+    char *beside = tide_run_replay_side_path ? NULL : tide_run_side_path(path);
+    const char *side_path = tide_run_replay_side_path ? tide_run_replay_side_path : beside;
+    size_t side_size = 0;
+    char side_why[200] = "";
+    uint8_t *side_bytes = side_path ? tide_recording_read(side_path, &side_size, side_why, sizeof side_why) : NULL;
+    tide_side_about side = {0};
+    tide_side_free(tide_run_replay_side);
+    tide_run_replay_side = side_bytes ? tide_side_load(tide_run_game->game, side_bytes, side_size, &side, side_why, sizeof side_why)
+                                      : NULL;
+    free(side_bytes);
+    if (tide_run_replay_side && tide_run_match_replay_player && side.player != tide_run_match_replay_player) {
+        if (tide_run_replay_side_path) {
+            printf("tide: %s: NOT REPLAYED: the side is player %u's, and --replay-player says %u\n", side_path,
+                   (unsigned)side.player, (unsigned)tide_run_match_replay_player);
+            fflush(stdout);
+            exit(2);
+        }
+        tide_side_free(tide_run_replay_side); // The file beside it is another player's: shown without it
+        tide_run_replay_side = NULL;
+    }
+    if (!tide_run_replay_side && tide_run_replay_side_path) {
+        printf("tide: %s: NOT REPLAYED: %s\n", side_path, side_why[0] ? side_why : "it couldn't be read");
+        fflush(stdout);
+        exit(2);
+    }
+    if (tide_run_replay_side) {
+        about.player = side.player;
+        tide_run_replay_side_more = tide_side_next(tide_run_replay_side, &tide_run_replay_side_ahead);
+        printf("tide: with player %u's side, %s: %u frames, showing ticks %u to %u%s\n", (unsigned)side.player, side_path,
+               (unsigned)side.frames, (unsigned)side.first, (unsigned)side.last,
+               side.unfinished ? ", never closed" : "");
+        fflush(stdout);
+    }
+    free(beside);
+    if (tide_run_match_replay_player) about.player = tide_run_match_replay_player;
+    tide_run_travel_stop_replay();
+    tide_run_travel.replay = r;
+    tide_run_travel.about = about;
+    snprintf(tide_run_travel.replay_name, sizeof tide_run_travel.replay_name, "the recording");
+    tide_run_travel.replay_shown = tide_timeline_first(r);
+    tide_run_travel.playing = true;
+    tide_run_travel.played = 0.0;
+}
+
+// The run is over: what the recording it showed came to is said, as --replay-match alone says it, for the ticks its
+// frames came to. False where one of them wasn't the recording's.
+static inline bool tide_run_replay_said(void)
+{
+    static bool said;
+    tide_timeline *r = tide_run_match_replay_shown && !said ? tide_run_travel.replay : NULL;
+    if (!r) return true;
+    said = true;
+    tide_recording_replayed found = {.loaded = true, .about = tide_run_travel.about, .unfinished = tide_run_travel.about.unfinished,
+                                     .first = tide_timeline_first(r), .last = tide_timeline_last(r)};
+    tide_timeline_check_of(r, &found.check);
+    found.replayed = tide_run_travel.replay_shown - found.first;
+    found.stopped = tide_run_travel.replay_shown < found.last; // The run ended before the recording did
+    found.same = !found.check.differs && !found.check.unreadable && !found.about.other_layout;
+    char text[512];
+    tide_recording_replayed_text(&found, text, sizeof text);
+    const uint32_t player = tide_run_travel.about.player;
+    if (player) printf("tide: %s: shown from player %u's side: %s\n", tide_run_match_replay_path, (unsigned)player, text);
+    else printf("tide: %s: shown from no player's side (a server recorded it: --replay-player <n> picks one): %s\n",
+                tide_run_match_replay_path, text);
+    fflush(stdout);
+    return found.same;
+}
+
 // Starts tide_run_game: its local state and a session, then the match the
 // command line asks for, or Main's if it's the match's.
 static inline void tide_run_begin(void)
 {
     const tide_host_game *game = tide_run_game;
-    if (tide_run_match_replay_path) tide_run_replay_match();
+    if (tide_run_match_replay_path && !tide_run_match_replay_shown) tide_run_replay_match();
 #ifdef __wasm__
     tide_platform_startup_ready(game->main_is_local);
 #endif
@@ -2666,6 +2822,10 @@ static inline void tide_run_begin(void)
     game->local_init(tide_run_local);
     tide_run_session = tide_run_new_session();
     tide_run_record(); // --record-match: from the match's first world
+    if (tide_run_match_replay_shown) { // The recording is all this run shows: no match of its own starts
+        tide_run_replay_show();
+        return;
+    }
     // From a checkpoint: --from, or the one loaded last. The first time, one that can't be loaded ends the run, so a
     // script or an agent that asked for it hears why; after, the game starts fresh, saying why
     static bool begun;
@@ -3242,13 +3402,33 @@ static inline void tide_run_record(void)
 static inline void tide_run_record_end(void)
 {
     tide_recording_end(tide_run_match_recording);
+    tide_side_end(tide_run_side_recording);
     tide_run_match_reloaded = false;
+}
+
+// The run is over: this player's side of what --record-match kept is said, once. False where it couldn't be written.
+static inline bool tide_run_side_said(void)
+{
+    if (!tide_run_side_recording) return true;
+    tide_side_end(tide_run_side_recording);
+    tide_recording_status was;
+    tide_side_status_of(tide_run_side_recording, &was);
+    tide_side_destroy(tide_run_side_recording);
+    tide_run_side_recording = NULL;
+    if (was.failed) {
+        fprintf(stderr, "tide: --record-match: %s: %s\n", was.path, was.why);
+    } else if (was.files) {
+        printf("tide: this player's side of it is in %s%s: %u frames, %llu bytes\n", was.path,
+               was.files > 1u ? " and the files numbered before it" : "", (unsigned)was.ticks, (unsigned long long)was.bytes);
+        fflush(stdout);
+    }
+    return !was.failed;
 }
 
 // The run is over: what --record-match kept is said, once. False where a file of it couldn't be written.
 static inline bool tide_run_record_said(void)
 {
-    if (!tide_run_match_recording) return true;
+    if (!tide_run_match_recording) return tide_run_side_said();
     tide_recording_end(tide_run_match_recording);
     tide_recording_status was;
     tide_recording_status_of(tide_run_match_recording, &was);
@@ -3266,7 +3446,71 @@ static inline bool tide_run_record_said(void)
                (unsigned long long)was.start_bytes, was.files > 1u ? "s" : "");
         fflush(stdout);
     }
-    return !was.failed;
+    const bool side = tide_run_side_said();
+    return !was.failed && side;
+}
+
+// A frame of a match this machine's player is in, for its side of what --record-match keeps: what the frame's local
+// code reads (tide_run_side_devices, as polled), how long it is and which tick it shows. A frame outside a match ends
+// the file: the next match's is the next.
+static inline void tide_run_side_frame(const tide_session_status *status, const tide_view_worlds *view, const float seconds,
+                                       const char *room)
+{
+    if (!tide_run_match_record_path || tide_run_travel.replay) return;
+    const uint32_t player = status->client.player.id;
+    if (!view->current || !player) {
+        tide_side_end(tide_run_side_recording);
+        return;
+    }
+    if (!tide_run_side_recording) {
+        char *path = tide_run_side_path(tide_run_match_record_path);
+        char *own = path ? tide_platform_players_file(path) : NULL; // Each player's own, in a run of several
+        tide_run_side_recording = tide_side_create(tide_run_game->game, tide_run_travel_rate(), own);
+        free(own);
+        free(path);
+        if (!tide_run_side_recording) return;
+    }
+    // Static: a frame's devices are a few kilobytes, and nothing here runs twice at once
+    static tide_side_frame frame;
+    frame = (tide_side_frame){.tick = status->client.predicted_tick, .verified_tick = view->verified_tick,
+                              .seconds = seconds, .alpha = view->alpha, .ping_ms = status->client.ping_ms,
+                              .screen = tide_platform_screen_size(), .scale = tide_platform_screen_scale().x,
+                              .server = status->server, .open = status->open, .devices = tide_run_side_devices};
+    snprintf(frame.room, sizeof frame.room, "%s", room);
+    tide_side_write(tide_run_side_recording, player, &frame);
+}
+
+// A frame of a recording shown with its player's side (--replay-side): the side's next frame says how long this one
+// is and which tick it shows, and its devices are the ones this frame's code reads (tide_run_frame). The side's last
+// frame is the run's last.
+static inline bool tide_run_replay_side_step(float *seconds)
+{
+    tide_timeline *r = tide_run_travel.replay;
+    if (!tide_run_replay_side || !r || !tide_run_travel.playing) return false;
+    if (!tide_run_replay_side_more) {
+        tide_run_travel.playing = false;
+        return false;
+    }
+    tide_run_replay_side_frame = tide_run_replay_side_ahead;
+    tide_run_replay_side_more = tide_side_next(tide_run_replay_side, &tide_run_replay_side_ahead);
+    if (!tide_run_replay_side_more) tide_run_travel.playing = false; // After this frame
+    const tide_side_frame *f = &tide_run_replay_side_frame;
+    *seconds = f->seconds;
+    // A player's machine runs ahead of its server: the last ticks it showed may be past the recording's last
+    const uint32_t first = tide_timeline_first(r), last = tide_timeline_last(r);
+    const uint32_t tick = f->tick < first ? first : f->tick > last ? last : f->tick;
+    if (tide_timeline_world(r, tick)) tide_run_travel.replay_shown = tick;
+    else tide_run_travel.playing = false; // A tick this build can't make
+    static bool told;
+    const tide_float2 screen = tide_platform_screen_size();
+    if (!told && (f->screen.x != screen.x || f->screen.y != screen.y)) {
+        told = true;
+        fprintf(stderr, "tide: the side was recorded on a screen of %.0f by %.0f, and this run's is %.0f by %.0f: its mouse "
+                        "and touches are where they were on that one (--size %.0f %.0f)\n",
+                (double)f->screen.x, (double)f->screen.y, (double)screen.x, (double)screen.y, (double)f->screen.x,
+                (double)f->screen.y);
+    }
+    return true;
 }
 
 // The match's ticks a second, which a recording says it was made at
@@ -3288,6 +3532,31 @@ static inline void tide_run_travel_stop_replay(void)
     tide_run_travel.replay = NULL;
     tide_run_travel.playing = false;
     tide_run_travel.replay_name[0] = '\0';
+    tide_event_log_clear(&tide_run_travel_events);
+    tide_run_travel_heard_of = NULL;
+}
+
+// Ticks a replay's frame comes past at most with each of them heard: a jump further on, like one back, hears the tick
+// it lands on alone (as inside another program: platform/src/embed.c)
+#define TIDE_RUN_TRAVEL_HEARD_MOST 64u
+
+// What the frame showing a recording replayed hears: what each tick sent that the frames came past since the one they
+// last showed, in order, as the machine that ran the match heard it (each run again: tide_timeline_heard). A tick
+// shown again sends nothing again. Before the tick's world is asked for, which this may make another.
+static inline void tide_run_travel_gather(void)
+{
+    tide_timeline *r = tide_run_travel.replay;
+    if (!r || !tide_run_game->events) return;
+    const uint32_t tick = tide_run_travel.replay_shown;
+    const bool following = tide_run_travel_heard_of == r;
+    if (following && tide_run_travel_heard_tick == tick) return;
+    uint32_t from = tick;
+    if (following && tick > tide_run_travel_heard_tick && tick - tide_run_travel_heard_tick <= TIDE_RUN_TRAVEL_HEARD_MOST) {
+        from = tide_run_travel_heard_tick + 1u;
+    }
+    for (uint32_t at = from; at >= from && at <= tick; at++) tide_timeline_heard(r, at, &tide_run_travel_events);
+    tide_run_travel_heard_of = r;
+    tide_run_travel_heard_tick = tick;
 }
 
 // Lets go of the recording (and of a pause, and a replay): before the code of the build that made its worlds goes
@@ -3569,7 +3838,7 @@ static inline float tide_run_travel_seconds(const float seconds)
     }
     tide_run_travel_follow();
     tide_timeline *r = tide_run_travel.replay;
-    if (r && tide_run_travel.playing) {
+    if (r && tide_run_travel.playing && !tide_run_replay_side) { // With a player's side, its frames say the tick
         const uint32_t rate = tide_run_travel.about.tick_rate ? tide_run_travel.about.tick_rate : tide_run_travel_rate();
         tide_run_travel.played += tide_is_finite_d((double)seconds) && seconds > 0.0f ? (double)seconds : 0.0;
         if (tide_run_travel.played > 0.25) tide_run_travel.played = 0.25; // A frame that took long doesn't race on
@@ -3683,9 +3952,12 @@ static inline void tide_run_typing(const tide_host_game *game, const bool typing
     now.typing(now.self, typing);
 }
 
-static inline int tide_run_frame(void *user, const float seconds)
+static inline int tide_run_frame(void *user, const float frame_seconds)
 {
-    if (tide_run_loading.on) return tide_run_loading_frame(user, seconds); // The game's pack isn't in yet
+    if (tide_run_loading.on) return tide_run_loading_frame(user, frame_seconds); // The game's pack isn't in yet
+    // A recording shown with its player's side: the frame is as long as the player's was
+    float seconds = frame_seconds;
+    tide_run_replay_side_on = tide_run_replay_side_step(&seconds);
     if (tide_run_session) tide_run_checkpoints_poll(); // Before anything of the frame reads the match
     const tide_host_game *game = tide_run_game;
     // Asked every frame: a reload can bring the setting, or take it away. Inside another program's frame they're
@@ -3704,6 +3976,8 @@ static inline int tide_run_frame(void *user, const float seconds)
     tide_profiler_begin(profiler, seconds);
     tide_platform_poll(&tide_run_devices);
     if (tide_run_input) tide_run_input(&tide_run_devices);
+    if (tide_run_replay_side_on) tide_run_devices = tide_run_replay_side_frame.devices; // ...and reads what theirs read
+    if (tide_run_match_record_path) tide_run_side_devices = tide_run_devices;
     tide_run_drawer_input(stats);
     const bool timing = stats && tide_run_drawer.open;
     if (timing != tide_run_timing) {
@@ -3829,17 +4103,35 @@ static inline int tide_run_frame(void *user, const float seconds)
 
     // Views draw at the frame rate, the match blended between its last two ticks
     tide_view_worlds view = tide_session_view(s);
+    tide_run_side_frame(&status, &view, seconds, room);
     if (tide_run_unblended || tide_run_travel.paused) {
         view.previous = view.verified_previous = NULL;
         view.alpha = view.verified_alpha = 1.0f;
     }
-    // Paused at an earlier tick: its world
+    // Paused at an earlier tick: its world. A recording's: what its ticks sent first
+    tide_run_travel_gather();
     const void *earlier = tide_run_travel_world();
     if (earlier) view.current = view.verified = earlier;
+    if (earlier && tide_run_travel.replay && tide_run_replay_side_on) {
+        // With the player's side: blended between its two ticks as their machine blended them, and the confirmed
+        // world the one their machine had by then. Worlds the recording keeps, so each stays as the next is asked for.
+        tide_timeline *r = tide_run_travel.replay;
+        const tide_side_frame *side = &tide_run_replay_side_frame;
+        const uint32_t shown = tide_run_travel.replay_shown, first = tide_timeline_first(r);
+        if (shown > first && side->tick == shown && !tide_run_unblended) {
+            view.previous = tide_timeline_world(r, shown - 1u);
+            view.alpha = view.previous ? side->alpha : 1.0f;
+        }
+        const uint32_t confirmed = side->verified_tick < first ? first : side->verified_tick > shown ? shown : side->verified_tick;
+        const void *verified = tide_timeline_world(r, confirmed);
+        if (verified) view.verified = verified;
+    }
     if (earlier && tide_run_travel.replay) { // Its views see the recording's player as this machine's
         const uint32_t player = tide_run_travel.about.player;
+        // ...and with that player's side, the session as their machine had it
+        const tide_side_frame *side = tide_run_replay_side_on ? &tide_run_replay_side_frame : NULL;
         game->set_session(tide_run_local, TIDE_SESSION_CONNECTED, player ? tide_player_from_index((int32_t)player - 1) : (tide_player_id){0},
-                          0, true, false, "");
+                          side ? side->ping_ms : 0, side ? side->server : true, side && side->open, side ? side->room : "");
     }
     const void *match = view.current;
 #ifdef __wasm__
@@ -3873,6 +4165,10 @@ static inline int tide_run_frame(void *user, const float seconds)
     tide_platform_list_controls(&tide_run_gui);
     // What the match sent since the last frame: its local handlers run first
     if (heard) game->events(tide_run_local, heard);
+    if (tide_run_travel.replay && tide_run_travel_events.count) { // ...and a recording's, as its player's machine would
+        game->events(tide_run_local, &tide_run_travel_events);
+        tide_event_log_clear(&tide_run_travel_events);
+    }
     if (game->audio) game->audio(tide_run_local, &tide_run_audio);
     // The views' parallel loops take the pool's threads, as a tick's do (tide/jobs.h)
     const tide_jobs *const loops_before = tide_loops_enter(tide_run_gui.jobs);
@@ -3894,6 +4190,11 @@ static inline int tide_run_frame(void *user, const float seconds)
     tide_session_mark_presented(s);
     tide_gui_end(&tide_run_gui, &tide_run_draw);
     if (earlier) tide_run_travel_discard(); // What its views sent or asked for goes nowhere
+    // A recording shown to its end, or to a tick this build can't make: this was the run's last frame
+    if (tide_run_match_replay_shown && tide_run_travel.replay && !tide_run_travel.playing && !tide_run_quit) {
+        tide_run_quit = true;
+        tide_platform_quit();
+    }
     tide_profiler_mark(profiler, TIDE_FRAME_VIEWS);
     if (tide_run_reporting) tide_profile_report_mark(&tide_run_report, TIDE_FRAME_VIEWS);
     tide_profiler_draw(profiler, &tide_run_draw, tide_platform_screen_size(), tide_platform_measure_text);
@@ -3994,8 +4295,8 @@ static inline int tide_run_frame(void *user, const float seconds)
             .draw_calls = tide_platform_draw_calls(),
             .vertices = tide_platform_draw_vertices(),
             .match = match != NULL,
-            .remote = match && !status.server,
-            .ping_ms = status.client.ping_ms,
+            .remote = match && (tide_run_replay_side_on ? !tide_run_replay_side_frame.server : !status.server),
+            .ping_ms = tide_run_replay_side_on ? tide_run_replay_side_frame.ping_ms : status.client.ping_ms,
             .delay_ticks = status.client.delay_ticks,
             .up = tide_run_up,
             .down = tide_run_down,

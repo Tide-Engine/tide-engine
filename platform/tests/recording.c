@@ -277,3 +277,185 @@ TIDE_TEST(recording_begun_again_is_another_file_whole_by_itself)
     tide_world_free(w);
     free(w);
 }
+
+// The frame numbered `i` of a player's side made up here: a mouse that moves, a key held for a while, a button tapped,
+// text typed now and then, a room that changes once
+static tide_side_frame side_frame(const uint32_t i)
+{
+    static tide_side_frame f; // A frame's devices are a few kilobytes
+    memset(&f, 0, sizeof f);
+    f.tick = 3u + i + i / 40u; // Ahead of its server, and catching up now and then
+    f.verified_tick = i;
+    f.seconds = i % 7u ? 1.0f / 60.0f : 1.0f / 30.0f;
+    f.alpha = (float)(i % 4u) * 0.25f;
+    f.ping_ms = 30u + i % 5u;
+    f.screen = (tide_float2){640.0f, 360.0f};
+    f.scale = 1.5f;
+    f.server = false;
+    f.open = i >= 10u;
+    snprintf(f.room, sizeof f.room, "%s", i < 50u ? "AAAAAA" : "K7QF2M/12");
+    f.devices.mouse.position = (tide_float2){100.0f + (float)i, 200.0f - (float)(i % 13u)};
+    f.devices.mouse.delta = (tide_float2){1.0f, i % 13u ? -1.0f : 12.0f};
+    f.devices.keyboard.d.pressed = i >= 20u && i < 70u;
+    f.devices.keyboard.d.down = i == 20u;
+    f.devices.keyboard.d.up = i == 70u;
+    f.devices.mouse.left.pressed = i % 25u == 3u;
+    if (i % 30u == 9u) {
+        f.devices.keyboard.text.count = 2u;
+        f.devices.keyboard.text.chars[0] = 'h';
+        f.devices.keyboard.text.chars[1] = 0x1F600u + i;
+    }
+    f.devices.touchscreen.touches.at[TIDE_TOUCHES - 1].position = (tide_float2){(float)i, 4.0f};
+    return f;
+}
+
+static bool side_frames_same(const tide_side_frame *a, const tide_side_frame *b)
+{
+    return a->tick == b->tick && a->verified_tick == b->verified_tick && a->seconds == b->seconds && a->alpha == b->alpha
+        && a->ping_ms == b->ping_ms && a->screen.x == b->screen.x && a->screen.y == b->screen.y && a->scale == b->scale
+        && a->server == b->server && a->open == b->open && strcmp(a->room, b->room) == 0
+        && memcmp(&a->devices, &b->devices, sizeof a->devices) == 0;
+}
+
+// How many of the made-up frames the side in `bytes` has, in order and as they were written: UINT32_MAX where one isn't
+static uint32_t side_frames(const uint8_t *bytes, const uint32_t size, tide_side_about *about)
+{
+    char why[200] = "";
+    tide_side *s = tide_side_load(&tide_game_api, bytes, size, about, why, sizeof why);
+    if (!s) return UINT32_MAX;
+    uint32_t n = 0;
+    static tide_side_frame got;
+    while (tide_side_next(s, &got)) {
+        const tide_side_frame made = side_frame(n);
+        if (!side_frames_same(&got, &made)) {
+            tide_side_free(s);
+            return UINT32_MAX;
+        }
+        n++;
+    }
+    tide_side_free(s);
+    return n == about->frames ? n : UINT32_MAX;
+}
+
+// A player's side of a match (tide/recording.h): what their machine's local code read each frame, written as the match
+// runs and read back the same; one cut short where its machine stopped reads to its last whole frame; a frame nothing
+// changed in is a few bytes; bytes that aren't one, or are another build's, are refused; and whatever a file says, the
+// frames it gives are in range.
+TIDE_TEST(recording_a_players_side_is_read_back_frame_by_frame)
+{
+    const char *path = "tide-recording-test.side";
+    remove(path);
+    remove("tide-recording-test.2.side");
+    tide_side_file *w = tide_side_create(&tide_game_api, 60u, path);
+    TIDE_REQUIRE(w != NULL);
+    tide_recording_status status;
+    tide_side_status_of(w, &status);
+    TIDE_CHECK(status.files == 0u && !status.recording); // Nothing is written before a frame
+    const uint32_t frames = 120u;
+    uint64_t quiet = 0;
+    for (uint32_t i = 0; i < frames; i++) {
+        const tide_side_frame f = side_frame(i);
+        tide_side_status_of(w, &status);
+        const uint64_t before = status.bytes;
+        tide_side_write(w, 2u, &f);
+        if (i == 5u) { // The same frame again: nothing of its devices is written
+            tide_side_status_of(w, &status);
+            const uint64_t moved = status.bytes;
+            tide_side_end(w);
+            tide_side_status_of(w, &status);
+            TIDE_CHECK(!status.recording && status.files == 1u && moved > before);
+            tide_side_write(w, 2u, &f); // A side begun again is the next file, whole by itself
+            tide_side_write(w, 2u, &f);
+            tide_side_status_of(w, &status);
+            quiet = status.bytes;
+            tide_side_write(w, 2u, &f);
+            tide_side_status_of(w, &status);
+            quiet = status.bytes - quiet;
+            TIDE_CHECK(status.files == 2u && strcmp(status.path, "tide-recording-test.2.side") == 0);
+            tide_side_end(w);
+            tide_side_destroy(w);
+            w = tide_side_create(&tide_game_api, 60u, path); // ...and the test's own, from its start
+            TIDE_REQUIRE(w != NULL);
+            for (uint32_t k = 0; k <= i; k++) {
+                const tide_side_frame again = side_frame(k);
+                tide_side_write(w, 2u, &again);
+            }
+        }
+    }
+    TIDE_CHECK(quiet == 40u); // Its size, and what it says but for its devices
+    tide_side_status_of(w, &status);
+    TIDE_CHECK(status.recording && !status.failed && status.ticks == frames);
+
+    // Read while its machine still writes it: every frame so far, and it says it was never closed
+    uint32_t size = 0;
+    uint8_t *bytes = read_file(path, &size);
+    TIDE_REQUIRE(bytes != NULL);
+    tide_side_about about;
+    TIDE_CHECK(side_frames(bytes, size, &about) == frames);
+    TIDE_CHECK(about.unfinished && about.player == 2u && about.tick_rate == 60u && !about.other_build);
+    TIDE_CHECK(about.first == side_frame(0).tick && about.last == side_frame(frames - 1u).tick);
+    // Cut short in its last frame: the frames before it
+    for (uint32_t cut = 1; cut <= 9u; cut += 4u) TIDE_CHECK(side_frames(bytes, size - cut, &about) == frames - 1u && about.unfinished);
+    free(bytes);
+
+    tide_side_destroy(w); // Ends it
+    bytes = read_file(path, &size);
+    TIDE_REQUIRE(bytes != NULL);
+    TIDE_CHECK(side_frames(bytes, size, &about) == frames && !about.unfinished);
+
+    // Another build of the same layout reads it, and says so; another layout's, another version's and bytes that
+    // aren't a side are refused
+    char why[200] = "";
+    bytes[20] ^= 1u;
+    TIDE_CHECK(side_frames(bytes, size, &about) == frames && about.other_build);
+    bytes[20] ^= 1u;
+    bytes[12] ^= 1u;
+    TIDE_CHECK(tide_side_load(&tide_game_api, bytes, size, &about, why, sizeof why) == NULL && strstr(why, "laid out otherwise"));
+    bytes[12] ^= 1u;
+    bytes[8] = 9u;
+    TIDE_CHECK(tide_side_load(&tide_game_api, bytes, size, &about, why, sizeof why) == NULL && strstr(why, "version 9"));
+    bytes[8] = (uint8_t)TIDE_SIDE_VERSION;
+    bytes[0] = 'X';
+    TIDE_CHECK(tide_side_load(&tide_game_api, bytes, size, &about, why, sizeof why) == NULL && strstr(why, "isn't a player's side"));
+    bytes[0] = 'T';
+    TIDE_CHECK(tide_side_load(&tide_game_api, bytes, 40u, &about, why, sizeof why) == NULL);
+
+    // Whatever a file says, what a frame's code is given is in range: a frame's seconds and blend, typed text's
+    // count, a change that would write past the devices. The first frame starts at 64, its size, then its fields.
+    const uint32_t first = 64u + 4u;
+    const float huge = 1e30f;
+    memcpy(bytes + first + 8u, &huge, 4);  // Its seconds
+    memcpy(bytes + first + 12u, &huge, 4); // Its blend
+    tide_side *s = tide_side_load(&tide_game_api, bytes, size, &about, why, sizeof why);
+    TIDE_REQUIRE(s != NULL);
+    static tide_side_frame got;
+    TIDE_CHECK(tide_side_next(s, &got) && got.seconds == 1.0f && got.alpha == 1.0f);
+    tide_side_free(s);
+    // Every byte of the frames changed in turn: frames are read or the side ends there, with typed text never
+    // counted past what it holds (under the sanitizer, nothing is read or written out of bounds)
+    for (uint32_t at = 64u; at < size; at += 3u) {
+        const uint8_t was = bytes[at];
+        bytes[at] = (uint8_t)(was ^ 0xFFu);
+        s = tide_side_load(&tide_game_api, bytes, size, &about, why, sizeof why);
+        TIDE_REQUIRE(s != NULL);
+        while (tide_side_next(s, &got)) {
+            TIDE_CHECK(got.devices.keyboard.text.count <= TIDE_TEXT_MAX && got.seconds >= 0.0f && got.seconds <= 1.0f
+                       && got.room[sizeof got.room - 1u] == '\0');
+        }
+        tide_side_free(s);
+        bytes[at] = was;
+    }
+    free(bytes);
+
+    // A file that can't be made says why, once, and nothing more is written
+    w = tide_side_create(&tide_game_api, 60u, "no-such-folder-for-tide/side.side");
+    TIDE_REQUIRE(w != NULL);
+    const tide_side_frame f = side_frame(0);
+    tide_side_write(w, 1u, &f);
+    tide_side_write(w, 1u, &f);
+    tide_side_status_of(w, &status);
+    TIDE_CHECK(status.failed && status.why[0] && status.ticks == 0u);
+    tide_side_destroy(w);
+    remove(path);
+    remove("tide-recording-test.2.side");
+}

@@ -16,6 +16,17 @@ in notes/recording.md. What crosses the boundary:
   `tide_managed_recording_part()`, `tide_managed_recording_end()`. A host that calls none of them runs the module
   as before; managed ABI 1's other calls are unchanged.
 
+Later the same day, for recordings shown from a player's side (notes/recording.md, Shown from a player's side):
+
+- `tide/platform.h`: `tide_headless_desc.ends`, a run with no window that its host ends itself
+  (`tide_platform_quit`), so it needs neither frames nor a script. False is as before.
+- `tide/recording.h`: `tide_recording_read` (a file's bytes), and a player's side: `tide_side_frame`,
+  `tide_side_create/_write/_end/_destroy/_status_of`, `tide_side_load/_next/_free`, `TIDE_SIDE_VERSION` 1. The
+  header includes `tide/devices.h`; a side's frames are `tide_devices` whole, so a change to that struct's size is a
+  new side layout (the head carries the size and the loader refuses another).
+- `tide/host.h`: a replay's frame gives `game->events` the recording's events of the ticks it passed. No generated
+  code changed.
+
 If the owner takes these over: the head's offsets are read by `compiler/tests/e2e/managed_store_test.c` and
 `platform/tests/travel.c` as written in notes/recording.md, and `recording.h` is one of the CLI's identity sources
 (`compiler/CMakeLists.txt`).

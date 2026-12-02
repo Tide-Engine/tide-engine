@@ -154,7 +154,7 @@ At the dev menu's top, whatever its tab, are the match's controls: **Pause** sto
 
 A recording replays in a build with the same data layout as the one that made it; one of another is refused, saying why.
 
-To keep a whole match in a file as it runs, in any build and with no menu, see [`--record-match`](cli.md#a-match-kept-in-a-file); `--replay-match` checks such a file's ticks with no window.
+To keep a whole match in a file as it runs, in any build and with no menu, see [`--record-match`](cli.md#a-match-kept-in-a-file); `--replay-match` checks such a file's ticks with no window, and with `--replay-player` plays it through the game's views [from a player's side](cli.md#from-a-player-s-side).
 
 ## The inspector
 

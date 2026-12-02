@@ -89,13 +89,15 @@ contains("${out}" "--shard-width <units>")
 contains("${out}" "--record-match <file>")
 contains("${out}" "--replay-match <file>")
 contains("${out}" "--record-matches <folder>")
+contains("${out}" "--replay-player <n>")
+contains("${out}" "--replay-side <file>")
 excludes("${out}" "--nightly")
 
 foreach(argument folder source package editor --release --distribution -O0 -O1 -O2 -O3 --web --android --define --title --scene --stats --debug-views --assets -o
         --no-open --host --join --connect --server --strip-server-assets --strip-assets --asset-sizes --anonymous --port --max-matches --max-connections
         --udp-only --shards --shard-width --shard-most --shard-journal --capture --capture-audio --microphone --frames --script
         --scale --size --profile --profile-warmup --ticks-alongside --frame-rate --paced
-        --record-match --replay-match --record-matches
+        --record-match --replay-match --record-matches --replay-player --replay-side
         --seed --players --data-dir --project --single-file
         --server-only --bundle-only --nightly --stable --version setting --help -h)
     help(0 help "${argument}")
