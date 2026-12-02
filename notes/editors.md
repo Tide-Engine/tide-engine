@@ -1,3 +1,20 @@
+## JetBrains graph tab navigation (2026-12-02)
+
+Marketplace flagged two calls to `FileEditorManager.openFile(VirtualFile, boolean)`
+in nightly.57 on IntelliJ IDEA 2026.3.1 RC (263.8311.100). Convert to Tide Graph
+and Show as Tide now use `OpenFileDescriptor.navigate(true)`, available on the
+2024.2 baseline. Conversion checks that the project and graph are still valid
+when the queued navigation runs. Show as Tide opens the generated source in a
+read-only tab.
+
+The Windows plugin build and all 19 enabled tests passed on IntelliJ IDEA
+Community 2024.2.6. `TideGraphTest.testShowAsTideOpensReadOnlySource` checks the
+preview file and its contents. Plugin Verifier 1.411 reproduced both warnings
+on the published ZIP. An offline comparison on the same RC reported zero
+deprecations in the rebuilt ZIP and could not resolve LSP4IJ for either ZIP.
+The rebuilt sources also compile against that RC with LSP4IJ on the classpath
+and deprecation warnings treated as errors.
+
 ## Why `tide_graph_editor` failed on CI, 2026-11-25 to 11-29
 
 Every distinct failure in the failed Build runs on `dev` (logs of jobs 140060275139 to 141316887941), grouped by cause.

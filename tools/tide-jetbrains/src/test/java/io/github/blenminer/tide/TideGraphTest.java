@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
+import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.fileEditor.ex.FileEditorProviderManager;
 import com.intellij.openapi.fileTypes.FileTypeManager;
 import com.intellij.openapi.ide.CopyPasteManager;
@@ -22,6 +23,7 @@ import org.eclipse.lsp4j.Range;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.StringSelection;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -83,6 +85,21 @@ public final class TideGraphTest extends BasePlatformTestCase {
         assertTrue(theme.has("dark"));
         assertFalse("the page's colours are the schema's, not the IDE's", theme.has("colors"));
         assertTrue("the fonts are in the page", page.contains("data:font/ttf;base64,"));
+    }
+
+    public void testShowAsTideOpensReadOnlySource() {
+        final VirtualFile graph = myFixture.configureByText("grow.tidegraph", GRAPH).getVirtualFile();
+        final String source = "system Grow() {}";
+        TideGraphActions.showTide(getProject(), graph, source);
+
+        final FileEditorManager editors = FileEditorManager.getInstance(getProject());
+        final VirtualFile preview = Arrays.stream(editors.getOpenFiles())
+            .filter(file -> file.getName().equals("grow.tide"))
+            .findFirst().orElseThrow();
+        assertFalse(preview.isWritable());
+        final Document document = FileDocumentManager.getInstance().getDocument(preview);
+        assertNotNull(document);
+        assertEquals(source, document.getText());
     }
 
     public void testTheBridgeLoadsEditsAsksTidelsAndPassesDiagnostics() throws Exception {
