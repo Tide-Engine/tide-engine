@@ -17,7 +17,12 @@ set_tests_properties(tide_platform_jobs PROPERTIES TIMEOUT 120)
 
 # Tide inside another program's frame: what an iOS game under Unity is
 foreach(embedded embed travel embed_shards)
-    tide_add_game(tide_platform_${embedded} SOURCES tests/${embedded}.tide NAME game EMBED
+    # embed.tide's prefab file beside it, as platform/CMakeLists.txt lists it
+    set(prefabs "")
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/${embedded}.tprefab")
+        set(prefabs "tests/${embedded}.tprefab")
+    endif()
+    tide_add_game(tide_platform_${embedded} SOURCES tests/${embedded}.tide ${prefabs} NAME game EMBED
         HOST tests/${embedded}.c "${PROJECT_SOURCE_DIR}/tests/test_main.c")
     target_include_directories(tide_platform_${embedded} PRIVATE "${PROJECT_SOURCE_DIR}/tests" src)
     target_link_libraries(tide_platform_${embedded} PRIVATE tide_platform)

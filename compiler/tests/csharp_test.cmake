@@ -6,7 +6,9 @@ if(NOT built EQUAL 0)
 endif()
 # tests/: the spelling's own tests, and each folder of tests/examples/ (the docs' examples written in C#);
 # tests/pending/ (examples waiting on a gap) isn't run
-execute_process(COMMAND "${OUT}/tide-cs${CMAKE_EXECUTABLE_SUFFIX}" --tests "${SOURCE}/tests" --tidec "${TIDEC}"
+# Through dotnet rather than tide-cs's own launcher, which finds no runtime where dotnet isn't installed in its
+# default place and DOTNET_ROOT isn't set (GitHub's macOS runners)
+execute_process(COMMAND "${DOTNET}" "${OUT}/tide-cs.dll" --tests "${SOURCE}/tests" --tidec "${TIDEC}"
     RESULT_VARIABLE passed)
 if(NOT passed EQUAL 0)
     message(FATAL_ERROR "the C# front end's tests failed")

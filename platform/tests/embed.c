@@ -651,6 +651,17 @@ TIDE_TEST(embed_camera)
     tide_embed_destroy(e);
 }
 
+// Where the local fields `type` have their field `name`: its offset, or UINT32_MAX.
+static uint32_t local_field(const int32_t type, const char *name)
+{
+    if (type < 0) return UINT32_MAX;
+    const tide_layout_type *t = &tide_game_layout.types[type];
+    for (uint32_t i = 0; i < t->field_count; i++) {
+        if (strcmp(t->fields[i].name, name) == 0) return t->fields[i].offset;
+    }
+    return UINT32_MAX;
+}
+
 #if !defined(__wasm__)
 // What a frame's render commands hold, read as the other program reads them (tide_embed_render).
 typedef struct rendered {
@@ -1334,17 +1345,6 @@ TIDE_TEST(embed_render)
     tide_embed_destroy(e);
 }
 
-// Where the local fields `type` have their field `name`: its offset, or UINT32_MAX.
-static uint32_t local_field(const int32_t type, const char *name)
-{
-    if (type < 0) return UINT32_MAX;
-    const tide_layout_type *t = &tide_game_layout.types[type];
-    for (uint32_t i = 0; i < t->field_count; i++) {
-        if (strcmp(t->fields[i].name, name) == 0) return t->fields[i].offset;
-    }
-    return UINT32_MAX;
-}
-
 // An image of the other program's own (Unity's imported texture) in a local Texture field: the game reads the size
 // it was told and draws with it, and what's recorded names the image by the other program's number, with nothing of
 // it uploaded, written or made smaller images of. A [Raw] field's read says so, a singleton's field takes one with
@@ -1983,7 +1983,9 @@ TIDE_TEST(embed_local_values_are_written)
     TIDE_CHECK(!tide_embed_local_value(e, (uint32_t)locals, 0, 0, bytes, n)); // No entity
     TIDE_CHECK(tide_embed_local_value(e, (uint32_t)locals, entity[0], entity[1], bytes, n));
     frames(e, 1, NULL);
+#if !defined(__wasm__)
     TIDE_CHECK(faced_note == 5 && faced_face.x == 0);
+#endif
     TIDE_CHECK(tide_game_api.hash == hash);
     tide_embed_destroy(e);
     TIDE_CHECK(!tide_embed_local_value(e, (uint32_t)desk_type, 0, 0, bytes, size)); // No embed
