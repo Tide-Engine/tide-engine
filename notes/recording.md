@@ -6,7 +6,10 @@
 (Claude). Off everywhere unless asked.
 
 The last two sections are **proposals for the owner**, not decisions: what a training pipeline still lacks, and the
-service side (storage, upload, stitching, consent, identity). Nothing in them is built or agreed.
+service side (storage, upload, stitching, consent, identity). Of the service side, hosted matches' recordings and the
+endpoint players' machines send their sides to are built in `Tide-Engine/tide-services` (2026-12-02, its
+`notes/managed-hosting.md`, Match recordings and players' sides; merged there, not deployed); the rest is not built
+or agreed.
 
 ## What it is for
 
@@ -111,7 +114,8 @@ Limits:
 The owner's direction after the first merge: player views are needed; replay "acting as player X" with their events
 replayed; local state won't match by itself, so each client keeps its part and the parts are merged, which also
 takes work off the host. Consent and the legal side are the owner's, after this is shown to work. Built here: the
-replay through the views, and each machine's part as a file. Upload and merging are the service's and not built.
+replay through the views, and each machine's part as a file. The service takes a side for a hosted match it
+recorded (`POST /api/recordings/sides`, tide-services); nothing in the engine sends one yet (Not built, below).
 
 ### `--replay-match` shown
 
@@ -235,7 +239,12 @@ to matter.
 ### Not built
 
 - A side on the web or Android (`--record-match` is refused there), or in memory for an upload.
-- Upload and merge (the service proposal, 2 and 6).
+- Sending a side to the hosting service, which takes one for a hosted match it recorded. The engine still needs:
+  the side kept in memory and sent in pieces (the service replaces a player's shorter side with a longer one from
+  the same first tick), the hosted match's ID on the client (one joining target `0` is not told it), and
+  `tide deploy` carrying the project's `"recordings"` key into the game as it does `"reports"`. This is also
+  where the players' consent is asked, which the owner designs first.
+- Upload from player-hosted rooms, and merging parts across host migration (the service proposal, 2 and 3).
 - A side for more than one local player of one machine outside `--players` (each `--players` player has its own).
 - Reading a side from the game's C during the plain check (`tide_replayed` gets worlds, not frames).
 
@@ -378,6 +387,13 @@ Small and clearly right, if wanted next: 6 and 7, and the client's heard events 
 
 Read against `Tide-Engine/tide-services` as a local checkout had it (its `notes/managed-hosting.md`); that checkout
 may be behind. Nothing here is deployed, and no live service was changed.
+
+**Built since, in tide-services (2026-12-02, on the owner's "i want to get the services side released"):** item 1
+for hosted matches (the service keeps what the managed reactor records, in parts, per project switch, counted in
+storage, kept 30 days, downloaded from the console; keyed by match and release rather than stored beside the
+build), the developer's switch of item 4 (no players' consent record yet), and item 6's endpoint for a player's
+side of a hosted match. A recording made by the hosted WebAssembly server replays `SAME` on the native build
+(Duel, 600 ticks). Items 2, 3 and 5, the consent record and the engine's sending of sides are not built.
 
 **1. Storage, keyed by simulation ID next to the builds.** *tide-services, `hosting/`.* A release is already the
 SHA-256 of its bundle (`server.wasm`, `server.pack`, `client.html`), and a match keeps its release. The Worker calls
