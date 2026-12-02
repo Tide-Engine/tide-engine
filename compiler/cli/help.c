@@ -396,6 +396,29 @@ static const argument_help arguments[] = {
      "--frames or a script's quit. Script lines `record clip.gif` and\n"
      "`record stop` record part of a run instead. Paths are relative to where\n"
      "tide was invoked.", RUN},
+    {"--record-match", "--record-match <file>", "Keep the match in a file as it runs, to replay exactly",
+     "The match's starting world and every tick's input, written as each tick\n"
+     "ends: a run that stops, or crashes, has every tick before it. With a\n"
+     "window or without one; each of several --players keeps a file of its\n"
+     "own (match-2.recording). The machine that runs the match records it,\n"
+     "and so does a player of a game that hides nothing from its players.\n"
+     "A match that starts again, or goes on from another machine's, is the\n"
+     "next file (match.2.recording). Nothing of the player's own machine is in\n"
+     "it: no camera, no menus, no name. Native desktop only; off unless asked.\n"
+     "Paths are relative to where tide was invoked.", RUN},
+    {"--replay-match", "--replay-match <file>", "Run a recorded match again and check every tick",
+     "No window and no match: each tick is made again with this build and its\n"
+     "world's hash checked against the one the recording has. Prints SAME, or\n"
+     "DIFFERENT at the first tick that isn't, and how fast it ran. Exits 0\n"
+     "where every tick was the same, 1 where one differs or can't be run, 2\n"
+     "where the file isn't a recording this build replays. The game's C can\n"
+     "read every tick's world as it goes: bool tide_replayed(const\n"
+     "tide_replayed_tick *tick) (tide/recording.h). Also with run --server.", RUN},
+    {"--record-matches", "--record-matches <folder>", "Keep each of a server's matches in a file",
+     "Requires run --server. Each match is a file of the folder, written as it\n"
+     "runs and named by the server's run and the match's id; --replay-match\n"
+     "runs one again. The folder is made if it isn't there. Not for a sharded\n"
+     "game, whose world --shard-journal keeps. Off unless asked.", RUN},
     {"--microphone", "--microphone <file>", "Loop WAV or Ogg Vorbis into the microphone",
      "Native headless runs otherwise hear silence. Paths are relative to\n"
      "where tide was invoked. Add --frames or a script's quit.", RUN},

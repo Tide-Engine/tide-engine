@@ -203,6 +203,7 @@ without those characters.
 | `--size <width> <height>` | `run` only: the window's size in pixels, 960 by 540 without it (not on the web or Android) |
 | `--capture`, `--record`, `--capture-audio`, `--microphone`, `--frames`, `--script`, `--interactive`, `--scale`, `--players` | `run` only: plays the game [without a window](#without-a-window), to see what it draws and hear what it plays, with [several players](#several-players) if you like |
 | `--latency <ms>`, `--jitter <ms>`, `--loss <percent>` | `run` only: plays a match this machine joins as if it were further from its server (see [A slow network](#a-slow-network)) |
+| `--record-match <file>`, `--replay-match <file>` | `run` only, native desktop: keeps the match in a file as it runs, and runs a file's ticks again with no window, checking each one (see [A match kept in a file](#a-match-kept-in-a-file)) |
 | `--from <name>` | `run` only, a dev build: the match starts from the [checkpoint](dev-tools.md#checkpoints) `checkpoints/<name>.checkpoint` in the project. One that won't load ends the run, saying why; with `--force`, what of it carries over is loaded |
 | `--seed <n>` | `run` only: the seed of the matches the game starts, [`Random.seed`](../language/math.md#the-match-s-seed), from 0 to 2147483647. Without it, every match gets another one |
 | `--data-dir <folder>` | `run` only, native desktop: use this save directory, relative to where the command was invoked. Useful for disposable test saves |
@@ -806,6 +807,8 @@ reload. Server executables support:
 | `--shard-verify` | With `--shard-journal`: says whether this build goes on with the folder's world and where each shard is, then exits. Writes nothing and listens on nothing |
 | `--shard-seal` | With `--shard-journal`: goes on from the folder, seals the world as a server that stops does, and exits |
 | `--shard-upgrade` | With `--shard-journal`: takes up a world another build of the game sealed, when its match state is laid out the same |
+| `--record-matches <folder>` | Keeps each match in a file of the folder as it runs, `<run>-<match id>.recording`, where `<run>` is 16 hex digits this start of the server picked (see [A match kept in a file](#a-match-kept-in-a-file)). The folder is made if it isn't there. Not for a sharded game, whose world `--shard-journal` keeps |
+| `--replay-match <file>` | Runs a recording's ticks again and exits, saying whether each came out as recorded. Starts no server and listens on nothing |
 | `--frames <n>` | Bound a test run to this many service iterations |
 
 The service uses wall-clock time and sleeps between iterations, normally about
@@ -871,6 +874,54 @@ On the web, `?latency=80`, `?jitter=10` and `?loss=5` in the page's address do t
 
 ::: info Provisional
 These options are new: their names, `<player>:<value>`, and that a machine running the server adds nothing may still change.
+:::
+
+### A match kept in a file
+
+`--record-match <file>` keeps the match in a file as it runs: the world it starts from, then what went into every tick (each player's input, who joined and who left, the commands). `--replay-match <file>` runs those ticks again with the game's build, with no window and no match, and checks every tick's world against the hash the recording has of it:
+
+```
+tide run --record-match fight.recording                                 # play as usual; the match is in the file as it goes
+tide run --players 2 --script duel.txt --record-match fight.recording   # two players with no window, a file from each
+tide run --replay-match fight-1.recording                               # its ticks again, each one checked
+```
+
+```
+tide: fight-1.recording: SAME: 18000 ticks (0 to 18000)
+tide: 18000 ticks in 0.091 seconds, 197719 a second (3295.3 times the match's 60)
+```
+
+- **Who records.** The machine that runs the match: a run alone, `--host`, or a [dedicated server](#dedicated-servers) with `--record-matches <folder>`, which keeps a file for each of its matches. A machine that plays in another's match records it too when the game hides nothing from its players; in a game that hides state from some of them, only the machine that runs the match has all of it. With `--players`, each player's file gets its number, as pictures do: `fight-1.recording`, `fight-2.recording`.
+- **Written as the match goes.** A tick's record is given to the system as the tick ends, and the file has no size limit. A run that stops or crashes leaves every tick before it: such a file replays, and the line says it was never closed.
+- **One match, one file.** A match that starts after another in the same run is the next file, `fight.2.recording`. So is one that goes on with another build after a hot reload, or that this machine took over from its host.
+- **What isn't in it.** Nothing of a player's own machine: no camera, no menus, no local state, no name or account. Players are their numbers in the match.
+- **Which build replays it.** One with the same data layout as the build that recorded it; any other is refused, saying why. The build that recorded it says `SAME`. Another build of the same layout replays it too, and a change to the code shows as the first tick it changes: `DIFFERENT at tick 412`, with both hashes.
+- **Where it runs.** Recording and replaying are a desktop build's, with a window or without. A recording made by a web build of the game replays the same on a desktop build of it, and the other way round.
+
+`--replay-match`'s exit code says what it found:
+
+| Exit code | What happened |
+|---|---|
+| 0 | Every tick came out as recorded |
+| 1 | A tick's world differs from the recording's, or a tick couldn't be run |
+| 2 | The file isn't there, isn't a recording, or is of another data layout: nothing ran |
+
+A game's C can read every tick's world as a replay goes, to write out what a tool needs of a match (who stood where, tick by tick). It defines `tide_replayed`, declared in `tide/recording.h`, which gets the starting world, then the world after each tick with the record that made it, and returns false to stop there:
+
+```c
+#include "game.h"
+#include "tide/recording.h"
+
+bool tide_replayed(const tide_replayed_tick *tick)
+{
+    const tide_world *world = tick->world;
+    // tick->tick is the tick this world is after; tick->record and tick->size what went into it
+    return true;
+}
+```
+
+::: info Provisional
+These options are new: their names, the files' names and what a recording carries may still change. Nothing is recorded unless one of them asks.
 :::
 
 ### In a web page's address

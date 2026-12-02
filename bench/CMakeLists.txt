@@ -362,3 +362,32 @@ if(TIDE_PLATFORM) # The frame's parallel loops on the platform's pool
     target_link_libraries(bench_views PRIVATE tide_platform)
     target_compile_definitions(bench_views PRIVATE TIDE_BENCH_VIEWS_THREADS=1)
 endif()
+
+# A match recorded in a file as it runs and run again from it (tide/recording.h), measured: Duel's and Sumo's, played
+# by bots at machines of their own (notes/recording.md has the numbers). A quick run records twelve seconds, runs
+# them again from the file, and fails unless every tick's world is the recording's and the last is the one every
+# platform ends with. `record <file>` and `replay <file>` are what a desktop build and a web one (under Node's WASI)
+# exchange: a file either made replays on the other.
+# Sumo's is on one thread: on the pool's, its world's hash isn't the same from one run to the next today
+# (notes/recording.md, Open: a heap's places on threads), which `bench_recording_sumo threads <file>` shows.
+if(NOT TIDE_ANDROID)
+    set(recording_duel "${PROJECT_SOURCE_DIR}/examples/duel")
+    tide_add_game(bench_recording_duel NAME game HOST recording/main.c
+        SOURCES "${recording_duel}/effects.tide" "${recording_duel}/game.tide" "${recording_duel}/heard.tide"
+            "${recording_duel}/hud.tide" "${recording_duel}/paint.tide" "${recording_duel}/physics.tide"
+            "${recording_duel}/play.tide" "${recording_duel}/shapes.tide")
+    target_link_libraries(bench_recording_duel PRIVATE tide_platform)
+    set(recording_sumo "${PROJECT_SOURCE_DIR}/examples/sumo")
+    tide_add_game(bench_recording_sumo NAME game HOST recording/main.c
+        SOURCES "${recording_sumo}/arena.tide" "${recording_sumo}/effects.tide" "${recording_sumo}/game.tide"
+            "${recording_sumo}/hud.tide" "${recording_sumo}/light.tide" "${recording_sumo}/play.tide"
+            "${PROJECT_SOURCE_DIR}/packages/box3d/bridge.c"
+        PACKAGES Box3D "${PROJECT_SOURCE_DIR}/packages/box3d/box3d.tide" Rooms "${PROJECT_SOURCE_DIR}/packages/rooms/rooms.tide")
+    target_compile_definitions(bench_recording_sumo PRIVATE RECORDING_SUMO)
+    target_link_libraries(bench_recording_sumo PRIVATE tide_box3d tide_platform)
+    add_test(NAME bench_recording_duel COMMAND bench_recording_duel --quick --expect 0x8beddf1dd662754c
+        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME bench_recording_sumo COMMAND bench_recording_sumo --quick --threads 1 --expect 0x5b7257f93ec2d31d
+        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+    set_tests_properties(bench_recording_duel bench_recording_sumo PROPERTIES TIMEOUT 300)
+endif()

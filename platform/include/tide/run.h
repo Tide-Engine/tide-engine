@@ -47,6 +47,14 @@
 //     game --frames 300 --record run.gif      the run, as a GIF of every second frame
 //     game --script play.txt --seed 7         the same input, in a match that rolls otherwise
 //
+// A match is kept in a file as it runs, with a window or without one, and run
+// again from it with no window, each tick checked against the one recorded
+// (tide/recording.h):
+//
+//     game --record-match match.recording     the match this machine runs, tick by tick
+//     game --replay-match match.recording     its ticks again: exit code 0 where every one came
+//                                             out as recorded, 1 where one didn't
+//
 // Such a run ends with exit code 0 at --frames or the script's `quit`, with
 // 1 when a picture can't be written, and with 2, having started nothing,
 // when a flag or a line of the script is wrong. Desktop only.
@@ -231,6 +239,22 @@ static inline void tide_run_rebind_resources(void *local, const bool same_memory
 // them, which tidec writes in the game's C.
 extern const tide_shader *const tide_game_shaders[];
 
+// Optional, supplied by game C: bool tide_replayed(const tide_replayed_tick *tick), which takes every world of a
+// recording --replay-match runs again (tide/recording.h). On the desktop, where recordings are files.
+#if !defined(__wasm__) && !defined(__ANDROID__)
+#define TIDE_RUN_REPLAYED
+#ifdef __APPLE__
+// A replaceable default, as a Mach-O program doesn't link with a weak reference to nothing (tide/server_run.h)
+__attribute__((weak)) bool tide_replayed(const tide_replayed_tick *tick)
+{
+    (void)tick;
+    return true;
+}
+#else
+extern bool tide_replayed(const tide_replayed_tick *tick) __attribute__((weak));
+#endif
+#endif
+
 // The game as hosts run it.
 static const tide_host_game tide_host_game_api = {
     .game = &tide_game_api,
@@ -287,6 +311,9 @@ static const tide_host_game tide_host_game_api = {
     .tweaks = tide_game_tweaks,
     .inspect = tide_game_inspect,
     .shaders = tide_game_shaders,
+#ifdef TIDE_RUN_REPLAYED
+    .replayed = tide_replayed,
+#endif
 #ifdef TIDE_HAS_EMBED
     .layout = &tide_game_layout,
     .embed = &tide_game_embed,

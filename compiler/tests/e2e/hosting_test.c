@@ -2,6 +2,7 @@
 #include "tide/hosting.h"
 #include "tide_test.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 static tide_loopback *net;
@@ -255,4 +256,95 @@ TIDE_TEST(hosting_credentials_require_transport_protection_and_requests_are_boun
     TIDE_CHECK(tide_hosting_match_count(host) == 0);
     raw.close(raw.self);
     finish();
+}
+
+// A host that records (tide_hosting_desc.record_begin): each match's starting world, then every tick's record, which
+// run again here as they come and give the match's world, and its end once, where the match stops or the host does.
+typedef struct recorded {
+    uint64_t match;
+    void *world; // The match's, made again from what the host gave
+    uint32_t first, ticks, ended;
+    bool differs;
+} recorded;
+static recorded kept[4];
+static uint32_t kept_count;
+
+static void *record_begin(void *user, const uint64_t match, const void *world, const uint32_t tick, const uint32_t tick_rate)
+{
+    TIDE_CHECK(user == kept && tick_rate == 60u);
+    if (kept_count == 4u) return NULL;
+    recorded *r = &kept[kept_count++];
+    *r = (recorded){.match = match, .first = tick, .world = calloc(1, tide_game_api.world_size)};
+    uint32_t size = 0;
+    uint8_t *bytes = tide_game_api.pack_delta(world, NULL, NULL, 0, false, &size);
+    if (!r->world || !bytes || !tide_game_api.unpack_delta(r->world, NULL, bytes, size)) r->differs = true;
+    free(bytes);
+    return r;
+}
+
+static void record_tick(void *user, void *recording, const uint32_t tick, const uint8_t *record, const uint32_t size)
+{
+    recorded *r = recording;
+    uint32_t said = 0;
+    if (user != kept || !r || r->ended || !tide_replay_tick(record, size, &said) || said != tick || tick != r->first + r->ticks
+        || !tide_replay(&tide_game_api, r->world, record, size, NULL)) {
+        if (r) r->differs = true;
+        return;
+    }
+    r->ticks++;
+}
+
+static void record_end(void *user, void *recording)
+{
+    recorded *r = recording;
+    TIDE_CHECK(user == kept);
+    if (r) r->ended++;
+}
+
+TIDE_TEST(hosting_records_each_match_from_its_start_to_its_end)
+{
+    begin(true, (tide_net_conditions){.latency = 0.02, .jitter = 0.02, .loss = 0.15});
+    tide_hosting_destroy(host);
+    memset(kept, 0, sizeof kept);
+    kept_count = 0;
+    const tide_hosting_desc d = {.game = &tide_game_api, .transport = tide_loopback_endpoint(net, 1),
+        .max_matches = 3, .max_connections = 8, .idle_seconds = 3, .entropy = entropy,
+        .allow_anonymous_create = true, .allow_anonymous_join = true,
+        .record_user = kept, .record_begin = record_begin, .record_tick = record_tick, .record_end = record_end};
+    host = tide_hosting_create(&d, now);
+    TIDE_REQUIRE(host != NULL);
+    request_match(0, 0);
+    request_match(1, 0);
+    run(1);
+    const uint64_t a = tide_hosting_client_match(admissions[0]), b = tide_hosting_client_match(admissions[1]);
+    TIDE_REQUIRE(a && b && a != b && kept_count == 2u);
+    join_match(0, 2);
+    join_match(1, 7);
+    request_match(2, a);
+    run(1);
+    join_match(2, 5);
+    run(4);
+    recorded *ra = kept[0].match == a ? &kept[0] : &kept[1], *rb = kept[0].match == a ? &kept[1] : &kept[0];
+    TIDE_CHECK(ra->match == a && rb->match == b && ra->first == 0u && rb->first == 0u);
+    const tide_world *wa = tide_hosting_world(host, a), *wb = tide_hosting_world(host, b);
+    TIDE_REQUIRE(wa && wb);
+    // Every tick so far, joins, lossy input and all: the worlds made again are the matches'
+    TIDE_CHECK(!ra->differs && ra->ticks > 200u && (int32_t)ra->ticks == wa->State.ticks);
+    TIDE_CHECK(!rb->differs && rb->ticks > 200u && (int32_t)rb->ticks == wb->State.ticks);
+    TIDE_CHECK(((const tide_world *)ra->world)->State.joined == 2 && ((const tide_world *)ra->world)->State.total > 0);
+    TIDE_CHECK(tide_game_api.hash_world(ra->world) == tide_game_api.hash_world(wa));
+    TIDE_CHECK(tide_game_api.hash_world(rb->world) == tide_game_api.hash_world(wb));
+    // A match stopped ends its recording, once, and the other's goes on to the host's end
+    TIDE_CHECK(tide_hosting_stop(host, a));
+    TIDE_CHECK(ra->ended == 1u && rb->ended == 0u);
+    const uint32_t before = rb->ticks;
+    run(0.5);
+    TIDE_CHECK(rb->ticks > before && !rb->differs);
+    TIDE_CHECK(tide_game_api.hash_world(rb->world) == tide_game_api.hash_world(tide_hosting_world(host, b)));
+    finish();
+    TIDE_CHECK(ra->ended == 1u && rb->ended == 1u);
+    for (uint32_t i = 0; i < kept_count; i++) {
+        if (tide_game_api.free_world) tide_game_api.free_world(kept[i].world);
+        free(kept[i].world);
+    }
 }

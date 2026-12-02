@@ -31,6 +31,24 @@ the next embed, and for types past those said. notes/unity.md has Unity's side a
 
 # The standard host: runs with no window, the stats, debug views
 
+## A match kept in a file, and run again with no window (2026-12-02)
+
+`--record-match <file>` and `--replay-match <file>` (host.h; `tide/recording.h`; notes/recording.md has the format,
+tests, measurements and limits). What the host adds:
+
+- One session recorder for two listeners (`tide_run_record`): the file and the dev menu's timeline, either or both.
+  Told again while a match runs, the timeline begins from the world as it is and the file, already at that world,
+  goes on.
+- The file is `tide_platform_players_file` of the path, so each of `--players` writes its own. A match that starts
+  after another, a hot reload's new build and a match taken over are the next file. The run's end says the file,
+  its ticks and bytes, or that nothing was recorded and why; a file that couldn't be written makes the exit code 1.
+- `--replay-match` ends the program before any window or session (`tide_run_replay_match`, first thing in
+  `tide_run_begin`): exit 0 same, 1 different or unreadable, 2 not loaded. It takes none of `--record-match`,
+  `--players`, `--frames`, `--script`, `--interactive`, `--capture`, `--record`. It runs on the pool.
+- `tide_host_game.replayed` is the game's C `tide_replayed` (weak in `tide/run.h`), given every world of the replay.
+- Both are refused on the web and Android. A `TIDE_HIDDEN` run takes `--replay-match` without `--frames`: it opens
+  nothing and ends by itself (`tide_cli_hidden`).
+
 ## The safe area, and scripts' touchscreens (2026-11-29)
 
 - `tide_platform_safe_area()` (`tide/platform.h`): the window less what's over it, in the window's logical pixels

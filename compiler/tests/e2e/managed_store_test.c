@@ -270,6 +270,10 @@ static void fresh_instance(void)
     tide_managed_asked_count = 0;
     tide_managed_keeps = false;
     tide_managed_id_base = tide_managed_id_last = 0;
+    free(tide_managed_recorded_bytes.data);
+    tide_managed_recorded_bytes = (tide_writer){.grows = true};
+    tide_managed_records = tide_managed_recorded_ended = false;
+    tide_managed_recorded_part = 0;
     forget_answers();
     holding = false;
     delay = 0;
@@ -407,6 +411,149 @@ TIDE_TEST(managed_store_a_match_restored_from_its_checkpoint_asks_again_and_keep
     TIDE_CHECK(value_of("start") && value_of("start")->value[0] == 9); // The match's, not a fresh start's
     TIDE_CHECK(lists == 2 && host_answer_count == 0);
     free(checkpoint);
+    fresh_instance();
+}
+
+// What the fake service keeps of a recording: the bytes it took, end to end
+static uint8_t *recorded;
+static uint32_t recorded_size;
+
+static void take_recorded(void)
+{
+    const uint32_t size = tide_managed_recorded();
+    if (!size) return;
+    recorded = realloc(recorded, recorded_size + size);
+    TIDE_REQUIRE(recorded != NULL);
+    memcpy(recorded + recorded_size, tide_managed_bytes(), size);
+    recorded_size += size;
+}
+
+static uint32_t u32_at(const uint8_t *at)
+{
+    return (uint32_t)at[0] | (uint32_t)at[1] << 8 | (uint32_t)at[2] << 16 | (uint32_t)at[3] << 24;
+}
+
+// The recording taken so far, run again as tide/recording.h lays it out: its head (the game's hash and simulation,
+// the tick it starts at), its first world, then each record, which tide_replay checks against the server's hash.
+// How many ticks it ran, into `world`; `closed` where it ends with the size of 0 a recording closed has.
+static uint32_t replay_recorded(void *world, uint32_t *first, bool *closed)
+{
+    const uint8_t *b = recorded;
+    *closed = false;
+    if (recorded_size < 68u + 12u || memcmp(b, "TIDETIME", 8) != 0 || u32_at(b + 8) != TIDE_RECORDING_STREAMED) return UINT32_MAX;
+    uint64_t hash = 0;
+    for (uint32_t k = 0; k < 8u; k++) hash |= (uint64_t)b[12u + k] << (8u * k);
+    if (hash != tide_game_api.hash || memcmp(b + 20, tide_game_api.simulation, 32) != 0) return UINT32_MAX;
+    if (u32_at(b + 52) != 60u || u32_at(b + 56) != 0u) return UINT32_MAX; // The match's rate, and no player's side
+    *first = u32_at(b + 60);
+    const uint32_t packed = u32_at(b + 64);
+    uint32_t at = 68u;
+    if (u32_at(b + at) != 0u) return UINT32_MAX; // A managed build says no layout
+    at += 4u;
+    const uint32_t world_size = u32_at(b + at);
+    at += 4u;
+    if (packed != 1u || !tide_game_api.unpack_delta(world, NULL, b + at, world_size)) return UINT32_MAX;
+    at += world_size;
+    if (u32_at(b + at) != 0u) return UINT32_MAX; // ...and no second form of the world
+    at += 4u;
+    uint32_t ticks = 0;
+    while (at + 4u <= recorded_size) {
+        const uint32_t n = u32_at(b + at);
+        at += 4u;
+        if (!n) {
+            *closed = at == recorded_size;
+            break;
+        }
+        uint32_t tick = 0;
+        if (at + n > recorded_size || !tide_replay_tick(b + at, n, &tick) || tick != *first + ticks) return UINT32_MAX;
+        if (!tide_replay(&tide_game_api, world, b + at, n, NULL)) return UINT32_MAX;
+        at += n;
+        ticks++;
+    }
+    return ticks;
+}
+
+// A host that keeps recordings (tide_managed_recording) takes, as the match runs, bytes that put end to end are a
+// recording of it: a build of the same simulation makes every tick's world again from them, the store's answers
+// with it, as they went into the ticks. A restore begins another recording, from the checkpoint's world. A host that
+// never offers gets nothing.
+TIDE_TEST(managed_recording_is_taken_as_the_match_runs_and_makes_its_worlds_again)
+{
+    fresh_instance();
+    forget_values();
+    free(recorded);
+    recorded = NULL;
+    recorded_size = 0;
+    TIDE_CHECK(tide_managed_recording(0) == 0); // No version is no recording
+    TIDE_CHECK(tide_managed_recording_part() == 0 && tide_managed_recorded() == 0 && tide_managed_recording_end() == 0);
+    TIDE_REQUIRE(tide_managed_recording(1) == 1);
+    TIDE_REQUIRE(tide_managed_store(1) == 1);
+    TIDE_REQUIRE(tide_managed_init(now_at, 7, NULL, 0, NULL, 0) == 1);
+    TIDE_CHECK(tide_managed_recording(1) == 0); // Too late: its server is made
+    TIDE_CHECK(tide_managed_recording_part() == 1);
+    take_recorded();
+    TIDE_CHECK(recorded_size > 68u); // Its head and first world, before any tick
+    delay = 3;
+    // The match's saves, loads, listings and tasks (the tests above), the host taking what's recorded after each
+    // update, as a service would
+    while (match_world()->Time.tick < 40) {
+        host_step();
+        take_recorded();
+    }
+    check_events(&match_world()->Vault);
+    check_tasks(&match_world()->Vault);
+    void *world = calloc(1, tide_game_api.world_size);
+    TIDE_REQUIRE(world != NULL);
+    uint32_t first = 99;
+    bool closed = true;
+    const uint32_t ticks = replay_recorded(world, &first, &closed);
+    TIDE_CHECK(first == 0 && !closed && ticks == tide_server_tick(tide_managed_server));
+    TIDE_CHECK(tide_game_api.hash_world(world) == tide_game_api.hash_world(match_world()));
+    check_events(&((const tide_world *)world)->Vault); // Answers and all, with no store here to ask
+    check_tasks(&((const tide_world *)world)->Vault);
+    tide_game_api.free_world(world);
+
+    // A checkpoint, then the match restored from it in a new instance: another recording, from that world
+    const uint32_t size = tide_managed_save(NULL, 0);
+    uint8_t *checkpoint = malloc(size);
+    TIDE_REQUIRE(checkpoint && tide_managed_save(checkpoint, size) == size);
+    // The match ends for the host: its recording is closed, and nothing more is recorded
+    TIDE_CHECK(tide_managed_recording_end() == 1 && tide_managed_recording_end() == 0);
+    take_recorded();
+    host_step();
+    TIDE_CHECK(tide_managed_recorded() == 0);
+    memset(world, 0, tide_game_api.world_size);
+    TIDE_CHECK(replay_recorded(world, &first, &closed) == ticks && closed);
+    tide_game_api.free_world(world);
+
+    fresh_instance();
+    recorded_size = 0;
+    TIDE_REQUIRE(tide_managed_recording(1) == 1);
+    TIDE_REQUIRE(tide_managed_store(1) == 1);
+    TIDE_REQUIRE(tide_managed_init(now_at, 7, NULL, 0, NULL, 0) == 1);
+    TIDE_REQUIRE(tide_managed_restore(checkpoint, size, now_at) == 1);
+    TIDE_CHECK(tide_managed_recording_part() == 2); // The start's, which the host never took, went with its server
+    take_recorded();
+    for (int i = 0; i < 30; i++) {
+        host_step();
+        take_recorded();
+    }
+    memset(world, 0, tide_game_api.world_size);
+    const uint32_t more = replay_recorded(world, &first, &closed);
+    TIDE_CHECK(more == tide_server_tick(tide_managed_server) - first && more >= 20u && !closed);
+    TIDE_CHECK(tide_game_api.hash_world(world) == tide_game_api.hash_world(match_world()));
+    tide_game_api.free_world(world);
+    free(world);
+    free(checkpoint);
+
+    // A host that never offers: nothing is recorded, and the match runs as it did
+    fresh_instance();
+    TIDE_REQUIRE(tide_managed_init(now_at, 7, NULL, 0, NULL, 0) == 1);
+    host_step_to(8);
+    TIDE_CHECK(tide_managed_recorded() == 0 && tide_managed_recording_part() == 0);
+    free(recorded);
+    recorded = NULL;
+    recorded_size = 0;
     fresh_instance();
 }
 

@@ -84,6 +84,12 @@ uint32_t tide_timeline_made(const tide_timeline *t);  // The last tick whose wor
 // replay.
 const void *tide_timeline_world(tide_timeline *t, uint32_t tick);
 
+// The journal record of the tick that made the world after `tick` ticks
+// (tide_server_desc.journal), with its size: the timeline's, until the next
+// call that changes it. NULL for its first tick, one outside it, and a match
+// followed, which has none.
+const uint8_t *tide_timeline_record(const tide_timeline *t, uint32_t tick, uint32_t *size);
+
 // What the tick that made the world after `tick` ticks sent for the game's
 // local handlers (tide/events.h), put at the end of `heard`: that tick run
 // again from the world before it, as the machine that ran the match heard it,
@@ -137,9 +143,13 @@ typedef struct tide_timeline_about {
     // worlds laid out the old way: tide_timeline_check stays at its start)
     bool other_layout;
     uint32_t fields_reset, entities_dropped, tasks_dropped;
+    // Written as its match ran (tide/recording.h) and never closed: its host
+    // stopped, or is still writing it. It has every tick written whole.
+    bool unfinished;
 } tide_timeline_about;
 
-// A recording saved by tide_timeline_save, to replay with `desc`'s game. A
+// A recording saved by tide_timeline_save, or written as its match ran
+// (tide/recording.h), to replay with `desc`'s game. A
 // build of the data layout it was recorded with replays it bit for bit. A
 // build of another layout replays it too where the recording says its layout
 // and `desc` has this build's (`about->other_layout`): its first world and

@@ -8,6 +8,7 @@
 
 #include "tide/migrate.h"
 #include "tide/page.h"
+#include "tide/recording.h"
 
 #define KEEP_DEFAULT 600u
 // Bytes of records kept: past them the recording starts again from the first
@@ -26,9 +27,15 @@
 // packed, then its size and bytes as its layout has them
 // (tide_game.pack_world; size 0 without a layout), which a build of another
 // layout carries over by name. Version 1 had no layout and no second form of
-// a world, and still loads into a build of its layout.
+// a world, and still loads into a build of its layout. Version 2 is the one
+// saved whole (tide_timeline_save): its records counted before them, its
+// jumps after. Version 3 is written as the match runs (tide/recording.h,
+// which writes the head of both): its records aren't counted, and go to a
+// size of 0 (closed) or to the end of the bytes (its host stopped, or is
+// still writing: a record cut short there is left out), and it has no jumps.
 static const char MAGIC[8] = {'T', 'I', 'D', 'E', 'T', 'I', 'M', 'E'};
-#define VERSION 2u
+#define VERSION TIDE_RECORDING_WHOLE
+#define STREAMED TIDE_RECORDING_STREAMED
 #define PACKED_DELTA 1u
 #define PACKED_RAW 2u
 
@@ -403,6 +410,15 @@ uint32_t tide_timeline_made(const tide_timeline *t)
     return t && t->started ? t->made : 0u;
 }
 
+const uint8_t *tide_timeline_record(const tide_timeline *t, const uint32_t tick, uint32_t *size)
+{
+    if (size) *size = 0;
+    if (!t || !t->started || t->following || tick <= t->first || tick - t->first > t->count) return NULL;
+    const uint32_t i = tick - 1u - t->first;
+    if (size) *size = t->sizes[i];
+    return t->records[i];
+}
+
 // `world`, the world after `tick` ticks, made the world after the next, and that world jumped to where the match
 // went on from there: false for a record this build can't replay
 static bool replay(tide_timeline *t, void *world, const uint32_t tick)
@@ -524,17 +540,6 @@ void tide_timeline_check_of(const tide_timeline *t, tide_timeline_check *out)
     *out = t ? t->check : (tide_timeline_check){0};
 }
 
-// Bytes, little-endian
-static void put_u32(uint8_t *at, const uint32_t v)
-{
-    for (uint32_t i = 0; i < 4u; i++) at[i] = (uint8_t)(v >> (8u * i));
-}
-
-static void put_u64(uint8_t *at, const uint64_t v)
-{
-    for (uint32_t i = 0; i < 8u; i++) at[i] = (uint8_t)(v >> (8u * i));
-}
-
 static uint32_t get_u32(const uint8_t *at)
 {
     return (uint32_t)at[0] | (uint32_t)at[1] << 8 | (uint32_t)at[2] << 16 | (uint32_t)at[3] << 24;
@@ -545,18 +550,6 @@ static uint64_t get_u64(const uint8_t *at)
     return (uint64_t)get_u32(at) | (uint64_t)get_u32(at + 4) << 32;
 }
 
-// A world as bytes, to free(), as the recording packs them
-static uint8_t *pack(const tide_game *g, const void *world, const uint32_t packed, uint32_t *size)
-{
-    *size = 0;
-    if (packed == PACKED_DELTA) return g->pack_delta(world, NULL, NULL, 0, false, size);
-    const uint32_t n = g->pack_world(world, NULL, 0);
-    uint8_t *bytes = malloc(n ? n : 1u);
-    if (bytes) g->pack_world(world, bytes, n);
-    *size = n;
-    return bytes;
-}
-
 static bool unpack(const tide_game *g, void *world, const uint32_t packed, const uint8_t *bytes, const uint32_t size)
 {
     return packed == PACKED_DELTA ? g->unpack_delta && g->unpack_delta(world, NULL, bytes, size)
@@ -565,19 +558,6 @@ static bool unpack(const tide_game *g, void *world, const uint32_t packed, const
 
 #define HEAD_SIZE (8u + 4u + 8u + 32u + 4u + 4u + 4u + 4u)
 
-// A world as the build that recorded it lays it out (tide_game.pack_world), for a build of another layout to carry
-// over: only where the recording carries its layout too
-static uint8_t *pack_raw(const tide_timeline *t, const void *world, uint32_t *size)
-{
-    *size = 0;
-    if (!t->layout || !t->game->pack_world) return NULL;
-    const uint32_t n = t->game->pack_world(world, NULL, 0);
-    uint8_t *bytes = malloc(n ? n : 1u);
-    if (bytes) t->game->pack_world(world, bytes, n);
-    *size = bytes ? n : 0u;
-    return bytes;
-}
-
 uint8_t *tide_timeline_save(tide_timeline *t, const uint32_t tick_rate, const uint32_t player, uint32_t *size)
 {
     if (size) *size = 0;
@@ -585,70 +565,30 @@ uint8_t *tide_timeline_save(tide_timeline *t, const uint32_t tick_rate, const ui
     // of this build's layout would be checked against
     if (!t || !t->started || t->following || t->unchecked || !size) return NULL;
     const tide_game *g = t->game;
-    const uint32_t packed = g->pack_delta ? PACKED_DELTA : PACKED_RAW;
-    if (packed == PACKED_RAW && !g->pack_world) return NULL;
+    if (!g->pack_delta && !g->pack_world) return NULL;
     uint32_t layout_size = 0;
     void *layout = t->layout && g->pack_world ? tide_layout_pack(t->layout, &layout_size) : NULL;
     if (!layout) layout_size = 0;
-    // Its first world and its jumps' worlds as bytes, and as their layout has them
-    const uint32_t worlds = 1u + t->jump_count;
-    uint8_t **bytes = calloc(worlds, sizeof *bytes), **raw = calloc(worlds, sizeof *raw);
-    uint32_t *sizes = calloc(worlds, sizeof *sizes), *raw_sizes = calloc(worlds, sizeof *raw_sizes);
-    bool ok = bytes && raw && sizes && raw_sizes;
-    for (uint32_t i = 0; ok && i < worlds; i++) {
-        const void *world = i ? t->jumps[i - 1u].world : t->start;
-        bytes[i] = pack(g, world, packed, &sizes[i]);
-        ok = bytes[i] != NULL;
-        if (ok && layout) {
-            raw[i] = pack_raw(t, world, &raw_sizes[i]);
-            ok = raw[i] != NULL;
-        }
+    // Its head and first world (tide/recording.h), its records, then its jumps, each its tick and its world
+    tide_writer w = {.grows = true};
+    bool ok = tide_recording_write_head(&w, VERSION, g, t->start, t->first, tick_rate, player, layout, layout_size);
+    tide_write_u32(&w, t->count);
+    for (uint32_t i = 0; i < t->count; i++) {
+        tide_write_u32(&w, t->sizes[i]);
+        tide_write_bytes(&w, t->records[i], t->sizes[i]);
     }
-    uint64_t total = (uint64_t)HEAD_SIZE + 4u + layout_size + 4u + 4u;
-    for (uint32_t i = 0; ok && i < worlds; i++) total += 4u + (uint64_t)sizes[i] + 4u + (uint64_t)raw_sizes[i] + (i ? 4u : 0u);
-    for (uint32_t i = 0; i < t->count; i++) total += 4u + (uint64_t)t->sizes[i];
-    uint8_t *out = ok && total <= UINT32_MAX ? malloc((size_t)total) : NULL;
-    if (out) {
-        uint8_t *at = out;
-        memcpy(at, MAGIC, 8), at += 8;
-        put_u32(at, VERSION), at += 4;
-        put_u64(at, g->hash), at += 8;
-        memcpy(at, g->simulation, 32), at += 32;
-        put_u32(at, tick_rate), at += 4;
-        put_u32(at, player), at += 4;
-        put_u32(at, t->first), at += 4;
-        put_u32(at, packed), at += 4;
-        put_u32(at, layout_size), at += 4;
-        if (layout_size) memcpy(at, layout, layout_size), at += layout_size;
-        put_u32(at, sizes[0]), at += 4;
-        memcpy(at, bytes[0], sizes[0]), at += sizes[0];
-        put_u32(at, raw_sizes[0]), at += 4;
-        if (raw_sizes[0]) memcpy(at, raw[0], raw_sizes[0]), at += raw_sizes[0];
-        put_u32(at, t->count), at += 4;
-        for (uint32_t i = 0; i < t->count; i++) {
-            put_u32(at, t->sizes[i]), at += 4;
-            memcpy(at, t->records[i], t->sizes[i]), at += t->sizes[i];
-        }
-        put_u32(at, t->jump_count), at += 4;
-        for (uint32_t i = 1; i < worlds; i++) {
-            put_u32(at, t->jumps[i - 1u].tick), at += 4;
-            put_u32(at, sizes[i]), at += 4;
-            memcpy(at, bytes[i], sizes[i]), at += sizes[i];
-            put_u32(at, raw_sizes[i]), at += 4;
-            if (raw_sizes[i]) memcpy(at, raw[i], raw_sizes[i]), at += raw_sizes[i];
-        }
-        *size = (uint32_t)total;
+    tide_write_u32(&w, t->jump_count);
+    for (uint32_t i = 0; ok && i < t->jump_count; i++) {
+        tide_write_u32(&w, t->jumps[i].tick);
+        ok = tide_recording_write_world(&w, g, t->jumps[i].world, layout != NULL);
     }
-    for (uint32_t i = 0; i < worlds; i++) {
-        if (bytes) free(bytes[i]);
-        if (raw) free(raw[i]);
-    }
-    free(bytes);
-    free(raw);
-    free(sizes);
-    free(raw_sizes);
     free(layout);
-    return out;
+    if (!ok || w.overflow) { // Without the memory, or past what a size says
+        free(w.data);
+        return NULL;
+    }
+    *size = w.size;
+    return w.data;
 }
 
 // A reader of a recording's bytes, which says it's cut short rather than reading past them
@@ -721,8 +661,8 @@ tide_timeline *tide_timeline_load(const tide_timeline_desc *desc, const uint8_t 
     const tide_game *g = desc->game;
     const uint8_t *at = data + 8;
     const uint32_t version = get_u32(at);
-    if (version != VERSION && version != 1u) {
-        snprintf(why, room, "it's a recording of version %u, and this tide reads versions 1 and %u", (unsigned)version, VERSION);
+    if (version < 1u || version > STREAMED) {
+        snprintf(why, room, "it's a recording of version %u, and this tide reads versions 1 to %u", (unsigned)version, STREAMED);
         return NULL;
     }
     at += 4;
@@ -784,14 +724,34 @@ tide_timeline *tide_timeline_load(const tide_timeline_desc *desc, const uint8_t 
         if (!why[0]) snprintf(why, room, "its first world isn't one this build can read");
         return NULL;
     }
-    const uint32_t count = read_u32(&r);
-    if (count > UINT32_MAX - first) r.short_ = true;
-    for (uint32_t i = 0; i < count && !r.short_; i++) {
-        const uint32_t n = read_u32(&r);
-        const uint8_t *record = read_bytes(&r, n);
-        if (record) add_record(t, record, n);
+    uint32_t count = 0;
+    if (version == STREAMED) {
+        // Written as the match ran: records to a size of 0, which says it was closed, or to the end of the bytes. One
+        // cut short there (its host stopped as it wrote it) is left out, and the ticks before it replay
+        bool closed = false;
+        while (!closed && (size_t)(r.end - r.at) >= 4u) {
+            const uint32_t n = get_u32(r.at);
+            if (n && ((size_t)(r.end - r.at) - 4u < n || count == UINT32_MAX - first)) break;
+            r.at += 4;
+            if (!n) {
+                closed = true;
+            } else {
+                add_record(t, read_bytes(&r, n), n);
+                count++;
+            }
+        }
+        about->unfinished = !closed;
+        if (!closed) r.at = r.end;
+    } else {
+        count = read_u32(&r);
+        if (count > UINT32_MAX - first) r.short_ = true;
+        for (uint32_t i = 0; i < count && !r.short_; i++) {
+            const uint32_t n = read_u32(&r);
+            const uint8_t *record = read_bytes(&r, n);
+            if (record) add_record(t, record, n);
+        }
     }
-    const uint32_t jumps = read_u32(&r);
+    const uint32_t jumps = version == STREAMED ? 0u : read_u32(&r);
     uint32_t after = first;
     for (uint32_t i = 0; i < jumps && !r.short_; i++) {
         const uint32_t tick = read_u32(&r);

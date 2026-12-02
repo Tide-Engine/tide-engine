@@ -154,6 +154,8 @@ At the dev menu's top, whatever its tab, are the match's controls: **Pause** sto
 
 A recording replays in a build with the same data layout as the one that made it; one of another is refused, saying why.
 
+To keep a whole match in a file as it runs, in any build and with no menu, see [`--record-match`](cli.md#a-match-kept-in-a-file); `--replay-match` checks such a file's ticks with no window.
+
 ## The inspector
 
 The dev menu's **Match** and **Local** tabs are its inspector, which shows the game's state while it runs, and changes it. Nothing has to be written for it: every dev build has one, made from the game's own types.

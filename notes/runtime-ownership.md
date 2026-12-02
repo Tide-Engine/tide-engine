@@ -1,3 +1,25 @@
+## Match recordings: hosting hooks, the timeline's streamed format, the managed exports (2026-12-02)
+
+Clear wins under the 2026-11-17 rule (nothing changes with recording off, results unchanged, tested); the whole is
+in notes/recording.md. What crosses the boundary:
+
+- `tide/hosting.h`: `tide_hosting_desc.record_user`, `record_begin`, `record_tick`, `record_end` (engine/src/hosting.c
+  sets the match's `desc.journal` to its own `match_journal` where `record_begin` gave a recording). No change to
+  `engine/src/session.c` or to the journal record's bytes.
+- `tide/timeline.h`: the loader reads versions 1 to 3; version 3 is a recording written as the match ran
+  (`TIDE_RECORDING_STREAMED`); `tide_timeline_about.unfinished`; `tide_timeline_record`. `tide_timeline_save` still
+  writes version 2, through `tide_recording_write_head`.
+- `tide/recording.h` (new, platform): the writers a host with only the engine uses (static inline), the file
+  recorder, the replay. `tide_replayed` is an optional symbol of the game's C, weak in `tide/run.h`, and
+  `tide_host_game.replayed` carries it.
+- `tide/managed_run.h`: exports `tide_managed_recording(version)`, `tide_managed_recorded()`,
+  `tide_managed_recording_part()`, `tide_managed_recording_end()`. A host that calls none of them runs the module
+  as before; managed ABI 1's other calls are unchanged.
+
+If the owner takes these over: the head's offsets are read by `compiler/tests/e2e/managed_store_test.c` and
+`platform/tests/travel.c` as written in notes/recording.md, and `recording.h` is one of the CLI's identity sources
+(`compiler/CMakeLists.txt`).
+
 ## Local entities by their prefab, and local singletons' defaults: embed ABI 33 (2026-12-01, newest)
 
 Mine, a clear win under the 2026-11-17 rule (inert where nothing asks for local entities by their prefab, no world,

@@ -179,6 +179,29 @@ them to create/stop matches or complete external authentication work.
 | `tide_hosting_player_identity` | Read verified player metadata outside simulation |
 | `tide_hosting_resolve` | Complete pending authorization by its host-assigned request handle |
 
+A host can keep what its matches are made of, to run them again. With
+`record_begin` set, each match that starts gives it its world before the first
+tick, the tick it's at and its ticks a second; what `record_begin` returns is
+that match's recording (NULL records nothing of it). `record_tick` gets it back
+after every tick with the tick's record, whose bytes are the server's until the
+call returns, and `record_end` as the match stops or the host does. They run on
+the thread that updates the host. A sharded world's shards aren't told: their
+journal keeps them. The standard service's `--record-matches <folder>` is these
+three hooks over `tide/recording.h`, which writes the files and reads them back:
+
+| Function | Purpose |
+|---|---|
+| `tide_recording_create`, `tide_recording_destroy` | A recorder writing to a path; nothing is opened until a match begins |
+| `tide_recording_begin`, `tide_recording_tick`, `tide_recording_end` | The starting world, each tick's record as it's made, and the end. A match begun again is the next file, `name.2.recording` |
+| `tide_recording_status_of` | Files, ticks and bytes written, and why a write failed |
+| `tide_recording_replay_file`, `tide_recording_replay` | Run a recording's ticks again with this build, checking each world's hash, and give each world to a callback |
+| `tide_recording_replayed_text` | The one line `--replay-match` prints: `SAME`, `DIFFERENT at tick ...`, or why nothing ran |
+
+A recording carries the game's layout hash and simulation ID, the match's ticks
+a second and first tick, its starting world and every tick's record. It says
+nothing of who played: players are their numbers in the match, and identity
+metadata stays with the host.
+
 `authorize(user, request, grant)` sees `request->match == 0` for create-and-enter,
 or a match ID for joining. Return `TIDE_HOSTING_ACCEPTED`, `TIDE_HOSTING_DENIED`
 or `TIDE_HOSTING_PENDING`. Acceptance supplies a verified opaque 32-byte identity;

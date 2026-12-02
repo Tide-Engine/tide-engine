@@ -1,5 +1,15 @@
 # Dedicated servers
 
+## Matches recorded (2026-12-02)
+
+`tide_hosting_desc.record_user/record_begin/record_tick/record_end`: a host told each match's world as it starts
+and every tick's journal record after, on the thread that updates it; `record_end` once, where the match stops
+(`tide_hosting_stop`, which idle expiry goes through) or the host is destroyed. NULL from `record_begin` records
+nothing of that match, and a match with a journal of its own (a shard) isn't told. `tide_serve` uses them for
+`--record-matches <folder>` (a file per match, `<run 16 hex>-<match id>.recording`; refused for a sharded game) and
+has `--replay-match <file>`, which starts no server. Nothing of who played is written: identity stays with the host
+(`tide_hosting_player_identity`). Off unless asked. Format, tests and limits: notes/recording.md.
+
 ## Standalone match isolation
 
 `tide_hosting_update` drains bounded ingress, then updates each match in slot

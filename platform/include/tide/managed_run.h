@@ -3,6 +3,7 @@
 // Include once, after the generated game header, in a WASM reactor. One
 // instance owns one match. The trusted service owns routing and admission.
 #include "tide/hosting.h"
+#include "tide/recording.h"
 #include "tide/storage.h"
 #include <stdlib.h>
 #include <string.h>
@@ -158,6 +159,101 @@ uint32_t tide_managed_stored(const double id, const uint32_t outcome, const uint
     if ((double)n != id || n <= tide_managed_id_base || n > tide_managed_id_last) return 0;
     return tide_server_store_answer(tide_managed_server, n - tide_managed_id_base - 1u, outcome, data, size, more != 0);
 }
+
+// ---------------------------------------------------------------------------
+// The match recorded (tide/recording.h), for a host that keeps recordings
+// (tide_managed_recording): what a build of the same simulation runs the
+// match again from, tick for tick. Off unless the host offers: a host older
+// than these calls, or one that doesn't call them, runs the module as it ran
+// one without them, and nothing is kept. The bytes wait in the module until
+// the host takes them (tide_managed_recorded), so a host that offers takes
+// them as it goes: after each update, or every few. A recording has no
+// player's identity or address in it: players are their indexes.
+
+static bool tide_managed_records;                           // The host offered to keep it
+static tide_writer tide_managed_recorded_bytes = {.grows = true}; // What it hasn't taken
+static uint32_t tide_managed_recorded_part;                 // Which recording they're of, from 1
+static bool tide_managed_recorded_ended;
+
+static void tide_managed_recorded_tick(void *user, const uint32_t tick, const uint8_t *record, const uint32_t size)
+{
+    (void)user;
+    (void)tick;
+    if (tide_managed_recorded_ended) return;
+    tide_recording_write_tick(&tide_managed_recorded_bytes, record, size);
+    if (tide_managed_recorded_bytes.overflow) tide_out_of_memory();
+}
+
+// A server was made: its match is a recording of its own from its world as it is, and what the host hadn't taken of
+// the server it replaces is let go with it (as what that one asked of the store is)
+static void tide_managed_recorded_began(const uint32_t said_rate)
+{
+    if (!tide_managed_records || !tide_managed_server) return;
+    tide_writer *w = &tide_managed_recorded_bytes;
+    w->size = 0;
+    w->overflow = false;
+    tide_managed_recorded_ended = false;
+    tide_managed_recorded_part++;
+    const uint32_t rate = said_rate ? said_rate : tide_game_api.tick_rate ? tide_game_api.tick_rate : 60u;
+    if (!tide_recording_write_head(w, TIDE_RECORDING_STREAMED, &tide_game_api, tide_server_world(tide_managed_server),
+                                   tide_server_tick(tide_managed_server), rate, 0u, NULL, 0u)) tide_out_of_memory();
+}
+
+// The host keeps the match's recording, and speaks `version` of these calls
+// (this module's is 1). Before the call that makes the match's server
+// (tide_managed_init). The version the module speaks with it, or 0: version
+// 0, a server made already, or a sharded game's module, whose shards keep
+// journals of their own (tide_managed_journal).
+TIDE_MANAGED_EXPORT(tide_managed_recording) uint32_t tide_managed_recording(const uint32_t version)
+{
+#ifdef TIDE_GAME_SHARDED
+    (void)version;
+    return 0;
+#else
+    if (!version || tide_managed_server) return 0;
+    tide_managed_records = true;
+    return 1;
+#endif
+}
+
+// What was recorded since the host last took it, in tide_managed_bytes(): its
+// size, 0 for nothing. The bytes of one recording, taken in order and put end
+// to end, are a file tide replays (`--replay-match`, tide_timeline_load): the
+// first has its head and starting world, and each tick after adds its record.
+// Kept so far, they replay up to their last whole tick, so a host that stops
+// loses only what it hadn't taken.
+TIDE_MANAGED_EXPORT(tide_managed_recorded) uint32_t tide_managed_recorded(void)
+{
+    tide_writer *w = &tide_managed_recorded_bytes;
+    if (!w->size) return tide_managed_give(NULL, 0);
+    const uint32_t size = tide_managed_give(w->data, w->size);
+    *w = (tide_writer){.grows = true};
+    return size;
+}
+
+// Which recording the bytes are of, from 1 (0: none): it goes up where the
+// match begins again from a checkpoint (tide_managed_restore), whose ticks
+// are a recording of their own, from the checkpoint's world. The host asks
+// after taking bytes, and keeps each number's apart. What it hadn't taken of
+// the one before is gone: it takes them before it restores.
+TIDE_MANAGED_EXPORT(tide_managed_recording_part) uint32_t tide_managed_recording_part(void)
+{
+    return tide_managed_recorded_part;
+}
+
+// The match is over for the host (it ended, or the host stops it): the
+// recording's end is written, to take with what's left, which says it was
+// closed rather than cut short. Nothing is recorded after it. 1, or 0 where
+// nothing was being recorded.
+TIDE_MANAGED_EXPORT(tide_managed_recording_end) uint32_t tide_managed_recording_end(void)
+{
+    if (!tide_managed_records || !tide_managed_recorded_part || tide_managed_recorded_ended) return 0;
+    tide_recording_write_end(&tide_managed_recorded_bytes);
+    if (tide_managed_recorded_bytes.overflow) tide_out_of_memory();
+    tide_managed_recorded_ended = true;
+    return 1;
+}
+
 static struct {
     uint32_t peer, size;
     uint8_t data[TIDE_NET_MTU];
@@ -232,10 +328,15 @@ uint32_t tide_managed_init(const double now, const uint32_t seed, const uint8_t 
     d->transports[1] = (tide_transport){.send = tide_managed_transport_send, .receive = tide_managed_transport_receive,
         .close = tide_managed_transport_close, .end = tide_managed_transport_end,
         .clock = tide_managed_clock, .arrived = tide_managed_clock};
+    if (tide_managed_records) { // In place of any journal the start named: the host's recording is the match's
+        d->journal = tide_managed_recorded_tick;
+        d->journal_user = NULL;
+    }
     tide_managed_now = now;
     tide_managed_server = tide_server_create(d, now);
     d->start = NULL; // The callback's start value need not survive creation.
     if (tide_managed_server) tide_managed_store_began();
+    tide_managed_recorded_began(d->tick_rate);
     return tide_managed_server != NULL;
 }
 
@@ -343,6 +444,7 @@ uint32_t tide_managed_restore(const uint8_t *data, const uint32_t size, const do
         // Its waiting tasks ask the store again (tide_game.stored_again), with its first tick's requests
         restored = tide_server_create(&d, now);
     }
+    const uint32_t restored_rate = checkpoint->tick_rate;
     free(checkpoint);
     if (tide_game_api.free_world) tide_game_api.free_world(world);
     free(world);
@@ -356,6 +458,7 @@ uint32_t tide_managed_restore(const uint8_t *data, const uint32_t size, const do
     tide_managed_server = restored;
     tide_managed_first = tide_managed_count = 0;
     tide_managed_ended = false;
+    tide_managed_recorded_began(restored_rate); // Another recording, from the checkpoint's world
     return 1;
 }
 

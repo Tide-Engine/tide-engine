@@ -482,6 +482,17 @@ if(NOT TIDE_WEB)
     set_tests_properties(tide_platform_travel_layout PROPERTIES FIXTURES_REQUIRED tide_travel_recording)
 endif()
 
+# A match kept in a file as it runs and run again from it (tide/recording.h): whole, cut short where its host
+# stopped, changed, and begun again in another file. Its files are in the folder it runs in.
+tide_add_game(tide_platform_recording SOURCES "${PROJECT_SOURCE_DIR}/compiler/tests/e2e/hosting.tide" NAME game
+    HOST tests/recording.c "${PROJECT_SOURCE_DIR}/tests/test_main.c")
+target_include_directories(tide_platform_recording PRIVATE "${PROJECT_SOURCE_DIR}/tests")
+target_link_libraries(tide_platform_recording PRIVATE tide_platform)
+if(NOT TIDE_ANDROID)
+    add_test(NAME tide_platform_recording COMMAND tide_platform_recording WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+    set_tests_properties(tide_platform_recording PROPERTIES TIMEOUT 60)
+endif()
+
 # A sharded game inside another program: its view packet has every shard it watches
 tide_add_game(tide_platform_embed_shards SOURCES tests/embed_shards.tide NAME game EMBED
     HOST tests/embed_shards.c "${PROJECT_SOURCE_DIR}/tests/test_main.c")

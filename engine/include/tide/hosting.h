@@ -71,6 +71,21 @@ typedef struct tide_hosting_desc {
     // complete external auth work or create/stop matches through the host API.
     void (*ready)(void *user, tide_hosting *host);
     void (*poll)(void *user, tide_hosting *host, double now);
+    // Keeps what its matches are made of, to run them again (tide_replay): for
+    // each match, `record_begin` as it starts, with its world before its first
+    // tick, the ticks it has run and its ticks a second, which gives what the
+    // host keeps of it (NULL: this match isn't recorded); `record_tick` after
+    // each tick, with that and the tick's journal record
+    // (tide_server_desc.journal: the bytes are the server's until the call
+    // returns); `record_end` as the match stops, or its host does. On the
+    // thread that updates the host. A match whose description has a journal
+    // of its own (a sharded world's shards) isn't told. NULL `record_begin`:
+    // nothing is recorded. A recording says nothing of who played: players are
+    // their indexes in it.
+    void *record_user;
+    void *(*record_begin)(void *user, uint64_t match, const void *world, uint32_t tick, uint32_t tick_rate);
+    void (*record_tick)(void *user, void *recording, uint32_t tick, const uint8_t *record, uint32_t size);
+    void (*record_end)(void *user, void *recording);
 } tide_hosting_desc;
 
 tide_hosting *tide_hosting_create(const tide_hosting_desc *desc, double now);

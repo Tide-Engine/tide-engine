@@ -1,5 +1,15 @@
 # Benchmarks
 
+## Recordings: size, replay speed and what recording costs (2026-12-02)
+
+`bench/recording/main.c`, built once per game as `bench_recording_duel` and `bench_recording_sumo`: `record <file>
+[--players n] [--seconds s]`, `replay <file>`, `cost` (a server's update with no recording, with records made and
+let go, and with a file, the cases in another order each round after a round nobody counts), `threads <file>` (a
+one-thread world and a pool world from the same records, and which hashed part first differs), and `--quick
+[--expect 0x<hash>]`, which is the test (record 720 ticks, replay them, pin the final hash). `--threads 1` runs the
+server's ticks and the replay on one thread. The saved figures, and the Sumo result that differs on the pool, are in
+notes/recording.md.
+
 ## An outage for every session bench (2026-11-20)
 
 `--outage <s>` and `--outage-bots <n>` (bench/bench.c, bench/README.md): 3 s after the last bot caught up, nothing

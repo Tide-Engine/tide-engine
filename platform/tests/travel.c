@@ -12,6 +12,7 @@
 #include "tide/embed.h"
 #include "tide/embed_game.h"
 #include "tide/run.h"
+#include "tide/recording.h"
 #include "tide/timeline.h"
 #include "tide_test.h"
 
@@ -506,6 +507,65 @@ static uint8_t *record_in(uint8_t *recording, const uint32_t size, const uint32_
         at += 4u + n;
     }
     return NULL;
+}
+
+// A recording written as its match ran (tide/recording.h: a server's, a standard host's --record-match) is shown the
+// same way, its frames drawn from the side of the machine that recorded it: the same head, then its records with no
+// count before them, to a size of 0, or to the end of the bytes where its host stopped
+TIDE_TEST(travel_shows_a_recording_written_as_the_match_ran)
+{
+    tide_embed *e = start();
+    TIDE_REQUIRE(e != NULL);
+    tide_embed_travel_keep(e, 100.0f);
+    play(e);
+    TIDE_REQUIRE(tide_embed_pause(e, true));
+    frames(e, 1, NULL);
+    static uint64_t hashes[512];
+    const uint32_t count = live_hashes(e, hashes, 512);
+    TIDE_REQUIRE(count > 80u);
+    const tide_embed_travel live = travel_of(e);
+    uint32_t size = 0;
+    const uint8_t *saved = tide_embed_recording(e, &size);
+    TIDE_REQUIRE(saved != NULL && size > 0);
+    uint8_t *copy = malloc(size);
+    TIDE_REQUIRE(copy != NULL);
+    memcpy(copy, saved, size);
+    tide_embed_destroy(e);
+    // The saved one as a file written tick by tick has it: its version, no count of records, and the size of 0 that
+    // ends it where the saved one counts its jumps (none here)
+    uint32_t n = 0, jumps = 1;
+    uint8_t *first = record_in(copy, size, 0, &n);
+    TIDE_REQUIRE(first != NULL);
+    memcpy(&jumps, copy + size - 4u, 4);
+    TIDE_REQUIRE(jumps == 0u);
+    const uint32_t version = TIDE_RECORDING_STREAMED;
+    memcpy(copy + 8, &version, 4);
+    uint8_t *counted = first - 8u;
+    memmove(counted, counted + 4u, (size_t)(copy + size - counted) - 4u);
+    size -= 4u;
+
+    e = start();
+    TIDE_REQUIRE(e != NULL);
+    TIDE_REQUIRE(tide_embed_request(e, TIDE_REQUEST_LEAVE, NULL, 0));
+    frames(e, 2, NULL);
+    for (uint32_t cut = 0; cut <= 4u; cut += 4u) { // Closed, then as one never closed
+        TIDE_REQUIRE(tide_embed_replay(e, copy, size - cut));
+        const tide_embed_travel t = travel_of(e);
+        TIDE_CHECK(t.state == TIDE_TRAVEL_REPLAY && t.first == live.first && t.last == live.last && !t.other_build);
+        for (uint32_t i = 0; i < count; i++) {
+            TIDE_REQUIRE(tide_embed_show(e, t.first + i));
+            TIDE_CHECK(travel_of(e).hash == hashes[i]);
+        }
+        frames(e, 1, NULL); // The views drew its last tick, with no match of this machine's
+        TIDE_CHECK(travel_of(e).differs == 0 && travel_of(e).unreadable == 0 && travel_of(e).checked == t.last);
+        tide_embed_replay_end(e);
+    }
+    // Its last record cut short: the ticks before it
+    TIDE_REQUIRE(tide_embed_replay(e, copy, size - 4u - 3u));
+    TIDE_CHECK(travel_of(e).last == live.last - 1u);
+    tide_embed_replay_end(e);
+    free(copy);
+    tide_embed_destroy(e);
 }
 
 // A replay says the first tick whose world isn't the recording's, with both hashes, and goes on from it; a

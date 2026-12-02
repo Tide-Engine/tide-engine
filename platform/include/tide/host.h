@@ -15,6 +15,7 @@
 
 #include "tide/checkpoint.h"
 #include "tide/embed_game.h"
+#include "tide/recording.h"
 #include "tide/timeline.h"
 #include "tide/layout.h"
 #include "tide/hosting.h"
@@ -154,6 +155,9 @@ typedef struct tide_host_game {
     // Optional: tide_debug_log_to, which a host that shows the game's Debug.Log lines itself (tide/embed.h, for the
     // program it's inside of) calls as it loads the library, whose engine copy is the one that logs.
     void (*debug_log_to)(void (*heard)(const char *text));
+    // Optional: tide_replayed, where the game's C defines it (tide/recording.h): every world of a recording that
+    // --replay-match runs again goes to it.
+    bool (*replayed)(const tide_replayed_tick *tick);
     // Optional: the game's `dev` views by name, NULL after them (tidec's tide_dev_view_names), which the dev menu
     // lists, and tide_show_dev_views, which the host calls before each frame with a byte for each: nonzero, it runs
     const char *const *dev_views;
@@ -382,6 +386,15 @@ static struct {
     char coming[TIDE_CHECKPOINT_NAME]; // On a page, a recording on its way from tide to be replayed
     char said[240];                    // What the last save or replay did, for the menu
 } tide_run_travel;
+// --record-match <file>: the match kept in a file as it runs (tide/recording.h), in any build: the one this machine
+// runs, and in a game that hides nothing from its players, the one it plays in on another machine. It records beside
+// the dev menu's timeline, through one recorder of the session's (tide_run_record). Off without the flag.
+static const char *tide_run_match_record_path;
+static tide_recording_file *tide_run_match_recording;
+static bool tide_run_match_reloaded; // Another build took over: its ticks go to another file, begun with its next frame
+// --replay-match <file>: no window and no match: the recording's ticks run again with this build, each world checked
+// against the hash the recording has of it, and the program ends saying what it found (tide_run_replay_match)
+static const char *tide_run_match_replay_path;
 // The recordings in the checkpoints' folder, newest first, as last listed
 static char tide_run_recording_names[TIDE_RUN_CHECKPOINTS_LISTED][TIDE_CHECKPOINT_NAME];
 static uint32_t tide_run_recording_count;
@@ -888,6 +901,15 @@ static inline void tide_run_condition(int *i, const char *flag, double said[3][3
     said[kind][player] = value / (kind == 2u ? 100.0 : 1000.0);
 }
 
+static inline bool tide_run_record_said(void);
+
+// A run with no window ends: the file --record-match kept is ended whole and said, and the profile written
+static int tide_run_headless_finish(int code)
+{
+    if (!tide_run_record_said() && code == 0) code = 1;
+    return tide_run_report_path ? tide_run_report_finish(code) : code;
+}
+
 // How tide_run_game runs: what `desc` says, with the defaults for what it and
 // the game's settings leave out, and what its command line says: --stats, --debug-views,
 // the window's size, its matches' seed, and a run with no window.
@@ -1004,6 +1026,17 @@ static inline void tide_run_configure(const tide_run_desc *desc)
         } else if (strcmp(arg, "--record") == 0) {
             tide_run_headless_desc.record = tide_run_value(&i, arg, "the file the whole run goes to, as a GIF, like --record run.gif");
             tide_run_headless = true;
+        } else if (strcmp(arg, "--record-match") == 0) {
+            tide_run_match_record_path =
+                tide_run_value(&i, arg, "the file the match's ticks are kept in as it runs, like --record-match match.recording");
+            if (!*tide_run_match_record_path || *tide_run_match_record_path == '-') {
+                fprintf(stderr, "tide: --record-match takes a file to keep the match in, like --record-match match.recording\n");
+                exit(2);
+            }
+        } else if (strcmp(arg, "--replay-match") == 0) {
+            tide_run_match_replay_path =
+                tide_run_value(&i, arg, "a recording --record-match kept, to run again, like --replay-match match.recording");
+            tide_run_headless = true; // No window: it says what it found and ends
         } else if (strcmp(arg, "--capture-audio") == 0) {
             tide_run_headless_desc.capture_audio =
                 tide_run_value(&i, arg, "the file everything the run plays goes to, like --capture-audio run.wav");
@@ -1102,15 +1135,25 @@ static inline void tide_run_configure(const tide_run_desc *desc)
         fprintf(stderr, "tide: --data-dir overrides native desktop saves, not web or Android storage\n");
         exit(2);
     }
+    if (tide_run_match_record_path || tide_run_match_replay_path) {
+        fprintf(stderr, "tide: --record-match and --replay-match keep and read a file, on desktop only\n");
+        tide_run_match_record_path = tide_run_match_replay_path = NULL;
+    }
     if (tide_run_headless) {
         fprintf(stderr, "tide: --capture, --frames and --script run a game with no window, on desktop only\n");
         tide_run_headless = false;
     }
 #endif
-    if (tide_run_report_path) {
-        tide_run_headless_desc.finished = tide_run_report_finish;
-        tide_run_report_identity();
+    if (tide_run_match_replay_path && (tide_run_match_record_path || tide_run_headless_desc.players
+                                       || tide_run_headless_desc.frames || tide_run_headless_desc.script
+                                       || tide_run_headless_desc.interactive || tide_run_headless_desc.capture
+                                       || tide_run_headless_desc.record)) {
+        fprintf(stderr, "tide: --replay-match runs a recording's ticks again with no window and no match, and ends: it takes "
+                        "no --record-match, --players, --frames, --script, --interactive, --capture or --record\n");
+        exit(2);
     }
+    if (tide_run_report_path) tide_run_report_identity();
+    if (tide_run_report_path || tide_run_match_record_path) tide_run_headless_desc.finished = tide_run_headless_finish;
 }
 
 // Opens tide_run_game's window, as `desc` and the game's settings say, or
@@ -1123,6 +1166,7 @@ static inline void tide_run_end(void);
 static inline void tide_run_close(void)
 {
     if (tide_run_session) tide_run_end();
+    (void)tide_run_record_said();
 }
 
 static inline const char *tide_run_name_game(const tide_host_game *game, char *fallback, size_t size);
@@ -1135,6 +1179,7 @@ static inline void tide_run_open(const tide_run_desc *desc)
     // Vulkan starts, and not after (tide_platform_driver_cache)
     char fallback[512];
     (void)tide_run_name_game(tide_run_game, fallback, sizeof fallback);
+    if (tide_run_match_replay_path) return; // Nothing opens: tide_run_begin replays it once the game's assets are in
     if (tide_run_headless) {
         tide_platform_open_headless(&tide_run_headless_desc);
         return;
@@ -2568,12 +2613,48 @@ static inline void tide_run_prewarm(void)
 }
 
 static inline bool tide_run_checkpoint_world(const char *name, bool force, void **world, int32_t *player);
+static inline const tide_layout *tide_run_layout(void);
+static inline void tide_run_record(void);
+
+static inline bool tide_run_replayed(void *user, const tide_replayed_tick *tick)
+{
+    return ((const tide_host_game *)user)->replayed(tick);
+}
+
+// --replay-match: the recording's ticks run again with this build, on the pool's threads, each world checked against
+// the hash the recording has of it and given to the game's C where it asks (tide_replayed). Says what it found and
+// how fast it went, and ends the program: 0 where every tick came out as recorded, 1 where one didn't or couldn't be
+// run, 2 where the file isn't a recording this build replays.
+_Noreturn static inline void tide_run_replay_match(void)
+{
+    const tide_host_game *game = tide_run_game;
+    const char *path = tide_run_match_replay_path;
+    tide_recording_replayed found;
+    const uint64_t began = tide_time_now_ns();
+    tide_recording_replay_file(&(tide_recording_replay_desc){.game = game->game, .layout = tide_run_layout(),
+                                                             .jobs = tide_run_jobs(), .user = (void *)(uintptr_t)game,
+                                                             .world = game->replayed ? tide_run_replayed : NULL},
+                               path, &found);
+    const double seconds = (double)(tide_time_now_ns() - began) * 1e-9;
+    char text[512];
+    tide_recording_replayed_text(&found, text, sizeof text);
+    printf("tide: %s: %s\n", path, text);
+    if (found.loaded && found.replayed) {
+        printf("tide: %u ticks in %.3f seconds, %.0f a second (%.1f times the match's %u)\n", (unsigned)found.replayed, seconds,
+               seconds > 0.0 ? found.replayed / seconds : 0.0,
+               seconds > 0.0 && found.about.tick_rate ? found.replayed / seconds / found.about.tick_rate : 0.0,
+               (unsigned)found.about.tick_rate);
+    }
+    fflush(stdout);
+    exit(!found.loaded ? 2 : found.same ? 0 : 1);
+}
 
 // Starts tide_run_game: its local state and a session, then the match the
 // command line asks for, or Main's if it's the match's.
 static inline void tide_run_begin(void)
 {
     const tide_host_game *game = tide_run_game;
+    if (tide_run_match_replay_path) tide_run_replay_match();
 #ifdef __wasm__
     tide_platform_startup_ready(game->main_is_local);
 #endif
@@ -2584,6 +2665,7 @@ static inline void tide_run_begin(void)
     tide_run_prewarm();
     game->local_init(tide_run_local);
     tide_run_session = tide_run_new_session();
+    tide_run_record(); // --record-match: from the match's first world
     // From a checkpoint: --from, or the one loaded last. The first time, one that can't be loaded ends the run, so a
     // script or an agent that asked for it hears why; after, the game starts fresh, saying why
     static bool begun;
@@ -2808,6 +2890,7 @@ static inline int tide_run_loading_frame(void *user, const float seconds)
 }
 
 static inline void tide_run_travel_drop(void);
+static inline void tide_run_record_end(void);
 
 // Ends what tide_run_begin started: the match, if any, and the local state.
 static inline void tide_run_end(void)
@@ -2821,6 +2904,7 @@ static inline void tide_run_end(void)
     }
     tide_run_hosting_leave();
     tide_run_travel_drop();
+    tide_run_record_end();
     const bool open = tide_run_drawer.open;
     tide_stats_free(&tide_run_drawer);
     tide_run_drawer.open = open;
@@ -3097,6 +3181,94 @@ static inline void tide_run_send_commands(void)
     }
 }
 
+// The session's one recorder (tide_session_record), for both that record here: the file --record-match keeps, and
+// the dev menu's timeline
+static inline void tide_run_recorder_begin(void *user, const void *world, const uint32_t tick)
+{
+    (void)user;
+    // This machine's player, where it has one yet, whose side a replay of the file shows
+    if (tide_run_session) {
+        tide_recording_set_player(tide_run_match_recording, tide_session_status_of(tide_run_session).client.player.id);
+    }
+    tide_recording_begin(tide_run_match_recording, world, tick);
+    if (tide_run_travel.live) tide_timeline_begin(tide_run_travel.live, world, tick);
+}
+
+static inline void tide_run_recorder_tick(void *user, const uint32_t tick, const uint8_t *record, const uint32_t size,
+                                          const void *world)
+{
+    (void)user;
+    tide_recording_tick(tide_run_match_recording, tick, record, size);
+    if (tide_run_travel.live) tide_timeline_tick(tide_run_travel.live, tick, record, size, world);
+}
+
+static inline void tide_run_recorder_verified(void *user, const uint32_t tick, const void *world, const tide_event_log *heard)
+{
+    (void)user;
+    tide_timeline_follow(tide_run_travel.live, tick, world, heard);
+}
+
+static inline void tide_run_recorder_beside(void *user, const uint32_t tick, const uint32_t count, const void *const *worlds,
+                                            const uint32_t *shards)
+{
+    (void)user;
+    tide_timeline_follow_beside(tide_run_travel.live, tick, count, worlds, shards);
+}
+
+// The match's ticks a second, which a recording says it was made at
+static inline uint32_t tide_run_travel_rate(void);
+
+// Tells the session what records its match now: called as either starts or stops. Told again while a match runs, the
+// timeline begins from its world as it is, and the file, which is at that world already, goes on.
+static inline void tide_run_record(void)
+{
+    if (!tide_run_session) return;
+    if (tide_run_match_record_path && !tide_run_match_recording) {
+        char *path = tide_platform_players_file(tide_run_match_record_path); // Each player's own, in a run of several
+        const uint32_t player = tide_session_status_of(tide_run_session).client.player.id;
+        tide_run_match_recording = tide_recording_create(&(tide_recording_desc){.game = tide_run_game->game,
+            .layout = tide_run_layout(), .tick_rate = tide_run_travel_rate(), .player = player, .path = path});
+        free(path);
+    }
+    const bool file = tide_run_match_recording != NULL, live = tide_run_travel.live != NULL;
+    const tide_session_recorder recorder = {.begin = tide_run_recorder_begin, .tick = tide_run_recorder_tick,
+                                            .verified = live ? tide_run_recorder_verified : NULL,
+                                            .beside = live ? tide_run_recorder_beside : NULL};
+    tide_session_record(tide_run_session, file || live ? &recorder : NULL);
+}
+
+// The match is over (tide_run_end): the file --record-match was writing is ended whole. A match started after it
+// in the same run goes to the next file.
+static inline void tide_run_record_end(void)
+{
+    tide_recording_end(tide_run_match_recording);
+    tide_run_match_reloaded = false;
+}
+
+// The run is over: what --record-match kept is said, once. False where a file of it couldn't be written.
+static inline bool tide_run_record_said(void)
+{
+    if (!tide_run_match_recording) return true;
+    tide_recording_end(tide_run_match_recording);
+    tide_recording_status was;
+    tide_recording_status_of(tide_run_match_recording, &was);
+    tide_recording_destroy(tide_run_match_recording);
+    tide_run_match_recording = NULL;
+    tide_run_match_record_path = NULL; // Nothing after this is the run's
+    if (was.failed) {
+        fprintf(stderr, "tide: --record-match: %s: %s\n", was.path, was.why);
+    } else if (!was.files) {
+        fprintf(stderr, "tide: --record-match kept nothing: this machine ran no match, and played in none that hides "
+                        "nothing from its players (the machine that runs such a match records it)\n");
+    } else {
+        printf("tide: the match is recorded in %s%s: %u ticks, %llu bytes, %llu of them its starting world%s\n", was.path,
+               was.files > 1u ? " and the files numbered before it" : "", (unsigned)was.ticks, (unsigned long long)was.bytes,
+               (unsigned long long)was.start_bytes, was.files > 1u ? "s" : "");
+        fflush(stdout);
+    }
+    return !was.failed;
+}
+
 // The match's ticks a second, which a recording says it was made at
 static inline uint32_t tide_run_travel_rate(void)
 {
@@ -3121,11 +3293,10 @@ static inline void tide_run_travel_stop_replay(void)
 // Lets go of the recording (and of a pause, and a replay): before the code of the build that made its worlds goes
 static inline void tide_run_travel_drop(void)
 {
-    if (tide_run_travel.live && tide_run_session && tide_run_travel.recorded == tide_run_session) {
-        tide_session_record(tide_run_session, NULL);
-    }
+    const bool recorded = tide_run_travel.live && tide_run_session && tide_run_travel.recorded == tide_run_session;
     tide_timeline_destroy(tide_run_travel.live);
     tide_run_travel.live = NULL;
+    if (recorded) tide_run_record(); // Without it from here: a file's recording goes on (--record-match)
     tide_run_travel.recorded = NULL;
     tide_run_travel.game = NULL;
     tide_run_travel.paused = tide_run_travel.step = false;
@@ -3165,8 +3336,7 @@ static inline void tide_run_travel_follow(void)
         if (!tide_run_travel.live) return;
         tide_run_travel.recorded = tide_run_session;
         tide_run_travel.game = game->game;
-        const tide_session_recorder recorder = tide_timeline_recorder(tide_run_travel.live);
-        tide_session_record(tide_run_session, &recorder);
+        tide_run_record();
     }
     if (tide_run_travel.paused && tide_run_travel_why()[0]) tide_run_travel.paused = tide_run_travel.step = false; // It goes on
 }
@@ -3263,6 +3433,12 @@ static inline void tide_run_travel_go_on(void)
     if (!world || !tide_session_rewind(tide_run_session, world)) return;
     tide_timeline_cut(tide_run_travel.live, tick, tide_session_server_world(tide_run_session));
     tide_run_travel.paused = tide_run_travel.step = false;
+    // A file's recording (--record-match) starts another file there: the ticks it has are of the match that was
+    if (tide_run_match_recording) {
+        tide_recording_end(tide_run_match_recording);
+        tide_recording_begin(tide_run_match_recording, tide_session_server_world(tide_run_session),
+                             tide_server_tick(tide_session_server(tide_run_session)));
+    }
 }
 
 // The match's ticks so far, as a recording beside the checkpoints, named recording-<n>
@@ -3365,6 +3541,13 @@ static inline void tide_run_travel_replay(const char *name)
 // another, or a full reload, lets go of them, and the match goes on
 static inline void tide_run_travel_reload(const tide_host_game *old, const tide_host_game *next)
 {
+    // A file's recording (--record-match) ends with the build that made its ticks: the next build's go to another
+    // file, begun with its next frame (tide_run_travel_seconds)
+    if (tide_run_match_recording && next) {
+        const tide_inspect_api *inspect = next->inspect ? next->inspect() : NULL;
+        tide_recording_set_game(tide_run_match_recording, next->game, inspect && inspect->layout ? inspect->layout : next->layout);
+        tide_run_match_reloaded = true;
+    }
     if (next && next->game->hash == old->game->hash) {
         tide_timeline_set_game(tide_run_travel.live, next->game);
         tide_timeline_set_game(tide_run_travel.replay, next->game);
@@ -3380,6 +3563,10 @@ static inline void tide_run_travel_reload(const tide_host_game *old, const tide_
 // other machines' players, its own length all the same. A recording replayed plays on by the frame's.
 static inline float tide_run_travel_seconds(const float seconds)
 {
+    if (tide_run_match_reloaded) { // --record-match: the build that took over, from the world it took
+        tide_run_match_reloaded = false;
+        tide_run_record();
+    }
     tide_run_travel_follow();
     tide_timeline *r = tide_run_travel.replay;
     if (r && tide_run_travel.playing) {

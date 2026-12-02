@@ -11,7 +11,8 @@ file(GLOB_RECURSE TIDE_IDENTITY_SOURCES CONFIGURE_DEPENDS LIST_DIRECTORIES false
     "${PROJECT_SOURCE_DIR}/engine/src/*.c" "${PROJECT_SOURCE_DIR}/engine/src/*.h" "${PROJECT_SOURCE_DIR}/engine/include/*.h")
 list(APPEND TIDE_IDENTITY_SOURCES compiler/CMakeLists.txt engine/CMakeLists.txt cmake/TideFlags.cmake)
 list(APPEND TIDE_IDENTITY_SOURCES compiler/src/graph_schema.json) # Which keys of a graph's nodes are wires
-list(APPEND TIDE_IDENTITY_SOURCES compiler/cli/build.c platform/include/tide/managed_run.h platform/include/tide/host.h)
+list(APPEND TIDE_IDENTITY_SOURCES compiler/cli/build.c platform/include/tide/managed_run.h platform/include/tide/host.h
+    platform/include/tide/recording.h) # ...which those two include: a match's recording as they write it
 list(SORT TIDE_IDENTITY_SOURCES)
 set(tide_identity_text "Tide compiler/runtime sources 1\n")
 foreach(source IN LISTS TIDE_IDENTITY_SOURCES)

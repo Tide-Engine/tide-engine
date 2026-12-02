@@ -164,7 +164,8 @@ static const char *dispatch_folder(int argc, char **argv)
         "--profile", "--profile-warmup", "--capture", "--capture-audio", "--record",
         "--script", "--microphone", "--interactive", "--frames", "--scale", "--frame-rate",
         "--latency", "--jitter", "--loss", "--players", "--seed", "--define",
-        "--scene", "--title", "-o", "--assets", "--report", "--measured", "--from"
+        "--scene", "--title", "-o", "--assets", "--report", "--measured", "--from",
+        "--record-match", "--replay-match", "--record-matches"
     };
     const char *zero[] = {
         "--server", "--strip-server-assets", "--strip-assets", "--asset-sizes", "--anonymous", "--udp-only",
@@ -347,6 +348,8 @@ static int command_main(const int argc, char **argv)
     bool server_args = false;
     bool profile = false, profile_warmup = false, profile_bounded = false;
     bool from = false; // --from: the match starts from a checkpoint
+    // --record-match or --record-matches, the first of them, and --replay-match: a match kept in a file, and run again
+    bool records = false, record_one = false, replays = false;
     for (int i = 2; i < argc; i++) {
         const char *a = argv[i];
         const int left = argc - i - 1; // Arguments after this one
@@ -388,6 +391,24 @@ static int command_main(const int argc, char **argv)
             server_args = true; // The server runs in its own folder: the folder is where the command says, from here
             game_args[game_arg_count++] = a;
             game_args[game_arg_count++] = path_absolute(argv[++i]);
+        } else if (run && (strcmp(a, "--record-match") == 0 || strcmp(a, "--replay-match") == 0 || strcmp(a, "--record-matches") == 0)) {
+            const bool folder = a[14] != 0, replay = a[4] == 'p';
+            if (left < 1 || !argv[i + 1][0] || argv[i + 1][0] == '-' || (replay ? replays : records)) {
+                fprintf(stderr, folder ? "tide: --record-matches takes the folder a server keeps its matches' recordings in, like "
+                                         "`--server --record-matches recordings`\n"
+                                : replay ? "tide: --replay-match takes one recording to run again, like `--replay-match match.recording`\n"
+                                         : "tide: --record-match takes one file to keep the match in as it runs, like "
+                                           "`--record-match match.recording`\n");
+                free(defines);
+                return 2;
+            }
+            // The game runs in its own folder: the file is where the command says, from here
+            game_args[game_arg_count++] = a;
+            game_args[game_arg_count++] = path_absolute(argv[++i]);
+            if (replay) replays = headless = true; // No window, and it ends by itself
+            else records = true;
+            server_args |= folder;
+            record_one |= !folder && !replay;
         } else if (run && strcmp(a, "--from") == 0) {
             // The game says what's wrong with a name
             if (left < 1 || !argv[i + 1][0] || argv[i + 1][0] == '-' || from) {
@@ -634,8 +655,20 @@ static int command_main(const int argc, char **argv)
     // The game's tide.packages reads them too: its #if lines say which packages this build has
     packages_set_symbols(defines, opts.define_count);
     if (server_args && !opts.server) {
-        fputs("tide: --anonymous, --udp-only, --port, --shard-most, --shard-journal (with --shard-verify, --shard-seal and "
-              "--shard-upgrade) and server capacity options require --server\n", stderr);
+        fputs("tide: --anonymous, --udp-only, --port, --record-matches, --shard-most, --shard-journal (with --shard-verify, "
+              "--shard-seal and --shard-upgrade) and server capacity options require --server\n", stderr);
+        free(defines);
+        return 2;
+    }
+    if (opts.server && record_one) {
+        fputs("tide: a server keeps each of its matches in a file of a folder: `--server --record-matches <folder>`, not "
+              "--record-match <file>\n", stderr);
+        free(defines);
+        return 2;
+    }
+    if ((records || replays) && (opts.web || opts.android)) {
+        fputs("tide: --record-match, --record-matches and --replay-match keep and read files on this machine: not with --web "
+              "or --android\n", stderr);
         free(defines);
         return 2;
     }
@@ -647,7 +680,8 @@ static int command_main(const int argc, char **argv)
                 || strcmp(a, "--shard-seal") == 0 || strcmp(a, "--shard-upgrade") == 0) continue;
             if (strcmp(a, "--port") == 0 || strcmp(a, "--max-matches") == 0
                 || strcmp(a, "--max-connections") == 0 || strcmp(a, "--frames") == 0 || strcmp(a, "--shards") == 0
-                || strcmp(a, "--shard-width") == 0 || strcmp(a, "--shard-most") == 0 || strcmp(a, "--shard-journal") == 0) { i++; continue; }
+                || strcmp(a, "--shard-width") == 0 || strcmp(a, "--shard-most") == 0 || strcmp(a, "--shard-journal") == 0
+                || strcmp(a, "--record-matches") == 0 || strcmp(a, "--replay-match") == 0) { i++; continue; }
             fprintf(stderr, "tide: --server does not take %s; remove it or omit --server to run a player\n", a);
             free(defines);
             return 2;

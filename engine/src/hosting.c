@@ -43,6 +43,7 @@ typedef struct host_match {
     double empty_since, arrived;
     bool kept; // A shard: it runs with no one in it (tide_hosting_keep)
     bool open; // ...and one whose server takes only players it admitted, which anyone may ask to join (tide_hosting_open)
+    void *recording; // What the host keeps of its ticks (tide_hosting_desc.record_begin), or NULL
 } host_match;
 
 typedef struct host_peer {
@@ -259,6 +260,21 @@ static double match_arrived(void *self)
     return ((const host_match *)self)->arrived;
 }
 
+// A match's tick, to the host's recorder
+static void match_journal(void *self, const uint32_t tick, const uint8_t *record, const uint32_t size)
+{
+    const host_match *m = self;
+    const tide_hosting_desc *d = &m->host->desc;
+    if (m->recording && d->record_tick) d->record_tick(d->record_user, m->recording, tick, record, size);
+}
+
+static void match_recorded_end(host_match *m)
+{
+    const tide_hosting_desc *d = &m->host->desc;
+    if (m->recording && d->record_end) d->record_end(d->record_user, m->recording);
+    m->recording = NULL;
+}
+
 static bool match_identity(void *self, const uint32_t transport, const tide_address address, uint8_t identity[32])
 {
     const host_match *m = self;
@@ -308,9 +324,20 @@ uint64_t tide_hosting_start(tide_hosting *h, const tide_server_desc *desc)
     d.transports[0] = (tide_transport){.self = m, .send = match_send, .receive = match_receive,
         .close = match_close, .clock = match_clock, .arrived = match_arrived};
     d.transports[1] = (tide_transport){0};
+    // Recorded, unless it keeps a journal of its own (a shard's, which its world recovers from)
+    const bool recorded = h->desc.record_begin && !d.journal;
+    if (recorded) {
+        d.journal = match_journal;
+        d.journal_user = m;
+    }
     m->server = tide_server_create(&d, h->now);
     if (!m->server) { *m = (host_match){0}; return 0; }
     h->count++;
+    if (recorded) {
+        const uint32_t rate = d.tick_rate ? d.tick_rate : h->desc.game->tick_rate ? h->desc.game->tick_rate : 60u;
+        m->recording = h->desc.record_begin(h->desc.record_user, id, tide_server_world(m->server),
+                                            tide_server_tick(m->server), rate);
+    }
     return id;
 }
 
@@ -319,6 +346,7 @@ bool tide_hosting_stop(tide_hosting *h, const uint64_t match)
     host_match *m = h ? find_match(h, match) : NULL;
     if (!m) return false;
     tide_server_destroy(m->server);
+    match_recorded_end(m);
     for (uint32_t i = 0; i < h->desc.max_connections; i++) {
         host_peer *p = &h->peers[i];
         if (p->match != match) continue;
@@ -437,7 +465,9 @@ void tide_hosting_destroy(tide_hosting *h)
 {
     if (!h) return;
     for (uint32_t i = 0; i < h->desc.max_matches; i++) {
-        if (h->matches[i].id) tide_server_destroy(h->matches[i].server);
+        if (!h->matches[i].id) continue;
+        tide_server_destroy(h->matches[i].server);
+        match_recorded_end(&h->matches[i]);
     }
     h->desc.transport.close(h->desc.transport.self);
     memset(h->peers, 0, h->desc.max_connections * sizeof *h->peers);

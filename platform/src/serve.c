@@ -12,6 +12,7 @@
 #include "tide/pack.h"
 #include "tide/page.h"
 #include "tide/platform.h"
+#include "tide/recording.h"
 #include "tide/shard_coordinator.h"
 #include "tide/shards.h"
 #include "tide/time.h"
@@ -689,6 +690,76 @@ static int serve_verify(const tide_serve_desc *desc, const char *folder, const b
     return verified ? 0 : 1;
 }
 
+// --record-matches <folder>: each match kept in a file of the folder as it runs (tide/recording.h), named by this
+// run of the server and the match's id, as ids start over with the server: `<run>-<match>.recording`. Off without
+// the flag. A sharded world's shards aren't recorded: its journal is what it's kept by (--shard-journal).
+typedef struct serve_recorder {
+    const tide_game *game;
+    const char *folder;
+    uint64_t run;
+    uint32_t matches, failed;
+    uint64_t ticks, bytes;
+} serve_recorder;
+
+static void *serve_record_begin(void *user, const uint64_t match, const void *world, const uint32_t tick, const uint32_t tick_rate)
+{
+    serve_recorder *kept = user;
+    char path[4096];
+    snprintf(path, sizeof path, "%s/%016llx-%llu.recording", kept->folder, (unsigned long long)kept->run,
+             (unsigned long long)match);
+    tide_recording_file *r = tide_recording_create(&(tide_recording_desc){.game = kept->game, .tick_rate = tick_rate,
+                                                                          .path = path});
+    tide_recording_begin(r, world, tick);
+    kept->matches++;
+    return r;
+}
+
+static void serve_record_tick(void *user, void *recording, const uint32_t tick, const uint8_t *record, const uint32_t size)
+{
+    (void)user;
+    tide_recording_tick(recording, tick, record, size);
+}
+
+static void serve_record_end(void *user, void *recording)
+{
+    serve_recorder *kept = user;
+    tide_recording_end(recording);
+    tide_recording_status was;
+    tide_recording_status_of(recording, &was);
+    tide_recording_destroy(recording);
+    kept->ticks += was.ticks;
+    kept->bytes += was.bytes;
+    if (was.failed) {
+        kept->failed++;
+        fprintf(stderr, "tide: --record-matches: %s: %s\n", was.path, was.why);
+    } else {
+        fprintf(stderr, "tide: match recorded in %s: %u ticks, %llu bytes\n", was.path, (unsigned)was.ticks,
+                (unsigned long long)was.bytes);
+    }
+}
+
+// --replay-match <file>: a recording's ticks run again with this build, with no server, each world checked against
+// the hash the recording has of it. The exit code: 0 where every tick came out as recorded, 1 where one didn't or
+// couldn't be run, 2 where the file isn't a recording this build replays.
+static int serve_replay(const tide_serve_desc *desc, const char *path)
+{
+    tide_recording_replayed found;
+    const uint64_t began = tide_time_now_ns();
+    tide_recording_replay_file(&(tide_recording_replay_desc){.game = desc->game, .jobs = tide_platform_jobs()}, path, &found);
+    const double seconds = (double)(tide_time_now_ns() - began) * 1e-9;
+    char text[512];
+    tide_recording_replayed_text(&found, text, sizeof text);
+    printf("tide: %s: %s\n", path, text);
+    if (found.loaded && found.replayed) {
+        printf("tide: %u ticks in %.3f seconds, %.0f a second (%.1f times the match's %u)\n", (unsigned)found.replayed, seconds,
+               seconds > 0.0 ? found.replayed / seconds : 0.0,
+               seconds > 0.0 && found.about.tick_rate ? found.replayed / seconds / found.about.tick_rate : 0.0,
+               (unsigned)found.about.tick_rate);
+    }
+    fflush(stdout);
+    return !found.loaded ? 2 : found.same ? 0 : 1;
+}
+
 static void serve_nap(void)
 {
 #ifdef _WIN32
@@ -702,7 +773,7 @@ static void serve_nap(void)
 int tide_serve(const tide_serve_desc *desc)
 {
     if (!desc || !desc->game || !desc->pack_name) return 2;
-    const char *journal = NULL;
+    const char *journal = NULL, *record = NULL, *replay = NULL;
     uint32_t port = 7777, frames = 0;
     // A sharded game's world (tide/shards.h): regions along x to start with,
     // each this wide (0: 16 times its reach), and the entities a region's
@@ -719,6 +790,8 @@ int tide_serve(const tide_serve_desc *desc)
         else if (strcmp(a, "--shard-seal") == 0) seal = true;
         else if (strcmp(a, "--shard-upgrade") == 0) upgrade = true;
         else if (strcmp(a, "--shard-journal") == 0 && i + 1 < desc->argc && desc->argv[i + 1][0]) journal = desc->argv[++i];
+        else if (strcmp(a, "--record-matches") == 0 && i + 1 < desc->argc && desc->argv[i + 1][0]) record = desc->argv[++i];
+        else if (strcmp(a, "--replay-match") == 0 && i + 1 < desc->argc && desc->argv[i + 1][0]) replay = desc->argv[++i];
         else {
             uint32_t value;
             const uint32_t most = strcmp(a, "--port") == 0 ? 65535u
@@ -729,7 +802,8 @@ int tide_serve(const tide_serve_desc *desc)
                                 : strcmp(a, "--shard-width") == 0 || strcmp(a, "--shard-most") == 0 ? 2000000000u : 0u;
             if (!most || i + 1 >= desc->argc || !serve_number(desc->argv[++i], most, &value) || !value) {
                 fprintf(stderr, "tide: invalid server option %s; use --port, --max-matches, --max-connections, "
-                                "--anonymous, --udp-only, --frames, or for a sharded game --shards, --shard-width, "
+                                "--anonymous, --udp-only, --frames, --record-matches <folder>, --replay-match <file>, or "
+                                "for a sharded game --shards, --shard-width, "
                                 "--shard-most and --shard-journal <folder>, with --shard-verify, --shard-seal or "
                                 "--shard-upgrade\n", a);
                 return 2;
@@ -757,6 +831,22 @@ int tide_serve(const tide_serve_desc *desc)
         fputs("tide: --shard-seal seals a world for the build that kept it; verify or upgrade it in a run of its own\n", stderr);
         return 2;
     }
+    if (replay && (record || journal || frames)) {
+        fputs("tide: --replay-match runs a recording's ticks again and ends, with no server: it takes no --record-matches, "
+              "--shard-journal or --frames\n", stderr);
+        return 2;
+    }
+    if (record && desc->game->shards) {
+        fputs("tide: --record-matches records a match that isn't sharded: a sharded world is kept by its journal, "
+              "--shard-journal <folder>\n", stderr);
+        return 2;
+    }
+    if (replay) { // No server, no port, no admission: the game's assets, then its ticks
+        if (!serve_load(desc)) return 1;
+        const int replayed = serve_replay(desc, replay);
+        tide_pack_unload();
+        return replayed;
+    }
     if (tide_hidden() && !frames && !verify && !seal) {
         fputs("tide: TIDE_HIDDEN is set; give the server --frames <n> to bound the run\n", stderr);
         return 2;
@@ -772,6 +862,18 @@ int tide_serve(const tide_serve_desc *desc)
     }
     if (!serve_load(desc)) return 1;
     host.jobs = tide_platform_jobs();
+    serve_recorder recorder = {.game = desc->game, .folder = record, .run = tide_platform_entropy()};
+    if (record) {
+        if (!tide_recording_folder(record)) {
+            fprintf(stderr, "tide: --record-matches: the folder %s isn't there and can't be made\n", record);
+            tide_pack_unload();
+            return 1;
+        }
+        host.record_user = &recorder;
+        host.record_begin = serve_record_begin;
+        host.record_tick = serve_record_tick;
+        host.record_end = serve_record_end;
+    }
     // A sharded world's shape, for a new one: a world gone on with has its checkpoint's
     const double shard_wide = shard_width ? (double)shard_width : desc->game->shards ? 16.0 * desc->game->shards->range : 0.0;
     const double shard_half = 0.5 * shard_wide * (double)regions;
@@ -963,7 +1065,12 @@ int tide_serve(const tide_serve_desc *desc)
     }
     free(kept.logs);
     free(kept.left);
-    tide_hosting_destroy(h);
+    tide_hosting_destroy(h); // Its matches' recordings end with it
+    if (record) {
+        fprintf(stderr, "tide: %u match%s recorded in %s: %llu ticks, %llu bytes%s\n", (unsigned)recorder.matches,
+                recorder.matches == 1u ? "" : "es", record, (unsigned long long)recorder.ticks,
+                (unsigned long long)recorder.bytes, recorder.failed ? ", some of them not whole (said above)" : "");
+    }
     tide_pack_unload();
     return seal && !sealed ? 1 : 0;
 }
