@@ -68,7 +68,7 @@ function registerLanguage(): Promise<void> {
             indentationRules: { increaseIndentPattern: /^.*\{[^}"']*$/, decreaseIndentPattern: /^\s*\}/ },
         });
         const highlighter = await createHighlighterCore({
-            themes: [theme(githubLight, LIGHT, '#f6f6f7'), theme(githubDark, DARK, '#161618')],
+            themes: [theme(githubLight, LIGHT, '#f6f6f7'), theme(githubDark, DARK, '#0a0b0d')],
             langs: [{ ...(grammar as object), name: 'tide' } as never],
             engine: createOnigurumaEngine(import('shiki/wasm')),
         });

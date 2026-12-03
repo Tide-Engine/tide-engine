@@ -34,7 +34,7 @@
 </script>
 
 <svelte:head>
-    <meta name="theme-color" content="#1b1b1f" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#0f1013" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
 </svelte:head>
 

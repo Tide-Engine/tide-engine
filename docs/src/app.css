@@ -49,28 +49,31 @@
     color-scheme: light;
 }
 
+/* The dark palette is the hosting console's (tide-services, hosting/src/app.css): a
+   neutral near-black, so panels, lines and the amber stand out. Its --panel is
+   --bg-elv and --bg-soft here, its --line is --divider, its --muted is --text-2. */
 :root.dark {
-    --bg: #1b1b1f;
-    --bg-alt: #161618;
-    --bg-elv: #202127;
-    --bg-soft: #202127;
-    --text-1: #e6e6e1;
-    --text-2: #a3a3ad;
-    --text-3: #6e6e78;
-    --divider: #2e2e32;
-    --border: #3c3f44;
+    --bg: #0f1013;
+    --bg-alt: #0a0b0d;
+    --bg-elv: #17181d;
+    --bg-soft: #17181d;
+    --text-1: #f0f0ec;
+    --text-2: #9a9ba6;
+    --text-3: #686973;
+    --divider: #25262d;
+    --border: #34363f;
 
     --brand-1: #fbbf24;
     --brand-2: #f59e0b;
     --brand-soft: rgba(251, 191, 36, 0.16);
 
-    --code-bg: #161618;
+    --code-bg: #0a0b0d;
     --code-inline-bg: rgba(101, 117, 133, 0.16);
     --code-inline-text: #fcc762;
 
     --tip: #2dd4bf;
     --tip-soft: rgba(45, 212, 191, 0.12);
-    --info: #a3a3ad;
+    --info: #9a9ba6;
     --info-soft: rgba(101, 117, 133, 0.16);
     --warning: #facc15;
     --warning-soft: rgba(234, 179, 8, 0.14);
@@ -429,7 +432,9 @@ button {
     font-size: 12px;
 }
 
-/* The examples draw on the dark theme's code background, in both themes. */
+/* The background the examples draw on, in both themes: the games clear to it
+   themselves, so it's written out. It was the dark theme's code background until
+   that became the console's near-black; it is close to a panel's color now. */
 .example-viewport {
     height: 400px;
     background: #161618;
