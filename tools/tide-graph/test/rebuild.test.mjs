@@ -691,10 +691,10 @@ describe('a game made in the editor alone', { skip }, () => {
         await says(/if \(ribbon\.animate\)\s*\{\s*ribbon\.phase \+= Math\.Min\(Frame\.dt, 0\.05\) \* ribbon\.speed;\s*if \(ribbon\.phase > 6\.283185\)\s*\{?\s*ribbon\.phase -= 6\.283185;/, 'the animation');
         await checked();
 
-        // Draw.Clear(Color(0.086, 0.086, 0.094)); Draw.SetCamera(float2(0, 0.3), 2.2);
+        // Draw.Clear(Color(0.039, 0.043, 0.051)); Draw.SetCamera(float2(0, 0.3), 2.2);
         await step(await headOf(animate), 'Clear', 'Draw.Clear(color)');
         await work(empty('Preview', 'color'), 'Color', 'Color(r, g, b)');
-        for (const [part, n] of [['r', '0.086'], ['g', '0.086'], ['b', '0.094']]) await number(empty('Preview', part), n);
+        for (const [part, n] of [['r', '0.039'], ['g', '0.043'], ['b', '0.051']]) await number(empty('Preview', part), n);
         await step(await after(call('Clear')), 'SetCamera', 'Draw.SetCamera(center, size)');
         await work(empty('Preview', 'center'), 'float2', 'float2(x, y)');
         await number(empty('Preview', 'x'), '0');
@@ -713,7 +713,7 @@ describe('a game made in the editor alone', { skip }, () => {
             await work(`${view(mesh)}.querySelector('.tg-port.tg-in:has(.tg-pick)')`, shader, shader);
         }
         await shot('15-drawn');
-        await says(/Draw\.Clear\(Color\(0\.086, 0\.086, 0\.094\)\);\s*Draw\.SetCamera\(float2\(0, 0\.3\), 2\.2\);\s*Draw\.Mesh\(ribbon\.vertices, ribbon\.indices, Wave, Stripes\);/, 'the drawing');
+        await says(/Draw\.Clear\(Color\(0\.039, 0\.043, 0\.051\)\);\s*Draw\.SetCamera\(float2\(0, 0\.3\), 2\.2\);\s*Draw\.Mesh\(ribbon\.vertices, ribbon\.indices, Wave, Stripes\);/, 'the drawing');
 
         // That game, with no problems, in equivalent spellings (var for a local's type, braces round an if's
         // statement); and it compiles
@@ -1084,14 +1084,14 @@ describe('a game made in the editor alone', { skip }, () => {
         };
         const callOf = fn => call(fn);
 
-        // view Arena() { Draw.Clear(Color(0.086, 0.086, 0.094)); Draw.SetCamera(float2(0, 0.15), 2.3);
-        //     Draw.WireRect(float2(0), float2(3.8, 3.8), 0.03, Color(0.24, 0.25, 0.27)); }
+        // view Arena() { Draw.Clear(Color(0.039, 0.043, 0.051)); Draw.SetCamera(float2(0, 0.15), 2.3);
+        //     Draw.WireRect(float2(0), float2(3.8, 3.8), 0.03, Color(0.2, 0.21, 0.25)); }
         await add('view', 'Arena');
         await until(`!!document.querySelector('.tg-needs-picker')`, 'what it needs');
         await p.key('Escape');
         await until(`${frame('Arena')}.querySelector('.tg-entry-sentence')?.textContent === 'Every frame'`, 'a view of nothing runs once a frame, and says so');
         await step(await arrow('Arena'), 'Clear', 'Draw.Clear(color)');
-        await colour('Arena', '0.086', '0.086', '0.094')(empty('Arena', 'color'));
+        await colour('Arena', '0.039', '0.043', '0.051')(empty('Arena', 'color'));
         await step(await after('Arena', callOf('Clear')), 'SetCamera', 'Draw.SetCamera(center, size)');
         await work(empty('Arena', 'center'), 'float2', 'float2(x, y)');
         await number(empty('Arena', 'x'), '0');
@@ -1105,9 +1105,9 @@ describe('a game made in the editor alone', { skip }, () => {
         await number(empty('Arena', 'x'), '3.8');
         await number(empty('Arena', 'y'), '3.8');
         await number(empty('Arena', 'width'), '0.03');
-        await colour('Arena', '0.24', '0.25', '0.27')(empty('Arena', 'color'));
+        await colour('Arena', '0.2', '0.21', '0.25')(empty('Arena', 'color'));
         await shot('14-arena');
-        await says(/view Arena\(\)\s*\{\s*Draw\.Clear\(Color\(0\.086, 0\.086, 0\.094\)\);\s*Draw\.SetCamera\(float2\(0, 0\.15\), 2\.3\);\s*Draw\.WireRect\(float2\(0, 0\), float2\(3\.8, 3\.8\), 0\.03, Color\(0\.24, 0\.25, 0\.27\)\);/, 'the arena');
+        await says(/view Arena\(\)\s*\{\s*Draw\.Clear\(Color\(0\.039, 0\.043, 0\.051\)\);\s*Draw\.SetCamera\(float2\(0, 0\.15\), 2\.3\);\s*Draw\.WireRect\(float2\(0, 0\), float2\(3\.8, 3\.8\), 0\.03, Color\(0\.2, 0\.21, 0\.25\)\);/, 'the arena');
         await checked();
 
         // view Balls(mut Ball ball, Devices devices) {

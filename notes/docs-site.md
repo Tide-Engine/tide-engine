@@ -57,6 +57,14 @@ here: the suites are Actions'. The home page, a guide page and the packages
 page were looked at in the dark theme at 1440 and 390 wide, before the games
 changed.
 
+Correction, the same day: that push's Build run failed `tide_graph_editor` on
+every native platform, and nothing else. `tools/tide-graph/test/rebuild.test.mjs`
+makes `shaders` and `events` through the editor by typing their values, the
+colors among them, and compares the result with the examples' sources, so it
+names the colors too (typed values and two patterns, which a search for the
+plain triples missed). It types the new ones now and passes here (3 tests).
+An example's colors are written a third time there.
+
 ## Language spec excluded from the docs site (2026-11-29)
 
 The language spec stays at `docs/spec.md` for engine development. The site
