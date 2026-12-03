@@ -31,7 +31,7 @@ view DrawScene(mut Post post)
     if (post.turn > Math.TAU) post.turn -= Math.TAU;
 
     // A target has the drawing methods Draw has, and settings of its own.
-    post.scene.Clear(Color(0.086, 0.086, 0.094));
+    post.scene.Clear(Color(0.039, 0.043, 0.051));
     post.scene.SetCamera(float2(0), 2);
     for (var i = 0; i < 7; i++)
     {

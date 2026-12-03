@@ -54,7 +54,7 @@ system Follow(Steer steer, mut Body body, Time time)
 // This machine's side of it: which match it's in is local code's to say.
 view Lobby(Session session, mut Menu menu)
 {
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     GUI.SetTheme(GUITheme { radius = 6 });
     GUILayout.Area(Rect(8, 8, Screen.width - 16, session.state == SessionState.Offline ? 118 : 86))
     {

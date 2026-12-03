@@ -25,21 +25,37 @@ where no stylesheet reaches: the playground editor's dark background
 the admin sign-in page (`admin.js`). A change to either palette is made in
 both repositories.
 
-**Not changed: what the games draw.** The examples, the playground's demo, the
-samples and Earth clear to the old code background themselves
-(`Color(0.086, 0.086, 0.094)`, `#161618`; see Examples below), written out in
-about 150 files: `docs/examples`, their C# copies and expected outputs in
-`compiler/csharp/tests/examples`, `examples/sumo`, `towers`, `network` and
-`earth`, `docs/playground/demo.tide`, the Unity sample. So the frames' own
-backgrounds (`.example-viewport`, the playgrounds' and Earth's frames, a sample
-card's picture) stay `#161618`, which a game comes up over in one step. On the
-new page that is a panel's shade (`#17181d`) to the eye, and no longer the code
-blocks' (`#0a0b0d`). Recoloring the games to the new tokens is mechanical but
-wide (compiler fixtures, sample games, native and web runs), and changes how
-every sample looks: asked of the owner, not done.
+**The games follow** (the owner, the same day: "let's change those too").
+What the examples, the playground's demo, the samples (`examples/sumo`,
+`towers`, `network`) and Earth draw is written out in each (see Examples
+below), so it was changed in each, 155 files with their C# copies and expected
+outputs in `compiler/csharp/tests/examples` and the Unity sample's camera:
 
-`npm run build` in `docs/`; the home page, a guide page and the packages page
-were looked at in the dark theme at 1440 and 390 wide.
+| | Was | Is |
+|---|---|---|
+| Behind everything (the code background) | `Color(0.086, 0.086, 0.094)` | `Color(0.039, 0.043, 0.051)` |
+| Lines (`--border`) | `Color(0.24, 0.25, 0.27)` | `Color(0.2, 0.21, 0.25)` |
+| Quiet text (`--text-2`) | `Color(0.64, 0.64, 0.68)` | `Color(0.6, 0.61, 0.65)` |
+
+The frames' own backgrounds (`.example-viewport`, a sample card's picture, the
+playgrounds' and Earth's frames, `docs/static/playground/runtime.html`,
+`examples/earth/page.html`) are `#0a0b0d` with them, so a game still comes up
+over its own background. `gui-theme`'s dark theme, which is the site's look as
+a `GUITheme`, took the rest of the new tokens (text, panel, control, and a
+step under and over for pressed and a hot field). Left as they were: the
+amber, teal and rose; grounds and other scene colors
+(`Color(0.13, 0.13, 0.15)`); the rocket's gray part (`art/make_rocket.mjs`,
+which writes `rocket.glb`); the GUI's own default look in the runtime; the
+gallery's pictures in `docs/static`, taken on the old background.
+
+Validation, by the owner's word ("no need to trigger all tests for a const
+value change"): the replacement was checked by search (none of the three old
+values is left in an example, a sample or their C# copies) and
+
+`npm run build` in `docs/` passed. No example or sample was built or run
+here: the suites are Actions'. The home page, a guide page and the packages
+page were looked at in the dark theme at 1440 and 390 wide, before the games
+changed.
 
 ## Language spec excluded from the docs site (2026-11-29)
 
@@ -2339,7 +2355,7 @@ Build notes, moved here from `AGENTS.md` as they were: what's built, what code r
   - A page downloads all its examples once it has loaded and has nothing else to do (the owner, 2026-10-05: "why dont we pre-download it"), nearest the view first and one at a time, each after the examples near the view have loaded theirs (a frame's download takes no `fetchpriority`: Chrome gives every one its highest), each in a frame nobody sees with `#download` after its address (see Web builds), which is removed once it loaded (`download` in `docs/src/lib/examples.ts`). So an example the reader jumps to, or scrolls to faster than a screen ahead, has no download left: its frame asks whether its page changed (a few hundred bytes) and has it from the cache. The site sends no freshness for these pages, only an ETag, so nothing is ever stale after a deploy. Not for a reader who asked for less data or motion, nor a match's second player, whose address has the room's code; and the example in view as a page opens has no head start.
   - The page scrolls over them (`embedded`, see Web builds): the wheel always, and a finger until it taps the game, from when a swipe on the game is the game's until a tap elsewhere. A frame whose game has the focus, and so the keyboard and those swipes, shows it with an outline (`focused`, which `showsFocus` in `docs/src/lib/examples.ts` sets from the frame's own focus and blur: CSS's `:focus` isn't an iframe's whose page has the focus), and a press on the page elsewhere takes the focus back from the frame, as not every browser does that for a press on text. Sand's and Duel's frames, in their pages' Markdown, say `?embedded` in their address and show the focus the same way.
   - They're drawn for a frame about 375 pixels wide and 400 tall (360 with two players), and for a pointer first: a mouse or a finger. The keyboard is the frame's only after a click on it, which the page's text says.
-  - They wear the site's colors (agreed: the owner asked for them to match), which were the dark theme's in `docs/src/app.css` until 2026-12-03 (the section at the top: the site's dark palette changed and the games' colors have not followed yet), written out in each example as it has no file to share: the code background `Color(0.086, 0.086, 0.094)` behind everything, `Color(0.24, 0.25, 0.27)` for lines and `Color(0.64, 0.64, 0.68)` for quiet text, and for what stands out, the brand's amber `Color(0.98, 0.75, 0.14)` first, then the callouts' teal `Color(0.18, 0.83, 0.75)` and rose `Color(0.98, 0.44, 0.52)`. The GUI's own look is already that gray and amber, so an example with widgets only rounds them, `GUI.SetTheme(GUITheme { radius = 6 });`, but for the three whose lesson is the GUI's look. The first tutorial's two keep the tutorial's own colors.
+  - They wear the site's colors (agreed: the owner asked for them to match), which are the dark theme's in `docs/src/app.css` (the console's near-black since 2026-12-03, the section at the top), written out in each example as it has no file to share: the code background `Color(0.039, 0.043, 0.051)` behind everything, `Color(0.2, 0.21, 0.25)` for lines and `Color(0.6, 0.61, 0.65)` for quiet text, and for what stands out, the brand's amber `Color(0.98, 0.75, 0.14)` first, then the callouts' teal `Color(0.18, 0.83, 0.75)` and rose `Color(0.98, 0.44, 0.52)`. The GUI's own look is already that gray and amber, so an example with widgets only rounds them, `GUI.SetTheme(GUITheme { radius = 6 });`, but for the three whose lesson is the GUI's look. The first tutorial's two keep the tutorial's own colors.
   - Two players are two frames of one example, each a machine of its own (`docs/src/lib/examples.ts`, `docs/src/lib/server/markdown.ts`). `::: tide-players <id> <title>` starts both as they are, for the reader to bring together, like `rooms`, whose lobby is the lesson. `::: tide-match <id> [lag=<ms>] <title>` puts them in one match itself: the first frame's address says `?host`, the page waits for its room's code (the frame's `Tide.room`), and the second's says `?join=<code>` (see Web builds), so those games have a match `Main` and no lobby. A match has a slider, Ping, which sets both frames' `Tide.lag` (`lag=<ms>` is where it starts): the round trip the player who joined is to have, which that frame's game shows as its ping; the host's page adds nothing (see Web builds). Beside the slider the page writes the least it can be, "min 1 ms" (the frames' `Tide.minLag`, looked at twice a second while the match runs, and written again once two looks in a row say the same other number, as it can move by a millisecond), in the brand's color while the slider is under it. That's measured with nothing added, so a match starts with no lag, and the slider's ping starts once the least is known (`floor` in `docs/src/lib/examples.ts`), within a second of the second player joining. A container with nothing inside shows no source, for a page that has it beside another frame of the same example. They meet through the relay we host, as players anywhere do.
   - A position that a two-player example draws is `[Position]` (agreed 2026-10-05: the owner saw the other player's body jump in the first game's match), so a wrong guess about the other player glides in. Untagged, the first game's body moved 50 units in one frame at 75 ms each way, each time the other player started or stopped; tagged, 11 at most. An example one machine plays alone has nothing to correct, and stays plain; the first tutorial adds the tag where it adds the second machine.
   - One example draws a model from a file (2026-10-08): `model`, on the Assets page, whose `art/rocket.glb` `art/make_rocket.mjs` writes, a glTF as a tool exports one (five meshes, a material's color each, three nodes of one fin, no normals), in the site's colors, which the script turns into the light a material's color is. Looked at with no window (`docs_example_model --frames 90 --capture`); the Samples' 3D games are still shapes made in code.

@@ -70,7 +70,7 @@ view Show(mut Globe globe)
     globe.turn += Math.Min(Frame.dt, 0.05) * 0.4;
     if (globe.turn > Math.TAU) globe.turn -= Math.TAU;
 
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetCamera(float3(0, -0.32, -4.4), quaternion.identity, 45);
     var spin = quaternion.AxisAngle(float3(0, 1, 0), globe.turn);
     Draw.Mesh(globe.corners, globe.faces, float4x4.TRS(float3(0), spin, float3(1, globe.squash, 1)), Lit);

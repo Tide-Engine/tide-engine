@@ -109,9 +109,9 @@ public static class Events
     [View]
     static void Arena()
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float2(0, 0.15f), 2.3f);
-        Draw.WireRect(new float2(0), new float2(3.8f, 3.8f), 0.03f, new Color(0.24f, 0.25f, 0.27f));
+        Draw.WireRect(new float2(0), new float2(3.8f, 3.8f), 0.03f, new Color(0.2f, 0.21f, 0.25f));
     }
 
     [View]

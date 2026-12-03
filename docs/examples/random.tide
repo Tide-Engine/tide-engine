@@ -10,7 +10,7 @@ local singleton Dice
 
 view Scatter(mut Dice dice)
 {
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetCamera(float2(0, -0.25), 2.2);
 
     // A generator is a value. The same seed rolls the same numbers, on every

@@ -43,7 +43,7 @@ view Show(mut Swarm swarm)
     while (swarm.motes.count > swarm.count) swarm.motes.RemoveAt(swarm.motes.count - 1);
     swarm.clock += Math.Min(Frame.dt, 0.05);
     if (swarm.clock > Math.TAU * 10) swarm.clock -= Math.TAU * 10;
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetCamera(float2(0), 2.2);
     Draw.Blend(Blend.Add)
     {

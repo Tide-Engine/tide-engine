@@ -30,9 +30,9 @@ public static class GuiTheme
     static GUITheme Pick(int theme, float radius)
     {
         if (theme == 1)
-            return new GUITheme { text = new Color(0.9f, 0.9f, 0.88f), panel = new Color(0.125f, 0.13f, 0.15f), control = new Color(0.18f, 0.18f, 0.2f),
-                                  hot = new Color(0.24f, 0.25f, 0.27f), pressed = new Color(0.13f, 0.13f, 0.15f), field = new Color(0.086f, 0.086f, 0.094f),
-                                  fieldHot = new Color(0.11f, 0.11f, 0.12f), accent = new Color(0.18f, 0.83f, 0.75f), radius = radius };
+            return new GUITheme { text = new Color(0.94f, 0.94f, 0.925f), panel = new Color(0.09f, 0.094f, 0.114f), control = new Color(0.145f, 0.15f, 0.176f),
+                                  hot = new Color(0.2f, 0.21f, 0.25f), pressed = new Color(0.105f, 0.11f, 0.13f), field = new Color(0.039f, 0.043f, 0.051f),
+                                  fieldHot = new Color(0.063f, 0.067f, 0.078f), accent = new Color(0.18f, 0.83f, 0.75f), radius = radius };
         if (theme == 2)
             return new GUITheme { text = new Color(0.25f, 0.12f, 0.1f), panel = new Color(1, 0.93f, 0.85f), control = new Color(1, 0.75f, 0.55f),
                                   hot = new Color(1, 0.84f, 0.68f), pressed = new Color(0.95f, 0.62f, 0.42f), field = new Color(1, 1, 1),
@@ -43,7 +43,7 @@ public static class GuiTheme
     [View]
     static void Themed(ref Look look)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
 
         // These widgets have the look every frame starts with.
         using (GUILayout.Area(new Rect(12, 12, Screen.width - 24, 86)))

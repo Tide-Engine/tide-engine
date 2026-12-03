@@ -261,7 +261,7 @@ public static class Materials3D
         {
             position = eye, rotation = quaternion.LookRotation(target - eye, new float3(0, 1, 0)), verticalFov = math.radians(45)
         };
-        renderer.background = new Color(0.086f, 0.086f, 0.094f);
+        renderer.background = new Color(0.039f, 0.043f, 0.051f);
         renderer.ambientIrradiance = new float3(controls.ambient);
         renderer.shadows = controls.shadows;
         renderer.shadowRange = Math.Dot(center - eye, -outward) + Math.Length(half) + 4;

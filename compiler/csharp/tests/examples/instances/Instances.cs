@@ -80,7 +80,7 @@ public static class InstancesExample
         swarm.clock += Math.Min(Frame.dt, 0.05f);
         if (swarm.clock > Math.TAU * 10) swarm.clock -= Math.TAU * 10;
 
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float2(0), 2.2f);
         // One draw, however many. Its colors add to what's there, as light does.
         using (Draw.Blend(Blend.Add))

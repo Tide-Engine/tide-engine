@@ -84,14 +84,14 @@ public static class ScenesExample
     [View]
     static void Buttons(in Slots slots, ref Count count)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float2(0, 0.2f), 2.2f);
         count.balls = 0;
         GUI.SetTheme(new GUITheme { radius = 6 });
         for (var slot = 0; slot < 3; slot++)
         {
             var loaded = slots.rooms[slot] != default;
-            Draw.WireRoundRect(Center(slot), new float2(1.1f, 2.3f), 0.1f, 0.03f, loaded ? new Color(0.98f, 0.75f, 0.14f) : new Color(0.24f, 0.25f, 0.27f));
+            Draw.WireRoundRect(Center(slot), new float2(1.1f, 2.3f), 0.1f, 0.03f, loaded ? new Color(0.98f, 0.75f, 0.14f) : new Color(0.2f, 0.21f, 0.25f));
             var corner = Draw.WorldToScreen(Center(slot) + new float2(-0.55f, -1.3f));
             var width = Draw.WorldToScreen(Center(slot) + new float2(0.55f, 0)).x - corner.x;
             if (GUI.Button(new Rect(corner.x, corner.y, width, 32), loaded ? "Unload" : "Load")) TideCommands.Toggle(slot);

@@ -54,7 +54,7 @@ public static class Model
         if (stand.spin) stand.turn += Math.Min(Frame.dt, 0.05f) * 0.6f;
         if (stand.turn > Math.TAU) stand.turn -= Math.TAU;
 
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float3(0, 0.7f, -7), quaternion.identity, 45);
         var turned = quaternion.AxisAngle(new float3(0, 1, 0), stand.turn);
         // The mesh where its vertices and its indices would go

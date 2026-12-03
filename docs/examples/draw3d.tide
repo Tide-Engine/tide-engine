@@ -25,7 +25,7 @@ view Scenery(Devices devices, mut Orbit orbit)
 
     // The camera looks along its rotation's +z, from 14 units behind the middle.
     var rotation = quaternion.Euler(float3(orbit.pitch, orbit.yaw, 0));
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetCamera(float3(0, 1, 0) - Math.Forward(rotation) * 14, rotation, orbit.fieldOfView);
 
     // 3D draws hide each other by depth, whatever order they come in.

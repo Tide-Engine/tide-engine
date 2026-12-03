@@ -80,10 +80,10 @@ public static partial class Commands
     [View]
     static void Backdrop(in Roster roster)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetScreen();
         GUI.SetTheme(new GUITheme { radius = 6 }); // For the views after this one too
-        Draw.Text($"Commands the match refused: {roster.refused}", new float2(16, Screen.height - 30), 14, new Color(0.64f, 0.64f, 0.68f));
+        Draw.Text($"Commands the match refused: {roster.refused}", new float2(16, Screen.height - 30), 14, new Color(0.6f, 0.61f, 0.65f));
     }
 
     [View, WithOwnership]
@@ -93,7 +93,7 @@ public static partial class Commands
         Draw.RoundRect(at, new float2(150, 64), 12, new Color(0.36f, 0.26f, 0.04f));
         Draw.WireRoundRect(at, new float2(150, 64), 12, 2, Color.white);
         Draw.Text(badge.name, at, 20, Color.white, Anchor.MiddleCenter);
-        Draw.Text("yours", at + new float2(0, 48), 13, new Color(0.64f, 0.64f, 0.68f), Anchor.MiddleCenter);
+        Draw.Text("yours", at + new float2(0, 48), 13, new Color(0.6f, 0.61f, 0.65f), Anchor.MiddleCenter);
         GUI.TextField(new Rect(12, 12, Screen.width - 24, 32), "Name", ref draft.name);
         if (GUI.Button(new Rect(12, 52, Screen.width - 24, 32), "Rename my badge")) TideCommands.Rename(draft.name);
     }

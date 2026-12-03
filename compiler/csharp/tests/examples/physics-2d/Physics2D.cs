@@ -71,7 +71,7 @@ public static class Physics2D
     [View]
     static void Play(in Devices devices, Query<CrateRow> crates)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float2(0, 4.5f), 5);
         if (!devices.pointer.press.down) return;
         // A tap on a crate kicks it, and a tap anywhere else drops a ball there.
@@ -90,7 +90,7 @@ public static class Physics2D
     [View, Without(typeof(Crate))]
     static void Walls(in Body body, in Box box)
     {
-        Draw.Rect(body.position, box.size, new Color(0.24f, 0.25f, 0.27f));
+        Draw.Rect(body.position, box.size, new Color(0.2f, 0.21f, 0.25f));
     }
 
     [View, With(typeof(Crate))]
@@ -105,7 +105,7 @@ public static class Physics2D
     {
         Draw.Circle(body.position, circle.radius, new Color(0.18f, 0.83f, 0.75f));
         var spoke = new float2(Math.Cos(body.angle), Math.Sin(body.angle)) * circle.radius;
-        Draw.Line(body.position, body.position + spoke, 0.07f, new Color(0.086f, 0.086f, 0.094f));
+        Draw.Line(body.position, body.position + spoke, 0.07f, new Color(0.039f, 0.043f, 0.051f));
     }
 
     [View]
@@ -113,6 +113,6 @@ public static class Physics2D
     {
         Draw.SetScreen();
         Draw.Text("Tap a crate to kick it, or anywhere else to drop a ball", new float2(16, 14), 13, Color.white);
-        Draw.Text($"Balls touched something {tally.touches} times", new float2(16, 34), 13, new Color(0.64f, 0.64f, 0.68f));
+        Draw.Text($"Balls touched something {tally.touches} times", new float2(16, 34), 13, new Color(0.6f, 0.61f, 0.65f));
     }
 }

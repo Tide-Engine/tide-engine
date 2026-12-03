@@ -25,9 +25,9 @@ system Orbit(mut Mover mover, Time time)
 // Views run every frame, and draw the same match.
 view Show(Mover mover, Time time)
 {
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetCamera(float2(0, -0.1), 2.2);
-    Draw.WireCircle(float2(0), 1.3, 0.02, Color(0.24, 0.25, 0.27));
+    Draw.WireCircle(float2(0), 1.3, 0.02, Color(0.2, 0.21, 0.25));
     Draw.Circle(mover.stepped, 0.2, Color(0.18, 0.83, 0.75));
     Draw.Circle(mover.position, 0.14, Color(0.98, 0.75, 0.14));
 

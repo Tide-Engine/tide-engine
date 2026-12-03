@@ -97,7 +97,7 @@ public static class LanternGarden
         float size = Math.Max(9 / usable, 12 / aspect);
         renderer.camera.verticalSize = size;
         renderer.camera.position = new float2(0, -(1 - usable) * size * 0.5f);
-        renderer.background = new Color(0.086f, 0.086f, 0.094f);
+        renderer.background = new Color(0.039f, 0.043f, 0.051f);
         renderer.ambientIrradiance = new float3(0.08f, 0.10f, 0.14f);
         renderer.shadows = controls.shadows;
         renderer.maxShadowMaps = 12;

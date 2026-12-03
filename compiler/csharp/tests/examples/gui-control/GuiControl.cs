@@ -27,7 +27,7 @@ public static class GuiControlExample
     [View]
     static void Cards(ref Draft draft)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetScreen();
         var width = (Screen.width - 64) / 3;
         for (var slot = 0; slot < 3; slot++)
@@ -53,7 +53,7 @@ public static class GuiControlExample
         }
         Draw.Text(draft.picked < 0 ? "Pick a card" : $"You picked card {draft.picked + 1}",
                   new float2(Screen.width * 0.5f, 30), 20, Color.white, Anchor.MiddleCenter);
-        Draw.Text("The pointer, or Tab and Enter", new float2(Screen.width * 0.5f, 296), 13, new Color(0.64f, 0.64f, 0.68f), Anchor.MiddleCenter);
+        Draw.Text("The pointer, or Tab and Enter", new float2(Screen.width * 0.5f, 296), 13, new Color(0.6f, 0.61f, 0.65f), Anchor.MiddleCenter);
         GUI.SetTheme(new GUITheme { radius = 6 });
         if (GUI.Button(new Rect(16, Screen.height - 48, Screen.width - 32, 32), "Put it back")) draft.picked = -1;
     }

@@ -48,7 +48,7 @@ public static class PostProcess
         if (post.turn > Math.TAU) post.turn -= Math.TAU;
 
         // A target has the drawing methods Draw has, and settings of its own.
-        post.scene.Clear(new Color(0.086f, 0.086f, 0.094f));
+        post.scene.Clear(new Color(0.039f, 0.043f, 0.051f));
         post.scene.SetCamera(new float2(0), 2);
         for (var i = 0; i < 7; i++)
         {

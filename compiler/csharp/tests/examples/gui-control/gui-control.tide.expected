@@ -12,7 +12,7 @@ local singleton Draft
 
 view Cards(mut Draft draft)
 {
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetScreen();
     var width = (Screen.width - 64) / 3;
     for (var slot = 0; slot < 3; slot++)
@@ -32,7 +32,7 @@ view Cards(mut Draft draft)
         if (card.clicked) draft.picked = slot;
     }
     Draw.Text(draft.picked < 0 ? "Pick a card" : $"You picked card {draft.picked + 1}", float2(Screen.width * 0.5, 30), 20, Color(1, 1, 1, 1), Anchor.MiddleCenter);
-    Draw.Text("The pointer, or Tab and Enter", float2(Screen.width * 0.5, 296), 13, Color(0.64, 0.64, 0.68), Anchor.MiddleCenter);
+    Draw.Text("The pointer, or Tab and Enter", float2(Screen.width * 0.5, 296), 13, Color(0.6, 0.61, 0.65), Anchor.MiddleCenter);
     GUI.SetTheme(GUITheme { radius = 6 });
     if (GUI.Button(Rect(16, Screen.height - 48, Screen.width - 32, 32), "Put it back")) draft.picked = -1;
 }

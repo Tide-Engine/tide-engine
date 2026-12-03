@@ -12,7 +12,7 @@ local singleton Label
 
 view Show(mut Label label)
 {
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetScreen();
     var at = float2(Screen.width * 0.5, Screen.height * 0.3);
     var anchor = Anchor(label.anchor);

@@ -16,13 +16,13 @@ local singleton Glass
 
 view Solid()
 {
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetCamera(float3(0, 0, -7), quaternion.identity, 50);
 
     // Solid geometry comes first, with the default Depth.ReadWrite.
     Draw.Cube(float3(-0.5, -0.35, 2), float3(1.5),
               quaternion.Euler(float3(0, 0.35, 0)), Color(0.98, 0.75, 0.14));
-    Draw.Cube(float3(0.8, -0.45, -1), float3(0.5, 1.8, 0.5), Color(0.64, 0.64, 0.68));
+    Draw.Cube(float3(0.8, -0.45, -1), float3(0.5, 1.8, 0.5), Color(0.6, 0.61, 0.65));
 }
 
 view Panes(Glass glass)
@@ -56,7 +56,7 @@ view Overlay(mut Glass glass)
               Color(0.98, 0.44, 0.52, glass.opacity));
 
     Draw.Text("3D: solids, then panes from far to near", float2(16, 132), 16, Color.white);
-    Draw.Text("The pillar hides both panes", float2(16, Screen.height - 80), 14, Color(0.64, 0.64, 0.68));
+    Draw.Text("The pillar hides both panes", float2(16, Screen.height - 80), 14, Color(0.6, 0.61, 0.65));
     GUI.SetTheme(GUITheme { radius = 6 });
     GUI.Slider(Rect(16, Screen.height - 48, Screen.width - 32, 32), "Opacity", glass.opacity, 0, 1);
 }

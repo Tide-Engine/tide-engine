@@ -21,7 +21,7 @@ local event(Spawned) Setup(mut Board board, with Main)
 
 view Show(mut Board board)
 {
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetScreen();
     GUI.SetTheme(GUITheme { radius = 6 });
     GUILayout.Area(Rect(12, 12, Screen.width - 24, 40))
@@ -65,7 +65,7 @@ view Show(mut Board board)
         }
     }
     Draw.Text($"Selected: {board.selected}", float2(16, 62), 15, Color(1, 1, 1, 1));
-    Draw.Text("Scores, in insertion order", float2(16, 88), 12, Color(0.64, 0.64, 0.68));
+    Draw.Text("Scores, in insertion order", float2(16, 88), 12, Color(0.6, 0.61, 0.65));
     mut var row = 0;
     foreach (var entry in board.scores)
     {
@@ -77,6 +77,6 @@ view Show(mut Board board)
     }
     var found = board.scores.TryGet(board.selected, out var score);
     Draw.Text($"TryGet: {found}, out score = {score}", float2(16, Screen.height - 65), 13, Color(1, 1, 1, 1));
-    Draw.Text($"Tags: {board.tagged}", float2(16, Screen.height - 44), 12, Color(0.64, 0.64, 0.68));
-    Draw.Text(board.result, float2(16, Screen.height - 23), 12, Color(0.64, 0.64, 0.68));
+    Draw.Text($"Tags: {board.tagged}", float2(16, Screen.height - 44), 12, Color(0.6, 0.61, 0.65));
+    Draw.Text(board.result, float2(16, Screen.height - 23), 12, Color(0.6, 0.61, 0.65));
 }

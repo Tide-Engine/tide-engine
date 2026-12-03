@@ -13,7 +13,7 @@ local singleton Tiles
 
 view Show(mut Tiles tiles)
 {
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetCamera(float2(0, -0.1), 2);
     if (!tiles.ready)
     {
@@ -24,7 +24,7 @@ view Show(mut Tiles tiles)
             bool letter = (at.x == 2 && at.y >= 2 && at.y <= 5) || (at.y == 5 && at.x >= 2 && at.x <= 5);
             bool dot = at.x == 5 && at.y == 2;
             tiles.tile[at] = letter ? Color(0.98, 0.75, 0.14) : dot ? Color(0.18, 0.83, 0.75)
-                           : frame ? Color(0.24, 0.25, 0.27) : Color(0.13, 0.13, 0.15);
+                           : frame ? Color(0.2, 0.21, 0.25) : Color(0.13, 0.13, 0.15);
         }
         tiles.ready = true;
     }

@@ -153,8 +153,8 @@ public static class Outputs
         // The lamp, and the spot on the floor right under it
         Draw.SetScreen();
         var under = stage.scene.WorldToScreen(new float3(stage.lamp.x, 0, stage.lamp.z));
-        Draw.Line(new float2(under.x, under.y), stage.at, 1, new Color(0.64f, 0.64f, 0.68f));
-        Draw.Circle(stage.at, 7, new Color(0.086f, 0.086f, 0.094f));
+        Draw.Line(new float2(under.x, under.y), stage.at, 1, new Color(0.6f, 0.61f, 0.65f));
+        Draw.Circle(stage.at, 7, new Color(0.039f, 0.043f, 0.051f));
         Draw.Circle(stage.at, 5, new Color(0.98f, 0.75f, 0.14f));
 
         string shown = "Lit, from all three images";

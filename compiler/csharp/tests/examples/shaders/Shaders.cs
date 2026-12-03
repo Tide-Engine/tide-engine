@@ -84,7 +84,7 @@ public static class Shaders
             if (ribbon.phase > 6.283185f) ribbon.phase -= 6.283185f;
         }
 
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float2(0, 0.3f), 2.2f);
         Draw.Mesh(ribbon.vertices, ribbon.indices, TideShaders.Wave, TideShaders.Stripes);
     }

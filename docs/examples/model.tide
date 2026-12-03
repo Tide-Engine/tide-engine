@@ -35,7 +35,7 @@ view Show(mut Stand stand)
     if (stand.spin) stand.turn += Math.Min(Frame.dt, 0.05) * 0.6;
     if (stand.turn > Math.TAU) stand.turn -= Math.TAU;
 
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetCamera(float3(0, 0.7, -7), quaternion.identity, 45);
     var turned = quaternion.AxisAngle(float3(0, 1, 0), stand.turn);
     // The mesh where its vertices and its indices would go

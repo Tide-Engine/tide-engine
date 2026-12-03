@@ -110,7 +110,7 @@
 <style>
     .demo { margin: 24px 0; }
     .slot { aspect-ratio: 4 / 3; }
-    .earth { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 12px; background: #161618; }
+    .earth { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 12px; background: #0a0b0d; }
     .placeholder { position: absolute; inset: 0; display: grid; place-items: center; }
     .planet { width: 46%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #41464d, #272d35 55%, #1a1e24 80%); box-shadow: 0 0 28px #596b8226; }
     .placeholder span { position: absolute; bottom: 7%; padding: 0 12px; color: #a8adb5; font-size: 13px; text-align: center; }
@@ -122,7 +122,7 @@
     .controls button:disabled { opacity: 0.5; cursor: default; }
     .earth.big { position: fixed; inset: 4vh 4vw; z-index: 101; width: auto; height: auto; box-shadow: 0 24px 80px #0008; }
     .backdrop { position: fixed; inset: 0; z-index: 100; border: 0; background: #0009; cursor: zoom-out; }
-    .shrink { position: fixed; top: calc(4vh + 10px); left: 50%; z-index: 102; transform: translateX(-50%); background: #161618e6; color: #eeeef0; font-size: 13px; }
+    .shrink { position: fixed; top: calc(4vh + 10px); left: 50%; z-index: 102; transform: translateX(-50%); background: #0a0b0de6; color: #eeeef0; font-size: 13px; }
     @media (max-width: 639px) {
         .slot { aspect-ratio: 1; }
         .earth.big { inset: 0; border-radius: 0; }

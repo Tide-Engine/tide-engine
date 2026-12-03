@@ -38,9 +38,9 @@ public static class TickRate
     [View]
     static void Show(in Mover mover, in Time time)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float2(0, -0.1f), 2.2f);
-        Draw.WireCircle(new float2(0), 1.3f, 0.02f, new Color(0.24f, 0.25f, 0.27f));
+        Draw.WireCircle(new float2(0), 1.3f, 0.02f, new Color(0.2f, 0.21f, 0.25f));
         Draw.Circle(mover.stepped, 0.2f, new Color(0.18f, 0.83f, 0.75f));
         Draw.Circle(mover.position, 0.14f, new Color(0.98f, 0.75f, 0.14f));
 

@@ -72,7 +72,7 @@ view Show(mut Effects effects, Devices devices)
         Particles.Emit(effects.smoke, effects.rate * 0.25, dt, Puff);
     }
 
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetCamera(float2(0, 0.75), 2.7);
     float panelTop = Screen.height - 140;
     float2 pointer = Screen.Flip(devices.pointer.position);
@@ -84,7 +84,7 @@ view Show(mut Effects effects, Devices devices)
 
     Draw.SetScreen();
     Draw.Text($"{effects.sparks.particles.count + effects.smoke.particles.count} particles", float2(16, 14), 18, Color.white);
-    Draw.Text("Click above the controls for a burst", float2(16, 40), 13, Color(0.64, 0.64, 0.68));
+    Draw.Text("Click above the controls for a burst", float2(16, 40), 13, Color(0.6, 0.61, 0.65));
     GUI.SetTheme(GUITheme { radius = 6 });
     // Keep the host's stats corner clear below the controls.
     GUILayout.Area(Rect(12, panelTop, Screen.width - 24, 88))

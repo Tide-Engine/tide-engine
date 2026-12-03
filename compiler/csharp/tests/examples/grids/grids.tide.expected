@@ -54,7 +54,7 @@ system Spread(mut Heat heat)
 
 view Show(Devices devices, Heat heat, mut Brush brush)
 {
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetCamera(float2(SIZE * 0.5, SIZE * 0.5 + 2), SIZE * 0.58);
     var pointer = Draw.ScreenToWorld(Screen.Flip(devices.pointer.position));
     brush.cell = int2(Math.Floor(pointer));

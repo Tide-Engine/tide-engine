@@ -57,7 +57,7 @@ view Lighting(mut Controls controls, mut Render2D.Renderer renderer, mut Render2
     float size = Math.Max(9 / usable, 12 / aspect);
     renderer.camera.verticalSize = size;
     renderer.camera.position = float2(0, -(1 - usable) * size * 0.5);
-    renderer.background = Color(0.086, 0.086, 0.094);
+    renderer.background = Color(0.039, 0.043, 0.051);
     renderer.ambientIrradiance = float3(0.08, 0.1, 0.14);
     renderer.shadows = controls.shadows;
     renderer.maxShadowMaps = 12;

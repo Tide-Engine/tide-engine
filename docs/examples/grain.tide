@@ -20,7 +20,7 @@ local singleton Film
 // Every pixel of the quad: a sky in the site's colors, with grain and sparks rolled for the pixel.
 frag Develop(FilmVertex vertex, out Color color, Film film)
 {
-    float3 dark = float3(0.086, 0.086, 0.094);
+    float3 dark = float3(0.039, 0.043, 0.051);
     float3 warm = float3(0.98, 0.75, 0.14);
     mut float3 rgb = Math.Lerp(dark, warm, vertex.uv.y * vertex.uv.y * 0.6);
 
@@ -47,7 +47,7 @@ view Show(mut Film film)
         film.faces = [0, 1, 2, 0, 2, 3];
     }
 
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetCamera(float2(0, -0.6), 1.25);
     Draw.Mesh(film.corners, film.faces, Develop);
 

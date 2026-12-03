@@ -408,7 +408,7 @@ ${scripts.map(s => `<script>${inline(s)}<\/script>`).join('\n')}
     .expanded .editor { height: auto; flex: 1; }
     .editor iframe { position: absolute; inset: 0; height: 100%; background: var(--bg); }
     .loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-2); font-size: 13px; }
-    iframe { display: block; width: 100%; height: 520px; border: 0; background: #161618; }
+    iframe { display: block; width: 100%; height: 520px; border: 0; background: #0a0b0d; }
     .preview iframe { flex: 1 0 auto; } /* As tall as the graph beside it */
     .expanded .preview iframe { height: auto; flex: 1; }
     .preview-hint { display: grid; place-items: center; height: 40px; flex: none; padding: 0 12px; font-size: 11px; color: var(--text-2); text-align: center; }

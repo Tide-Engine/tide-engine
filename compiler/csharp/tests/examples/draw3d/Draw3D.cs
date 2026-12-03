@@ -39,7 +39,7 @@ public static class Draw3D
 
         // The camera looks along its rotation's +z, from 14 units behind the middle.
         var rotation = quaternion.Euler(new float3(orbit.pitch, orbit.yaw, 0));
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float3(0, 1, 0) - Math.Forward(rotation) * 14, rotation, orbit.fieldOfView);
 
         // 3D draws hide each other by depth, whatever order they come in.

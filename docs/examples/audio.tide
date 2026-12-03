@@ -34,7 +34,7 @@ local singleton Synth
 
 view Instrument(mut Synth synth)
 {
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetScreen();
     GUI.SetTheme(GUITheme { radius = 6 });
 
@@ -54,8 +54,8 @@ view Instrument(mut Synth synth)
     var width = Screen.width - 40;
     var center = Screen.height * 0.7;
     var amplitude = synth.volume / 0.15 * 48;
-    var color = synth.tone.playing ? Color(0.98, 0.75, 0.14) : Color(0.64, 0.64, 0.68);
-    Draw.Line(float2(20, center), float2(20 + width, center), Color(0.24, 0.25, 0.27));
+    var color = synth.tone.playing ? Color(0.98, 0.75, 0.14) : Color(0.6, 0.61, 0.65);
+    Draw.Line(float2(20, center), float2(20 + width, center), Color(0.2, 0.21, 0.25));
     for (var i = 0; i < 160; i++)
     {
         var a = i / 160.0;
@@ -65,5 +65,5 @@ view Instrument(mut Synth synth)
                   float2(20 + width * b, center - Math.Sin(b * 0.01 * synth.hertz * 2 * Math.PI) * amplitude), 2, color);
     }
     Draw.Text("Waveform preview: 10 ms", float2(Screen.width * 0.5, center + 64), 13,
-              Color(0.64, 0.64, 0.68), Anchor.MiddleCenter);
+              Color(0.6, 0.61, 0.65), Anchor.MiddleCenter);
 }

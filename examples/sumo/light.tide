@@ -158,7 +158,7 @@ Color Lit(Color paint, float3 normal, float3 world, Room room, float gloss, floa
     mut float3 lit = base * (sky + direct * sun * 0.7) + base * dusk + base * cool * (fill * 0.24) + float3(shine) + cool * rim;
     // What's deep under the floor sinks into the dark
     float deep = Math.Saturate((-2 - world.y) / 14);
-    lit = lit + (float3(0.086, 0.086, 0.094) - lit) * deep;
+    lit = lit + (float3(0.039, 0.043, 0.051) - lit) * deep;
     return Color(lit.x, lit.y, lit.z, paint.a);
 }
 

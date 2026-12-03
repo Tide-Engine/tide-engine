@@ -27,7 +27,7 @@ public static class ListsExample
     [View]
     static void Show(ref Bars bars)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetScreen();
         var count = bars.heights.Count;
         var width = (Screen.width - 32.0f) / Math.Max(count, 1);
@@ -37,7 +37,7 @@ public static class ListsExample
             float height = bars.heights[i] * (floor - 50) / 12;
             var center = new float2(16 + (i + 0.5f) * width, floor - height * 0.5f);
             Draw.RoundRect(center, new float2(width - 4, height), 4, new Color(0.98f, 0.45f + bars.heights[i] * 0.025f, 0.14f));
-            Draw.Text($"{bars.heights[i]}", new float2(center.x, floor + 4), 12, new Color(0.64f, 0.64f, 0.68f), Anchor.UpperCenter);
+            Draw.Text($"{bars.heights[i]}", new float2(center.x, floor + 4), 12, new Color(0.6f, 0.61f, 0.65f), Anchor.UpperCenter);
         }
         Draw.Text($"{count} items: {bars.heights}", new float2(16, 14), 13, Color.white);
 

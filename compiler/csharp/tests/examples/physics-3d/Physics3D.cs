@@ -44,7 +44,7 @@ public static class Physics3D
     [View]
     static void Look(in Devices devices)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float3(0, 5, -10), quaternion.Euler(new float3(0.34f, 0, 0)), 50);
         Draw.Plane(new float3(0), new float2(12, 12), new Color(0.13f, 0.13f, 0.15f));
         if (!devices.pointer.press.down) return;

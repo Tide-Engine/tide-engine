@@ -87,9 +87,9 @@ public static class TasksExample
     [View]
     static void Track(in Round round)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float2(0, -0.2f), 2.3f);
-        Draw.WireCircle(new float2(0), 1.5f, 0.03f, new Color(0.24f, 0.25f, 0.27f));
+        Draw.WireCircle(new float2(0), 1.5f, 0.03f, new Color(0.2f, 0.21f, 0.25f));
         var word = round.count > 0 ? $"{round.count}" : round.running ? "GO" : "";
         Draw.Text(word, new float2(0), 0.9f, Color.white, Anchor.MiddleCenter, Font.Bold);
     }

@@ -235,7 +235,7 @@ view Camera(mut Render3D.Renderer renderer, mut Controls controls, Devices devic
     renderer.camera = Render3D.Camera {
         position = eye, rotation = quaternion.LookRotation(target - eye, float3(0, 1, 0)), verticalFov = 45deg
     };
-    renderer.background = Color(0.086, 0.086, 0.094);
+    renderer.background = Color(0.039, 0.043, 0.051);
     renderer.ambientIrradiance = float3(controls.ambient);
     renderer.shadows = controls.shadows;
     // Spend shadow detail on the active exhibit, including its ground shadow.

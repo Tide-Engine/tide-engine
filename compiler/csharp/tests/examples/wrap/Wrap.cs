@@ -31,7 +31,7 @@ public static class WrapExample
     [View]
     static void Show(ref Tiles tiles)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float2(0, -0.1f), 2);
         if (!tiles.ready)
         {
@@ -42,7 +42,7 @@ public static class WrapExample
                 bool letter = (at.x == 2 && at.y >= 2 && at.y <= 5) || (at.y == 5 && at.x >= 2 && at.x <= 5);
                 bool dot = at.x == 5 && at.y == 2;
                 tiles.tile[at] = letter ? new Color(0.98f, 0.75f, 0.14f) : dot ? new Color(0.18f, 0.83f, 0.75f)
-                               : frame ? new Color(0.24f, 0.25f, 0.27f) : new Color(0.13f, 0.13f, 0.15f);
+                               : frame ? new Color(0.2f, 0.21f, 0.25f) : new Color(0.13f, 0.13f, 0.15f);
             }
             tiles.ready = true;
         }

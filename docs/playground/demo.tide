@@ -36,7 +36,7 @@ system Move(mut Ball ball, Time time)
 
 view Backdrop()
 {
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetCamera(float2(0), Math.Max(185, 185 * Screen.height / Screen.width));
     Draw.Rect(float2(0), float2(330, 250), Color(0.15, 0.15, 0.17));
 }
@@ -44,5 +44,5 @@ view Backdrop()
 view Show(Ball ball)
 {
     Draw.Circle(ball.position, RADIUS, INK);
-    Draw.Text($"{ball.bounces} bounces", float2(-145, -155), 15, Color(0.64, 0.64, 0.68));
+    Draw.Text($"{ball.bounces} bounces", float2(-145, -155), 15, Color(0.6, 0.61, 0.65));
 }

@@ -296,7 +296,7 @@
     .editor { position: relative; isolation: isolate; height: 560px; background: var(--code-bg); font-family: var(--mono); }
     .expanded .editor { height: auto; flex: 1; }
     .loading { position: absolute; inset: 0; margin: 0; padding: 14px 14px 14px 62px; overflow: hidden; border-radius: 0; background: none; color: var(--text-2); font-size: 13px; line-height: 21px; tab-size: 4; }
-    iframe { display: block; width: 100%; height: 520px; border: 0; background: #161618; }
+    iframe { display: block; width: 100%; height: 520px; border: 0; background: #0a0b0d; }
     .expanded iframe { height: auto; flex: 1; }
     .preview-hint { display: grid; place-items: center; height: 40px; flex: none; padding: 0 12px; font-size: 11px; color: var(--text-2); }
     .problems { list-style: none; margin: 0; padding: 6px 0; border-top: 1px solid var(--divider); max-height: 160px; overflow-y: auto; flex: none; }

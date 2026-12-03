@@ -78,7 +78,7 @@ public static class PredictionExample
     [View]
     static void Point(in Devices devices, ref Aim aim)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float2(0, 0.3f), 2.4f);
         aim.world = Draw.ScreenToWorld(Screen.Flip(devices.pointer.position));
         if (Math.LengthSq(devices.pointer.delta) > 0) aim.moved = true;
@@ -112,6 +112,6 @@ public static class PredictionExample
         Draw.SetScreen();
         Draw.Text(session.server ? "This machine runs the server" : $"{session.ping} ms round trip to the server",
                   new float2(12, 10), 15, Color.white);
-        Draw.Text("disc: predicted here   ring: confirmed", new float2(12, 30), 13, new Color(0.64f, 0.64f, 0.68f));
+        Draw.Text("disc: predicted here   ring: confirmed", new float2(12, 30), 13, new Color(0.6f, 0.61f, 0.65f));
     }
 }

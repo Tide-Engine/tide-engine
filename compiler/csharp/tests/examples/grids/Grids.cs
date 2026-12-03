@@ -80,7 +80,7 @@ public static class GridsExample
     [View]
     static void Show(in Devices devices, in Heat heat, ref Brush brush)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float2(Constants.SIZE * 0.5f, Constants.SIZE * 0.5f + 2), Constants.SIZE * 0.58f); // A cell is one unit
         var pointer = Draw.ScreenToWorld(Screen.Flip(devices.pointer.position));
         brush.cell = (int2)Math.Floor(pointer);

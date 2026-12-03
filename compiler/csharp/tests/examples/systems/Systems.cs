@@ -63,10 +63,10 @@ public static class Systems
     [View]
     static void Background()
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float2(0), 3);
         for (var i = -1; i <= 1; i++)
-            Draw.Line(new float2(-2.1f, i), new float2(2.1f, i), 0.025f, new Color(0.24f, 0.25f, 0.27f));
+            Draw.Line(new float2(-2.1f, i), new float2(2.1f, i), 0.025f, new Color(0.2f, 0.21f, 0.25f));
     }
 
     [View, With(typeof(Moving)), Without(typeof(Frozen))]
@@ -84,7 +84,7 @@ public static class Systems
     [View, Without(typeof(Moving))]
     static void Excluded(in Body body)
     {
-        Draw.Circle(body.position, 0.19f, new Color(0.64f, 0.64f, 0.68f));
+        Draw.Circle(body.position, 0.19f, new Color(0.6f, 0.61f, 0.65f));
     }
 
     [View]
@@ -97,7 +97,7 @@ public static class Systems
         Draw.Text("Systems run every tick", new float2(16, 14), 18, Color.white);
         Draw.Text("with Moving, without Frozen", new float2(16, first.y - 34), 14, new Color(0.98f, 0.75f, 0.14f));
         Draw.Text("Moving + Frozen: excluded", new float2(16, second.y - 34), 14, new Color(0.98f, 0.44f, 0.52f));
-        Draw.Text("No Moving: excluded", new float2(16, third.y - 34), 14, new Color(0.64f, 0.64f, 0.68f));
+        Draw.Text("No Moving: excluded", new float2(16, third.y - 34), 14, new Color(0.6f, 0.61f, 0.65f));
         GUI.SetTheme(new GUITheme { radius = 6 });
         if (GUI.Button(new Rect(16, Screen.height - 48, Screen.width - 32, 32), demo.running ? "Pause the match" : "Resume the match"))
             TideCommands.SetRunning(!demo.running);

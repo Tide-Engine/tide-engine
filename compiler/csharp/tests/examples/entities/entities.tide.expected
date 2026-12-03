@@ -64,7 +64,7 @@ system Recover(mut Health health, without Poisoned)
 
 view Begin(Devices devices, mut Pointing pointing)
 {
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetCamera(float2(0), 2.2);
     pointing.world = Draw.ScreenToWorld(Screen.Flip(devices.pointer.position));
     pointing.down = devices.pointer.press.down;
@@ -100,5 +100,5 @@ view Ground(Pointing pointing)
     if (pointing.down && !pointing.onBall) Drop(pointing.world);
     Draw.SetScreen();
     Draw.Text($"{pointing.balls} entities, {pointing.poisoned} with Poisoned", float2(16, 14), 18, Color(1, 1, 1, 1));
-    Draw.Text("Tap a ball to poison or cure it. Tap the ground to spawn one.", float2(16, Screen.height - 30), 13, Color(0.64, 0.64, 0.68));
+    Draw.Text("Tap a ball to poison or cure it. Tap the ground to spawn one.", float2(16, Screen.height - 30), 13, Color(0.6, 0.61, 0.65));
 }

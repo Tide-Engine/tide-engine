@@ -39,7 +39,7 @@ public static class ViewsExample
     [View]
     static void Background(in CameraSettings camera)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float2(0), camera.size);
         for (var i = -6; i <= 6; i++)
         {

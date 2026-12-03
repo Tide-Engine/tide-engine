@@ -122,12 +122,12 @@ public static class ShadowsExample
         // A floor, and blocks on it and over it: one of them turns, one bobs
         var spin = quaternion.AxisAngle(new float3(0, 1, 0), stage.turn);
         stage.blocks.Clear();
-        stage.blocks.Add(new Block { transform = float4x4.TRS(new float3(0, -0.1f, 0), quaternion.identity, new float3(9, 0.2f, 9)), paint = new Color(0.24f, 0.25f, 0.27f) });
+        stage.blocks.Add(new Block { transform = float4x4.TRS(new float3(0, -0.1f, 0), quaternion.identity, new float3(9, 0.2f, 9)), paint = new Color(0.2f, 0.21f, 0.25f) });
         stage.blocks.Add(new Block { transform = float4x4.TRS(new float3(-1.6f, 0.6f, 0.4f), spin, new float3(1.2f)), paint = new Color(0.98f, 0.75f, 0.14f) });
         stage.blocks.Add(new Block { transform = float4x4.TRS(new float3(1.3f, 0.4f, -0.6f), quaternion.identity, new float3(0.8f)), paint = new Color(0.18f, 0.83f, 0.75f) });
         stage.blocks.Add(new Block { transform = float4x4.TRS(new float3(1.3f, 1.5f + Math.Sin(stage.turn * 2) * 0.4f, -0.6f), spin, new float3(1.4f, 0.2f, 1.4f)),
                                      paint = new Color(0.98f, 0.44f, 0.52f) });
-        stage.blocks.Add(new Block { transform = float4x4.TRS(new float3(-0.2f, 0.25f, -2.2f), quaternion.identity, new float3(2.6f, 0.5f, 0.5f)), paint = new Color(0.64f, 0.64f, 0.68f) });
+        stage.blocks.Add(new Block { transform = float4x4.TRS(new float3(-0.2f, 0.25f, -2.2f), quaternion.identity, new float3(2.6f, 0.5f, 0.5f)), paint = new Color(0.6f, 0.61f, 0.65f) });
 
         // The lamp looks down at the middle from 12 away, and sees a box 12 by 12 with no perspective
         stage.lampDirection = Math.Normalize(new float3(Math.Cos(stage.lampAngle), -1.2f, Math.Sin(stage.lampAngle)));
@@ -142,7 +142,7 @@ public static class ShadowsExample
         stage.map.Instanced(stage.cube, stage.faces, stage.blocks);
 
         // Then the picture: every pixel asks the lamp's image whether the lamp sees it
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         var eye = new float3(0, 6.5f, -9.5f);
         Draw.SetCamera(eye, quaternion.LookRotation(Math.Normalize(new float3(0, -1.6f, 0) - eye), new float3(0, 1, 0)), 45);
         Draw.Instanced(stage.cube, stage.faces, stage.blocks, TideShaders.Lit);

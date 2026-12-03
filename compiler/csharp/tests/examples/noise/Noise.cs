@@ -57,7 +57,7 @@ public static class Noise
             at *= 2;
             weight *= 0.5f;
         }
-        float3 dark = new float3(0.086f, 0.086f, 0.094f);
+        float3 dark = new float3(0.039f, 0.043f, 0.051f);
         float3 light = field.kind == 2 ? new float3(0.18f, 0.83f, 0.75f) : new float3(0.98f, 0.75f, 0.14f);
         float3 rgb = Math.Lerp(dark, light, sum / total);
         color = new Color(rgb.x, rgb.y, rgb.z, 1);
@@ -80,7 +80,7 @@ public static class Noise
         }
         field.drift += Math.Min(Frame.dt, 0.05f) * 0.2f;
 
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float2(0, -0.6f), 1.25f);
         Draw.Mesh(field.corners, field.faces, TideShaders.Shade);
 

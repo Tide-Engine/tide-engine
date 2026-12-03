@@ -29,7 +29,7 @@ input Steer
 // A body nobody owns. It reads the server's input: the machine hosting the match.
 event(Spawned) Setup(with Main)
 {
-    Spawn(Body { position = float2(0, 1.4), color = Color(0.64, 0.64, 0.68), speed = 0.8 });
+    Spawn(Body { position = float2(0, 1.4), color = Color(0.6, 0.61, 0.65), speed = 0.8 });
 }
 
 // Owner ties an entity to a player, so it reads that player's input.
@@ -76,7 +76,7 @@ command() Trade(mut Roster roster, PlayerID sender)
 
 view Point(Devices devices, mut Aim aim)
 {
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetCamera(float2(0, 0.2), 2.4);
     aim.world = Draw.ScreenToWorld(Screen.Flip(devices.pointer.position));
     if (Math.LengthSq(devices.pointer.delta) > 0) aim.moved = true;
@@ -92,7 +92,7 @@ view Others(Body body, without ownership)
 
 view Unowned(Body body, without Owner)
 {
-    Draw.Text("no Owner", body.position + float2(0, 0.3), 0.17, Color(0.64, 0.64, 0.68), Anchor.LowerCenter);
+    Draw.Text("no Owner", body.position + float2(0, 0.3), 0.17, Color(0.6, 0.61, 0.65), Anchor.LowerCenter);
 }
 
 view Mine(Body body, with ownership)

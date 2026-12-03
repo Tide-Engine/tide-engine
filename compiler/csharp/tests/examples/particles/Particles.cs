@@ -90,7 +90,7 @@ public static class Effects2D
             Particles.Emit(ref effects.smoke, effects.rate * 0.25f, dt, Puff);
         }
 
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float2(0, 0.75f), 2.7f);
         float panelTop = Screen.height - 140;
         float2 pointer = Screen.Flip(devices.pointer.position);
@@ -102,7 +102,7 @@ public static class Effects2D
 
         Draw.SetScreen();
         Draw.Text($"{effects.sparks.particles.Count + effects.smoke.particles.Count} particles", new float2(16, 14), 18, Color.white);
-        Draw.Text("Click above the controls for a burst", new float2(16, 40), 13, new Color(0.64f, 0.64f, 0.68f));
+        Draw.Text("Click above the controls for a burst", new float2(16, 40), 13, new Color(0.6f, 0.61f, 0.65f));
         GUI.SetTheme(new GUITheme { radius = 6 });
         // Keep the host's stats corner clear below the controls.
         using (GUILayout.Area(new Rect(12, panelTop, Screen.width - 24, 88)))

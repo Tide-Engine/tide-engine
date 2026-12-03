@@ -26,7 +26,7 @@ public static class RandomExample
     [View]
     static void Scatter(ref Dice dice)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float2(0, -0.25f), 2.2f);
 
         // A generator is a value. The same seed rolls the same numbers, on every

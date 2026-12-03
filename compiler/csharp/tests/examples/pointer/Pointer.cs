@@ -25,9 +25,9 @@ public static class PointerExample
     [View]
     static void Inspect(in Devices devices, ref Trace trace)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetScreen();
-        var quiet = new Color(0.64f, 0.64f, 0.68f);
+        var quiet = new Color(0.6f, 0.61f, 0.65f);
         var amber = new Color(0.98f, 0.75f, 0.14f);
         var teal = new Color(0.18f, 0.83f, 0.75f);
         var pointer = devices.pointer;
@@ -55,7 +55,7 @@ public static class PointerExample
         {
             var touch = devices.touchscreen.touches[i];
             var center = new float2(16 + (i + 0.5f) * (Screen.width - 32) / 10, Screen.height - 88);
-            Draw.Circle(center, 10, touch.press.pressed ? teal : new Color(0.24f, 0.25f, 0.27f));
+            Draw.Circle(center, 10, touch.press.pressed ? teal : new Color(0.2f, 0.21f, 0.25f));
             Draw.Text($"{i}", center, 12, Color.white, Anchor.MiddleCenter);
             if (!touch.press.pressed) continue;
 

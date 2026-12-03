@@ -16,7 +16,7 @@ local singleton Look
 
 view Themed(mut Look look)
 {
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     GUILayout.Area(Rect(12, 12, Screen.width - 24, 86))
     {
         GUILayout.Horizontal()
@@ -46,7 +46,7 @@ view Themed(mut Look look)
 
 GUITheme Pick(int theme, float radius)
 {
-    if (theme == 1) return GUITheme { text = Color(0.9, 0.9, 0.88), panel = Color(0.125, 0.13, 0.15), control = Color(0.18, 0.18, 0.2), hot = Color(0.24, 0.25, 0.27), pressed = Color(0.13, 0.13, 0.15), field = Color(0.086, 0.086, 0.094), fieldHot = Color(0.11, 0.11, 0.12), accent = Color(0.18, 0.83, 0.75), radius = radius };
+    if (theme == 1) return GUITheme { text = Color(0.94, 0.94, 0.925), panel = Color(0.09, 0.094, 0.114), control = Color(0.145, 0.15, 0.176), hot = Color(0.2, 0.21, 0.25), pressed = Color(0.105, 0.11, 0.13), field = Color(0.039, 0.043, 0.051), fieldHot = Color(0.063, 0.067, 0.078), accent = Color(0.18, 0.83, 0.75), radius = radius };
     if (theme == 2) return GUITheme { text = Color(0.25, 0.12, 0.1), panel = Color(1, 0.93, 0.85), control = Color(1, 0.75, 0.55), hot = Color(1, 0.84, 0.68), pressed = Color(0.95, 0.62, 0.42), field = Color(1, 1, 1), fieldHot = Color(1, 0.97, 0.93), accent = Color(0.9, 0.3, 0.35), radius = radius };
     return GUITheme { radius = radius };
 }

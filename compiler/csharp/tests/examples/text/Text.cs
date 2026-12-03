@@ -27,7 +27,7 @@ public static class TextExample
     [View]
     static void Show(ref Label label)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetScreen();
         var at = new float2(Screen.width * 0.5f, Screen.height * 0.3f);
         var anchor = (Anchor)label.anchor;

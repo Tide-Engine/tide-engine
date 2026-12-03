@@ -15,9 +15,9 @@ local singleton Trace
 
 view Inspect(Devices devices, mut Trace trace)
 {
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetScreen();
-    var quiet = Color(0.64, 0.64, 0.68);
+    var quiet = Color(0.6, 0.61, 0.65);
     var amber = Color(0.98, 0.75, 0.14);
     var teal = Color(0.18, 0.83, 0.75);
     var pointer = devices.pointer;
@@ -40,7 +40,7 @@ view Inspect(Devices devices, mut Trace trace)
     {
         var touch = devices.touchscreen.touches[i];
         var center = float2(16 + (i + 0.5) * (Screen.width - 32) / 10, Screen.height - 88);
-        Draw.Circle(center, 10, touch.press.pressed ? teal : Color(0.24, 0.25, 0.27));
+        Draw.Circle(center, 10, touch.press.pressed ? teal : Color(0.2, 0.21, 0.25));
         Draw.Text($"{i}", center, 12, Color(1, 1, 1, 1), Anchor.MiddleCenter);
         if (!touch.press.pressed) continue;
         held += 1;

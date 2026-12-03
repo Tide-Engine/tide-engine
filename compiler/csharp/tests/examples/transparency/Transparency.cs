@@ -34,13 +34,13 @@ public static class Transparency
     [View]
     static void Solid()
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float3(0, 0, -7), quaternion.identity, 50);
 
         // Solid geometry comes first, with the default Depth.ReadWrite.
         Draw.Cube(new float3(-0.5f, -0.35f, 2), new float3(1.5f),
                   quaternion.Euler(new float3(0, 0.35f, 0)), new Color(0.98f, 0.75f, 0.14f));
-        Draw.Cube(new float3(0.8f, -0.45f, -1), new float3(0.5f, 1.8f, 0.5f), new Color(0.64f, 0.64f, 0.68f));
+        Draw.Cube(new float3(0.8f, -0.45f, -1), new float3(0.5f, 1.8f, 0.5f), new Color(0.6f, 0.61f, 0.65f));
     }
 
     [View]
@@ -76,7 +76,7 @@ public static class Transparency
                   new Color(0.98f, 0.44f, 0.52f, glass.opacity));
 
         Draw.Text("3D: solids, then panes from far to near", new float2(16, 132), 16, Color.white);
-        Draw.Text("The pillar hides both panes", new float2(16, Screen.height - 80), 14, new Color(0.64f, 0.64f, 0.68f));
+        Draw.Text("The pillar hides both panes", new float2(16, Screen.height - 80), 14, new Color(0.6f, 0.61f, 0.65f));
         GUI.SetTheme(new GUITheme { radius = 6 });
         GUI.Slider(new Rect(16, Screen.height - 48, Screen.width - 32, 32), "Opacity", ref glass.opacity, 0, 1);
     }

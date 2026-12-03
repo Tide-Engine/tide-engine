@@ -87,7 +87,7 @@ public static class Lighting
         globe.turn += Math.Min(Frame.dt, 0.05f) * 0.4f;
         if (globe.turn > Math.TAU) globe.turn -= Math.TAU;
 
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float3(0, -0.32f, -4.4f), quaternion.identity, 45);
         var spin = quaternion.AxisAngle(new float3(0, 1, 0), globe.turn);
         Draw.Mesh(globe.corners, globe.faces, float4x4.TRS(new float3(0), spin, new float3(1, globe.squash, 1)), TideShaders.Lit);

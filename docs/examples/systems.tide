@@ -36,10 +36,10 @@ command(bool value) SetRunning(mut Demo demo, PlayerID sender)
 
 view Background()
 {
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetCamera(float2(0), 3);
     for (var i = -1; i <= 1; i++)
-        Draw.Line(float2(-2.1, i), float2(2.1, i), 0.025, Color(0.24, 0.25, 0.27));
+        Draw.Line(float2(-2.1, i), float2(2.1, i), 0.025, Color(0.2, 0.21, 0.25));
 }
 
 view Active(Body body, with Moving, without Frozen)
@@ -54,7 +54,7 @@ view Blocked(Body body, with Moving, with Frozen)
 
 view Excluded(Body body, without Moving)
 {
-    Draw.Circle(body.position, 0.19, Color(0.64, 0.64, 0.68));
+    Draw.Circle(body.position, 0.19, Color(0.6, 0.61, 0.65));
 }
 
 view Labels(Demo demo)
@@ -66,7 +66,7 @@ view Labels(Demo demo)
     Draw.Text("Systems run every tick", float2(16, 14), 18, Color.white);
     Draw.Text("with Moving, without Frozen", float2(16, first.y - 34), 14, Color(0.98, 0.75, 0.14));
     Draw.Text("Moving + Frozen: excluded", float2(16, second.y - 34), 14, Color(0.98, 0.44, 0.52));
-    Draw.Text("No Moving: excluded", float2(16, third.y - 34), 14, Color(0.64, 0.64, 0.68));
+    Draw.Text("No Moving: excluded", float2(16, third.y - 34), 14, Color(0.6, 0.61, 0.65));
     GUI.SetTheme(GUITheme { radius = 6 });
     if (GUI.Button(Rect(16, Screen.height - 48, Screen.width - 32, 32), demo.running ? "Pause the match" : "Resume the match"))
         SetRunning(!demo.running);

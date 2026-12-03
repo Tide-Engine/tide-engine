@@ -51,9 +51,9 @@ public static class Assets
     [View]
     static void Background(in Arena arena)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float2(0), arena.half.y * 2);
-        Draw.WireRect(new float2(0), arena.half * 2, new Color(0.24f, 0.25f, 0.27f));
+        Draw.WireRect(new float2(0), arena.half * 2, new Color(0.2f, 0.21f, 0.25f));
     }
 
     // A view draws it as a texture, point-sampled so its pixels stay crisp.

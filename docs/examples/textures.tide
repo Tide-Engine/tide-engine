@@ -13,7 +13,7 @@ local singleton Canvas
 
 view Paint(Devices devices, mut Canvas canvas)
 {
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetCamera(float2(0), 1.4);
     if (!canvas.ready)
     {

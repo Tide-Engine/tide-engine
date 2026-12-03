@@ -69,9 +69,9 @@ system Run(mut Runner runner, Round round, Time time)
 
 view Track(Round round)
 {
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetCamera(float2(0, -0.2), 2.3);
-    Draw.WireCircle(float2(0), 1.5, 0.03, Color(0.24, 0.25, 0.27));
+    Draw.WireCircle(float2(0), 1.5, 0.03, Color(0.2, 0.21, 0.25));
     var word = round.count > 0 ? $"{round.count}" : round.running ? "GO" : "";
     Draw.Text(word, float2(0), 0.9, Color(1, 1, 1, 1), Anchor.MiddleCenter, Font.Bold);
 }

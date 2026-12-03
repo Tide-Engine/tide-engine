@@ -91,15 +91,15 @@ public static class InputExample
     [View]
     static void DrawHero(in Hero hero)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float2(0, 1), 2.2f);
-        Draw.Line(new float2(-2.2f, -0.3f), new float2(2.2f, -0.3f), 0.04f, new Color(0.24f, 0.25f, 0.27f));
+        Draw.Line(new float2(-2.2f, -0.3f), new float2(2.2f, -0.3f), 0.04f, new Color(0.2f, 0.21f, 0.25f));
         Draw.RoundRect(hero.position + new float2(0, 0.05f), new float2(0.5f, 0.7f), 0.16f, new Color(0.98f, 0.75f, 0.14f));
         Draw.Line(hero.position + new float2(0, 0.6f), hero.position + new float2(hero.move.x * 0.6f, 0.6f), 0.06f, new Color(0.18f, 0.83f, 0.75f));
 
         Draw.SetScreen();
         Draw.Text($"move.x = {hero.move.x:F1}   jump = {hero.jump}   jumps: {hero.jumps}", new float2(16, 14), 16, Color.white);
         Draw.Text("Click here, then A and D or the arrows, and space.\nOn a touchscreen, drag sideways, and up to jump.",
-                  new float2(16, Screen.height - 46), 13, new Color(0.64f, 0.64f, 0.68f));
+                  new float2(16, Screen.height - 46), 13, new Color(0.6f, 0.61f, 0.65f));
     }
 }

@@ -30,7 +30,7 @@ system Fall(Body body)
 
 view Look(Devices devices)
 {
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetCamera(float3(0, 5, -10), quaternion.Euler(float3(0.34, 0, 0)), 50);
     Draw.Plane(float3(0), float2(12, 12), Color(0.13, 0.13, 0.15));
     if (!devices.pointer.press.down) return;

@@ -495,7 +495,7 @@ view Look(mut Pilot pilot, mut Scenery scenery, mut Shapes shapes, mut Atlas atl
         sun = Math.Normalize(Math.Lerp(globeSun, groundSun, Math.SmoothStep(0.3, 0.9, pilot.blend)));
     }
     pilot.sky = Sky { center = -eye, height = above, sun = sun, pixel = Math.Radians(pilot.fov) / Screen.height };
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.Cull(Cull.Front), Draw.Depth(Depth.None)
     {
         Draw.Mesh(shapes.sky, shapes.skyFaces, float4x4.TRS(float3(0), quaternion.identity, float3(near * 4)), Planet, pilot.sky);

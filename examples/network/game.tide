@@ -70,7 +70,7 @@ void JoinMatch(string address)
 
 view Lobby(Session session, mut Menu menu)
 {
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetCamera(float2(0, 0), 4);
     GUILayout.Area(Rect(12, 12, Screen.width - 24, 160))
     {

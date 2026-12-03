@@ -33,9 +33,9 @@ system Move(mut Bouncer bouncer, Arena arena, Time time)
 
 view Background(Arena arena)
 {
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetCamera(float2(0), arena.half.y * 2);
-    Draw.WireRect(float2(0), arena.half * 2, Color(0.24, 0.25, 0.27));
+    Draw.WireRect(float2(0), arena.half * 2, Color(0.2, 0.21, 0.25));
 }
 
 view Sprites(Bouncer bouncer)

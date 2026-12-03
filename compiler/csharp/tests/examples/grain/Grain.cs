@@ -36,7 +36,7 @@ public static class Grain
     [Frag]
     static void Develop(in FilmVertex vertex, out Color color, in Film film, Pixel pixel)
     {
-        float3 dark = new float3(0.086f, 0.086f, 0.094f);
+        float3 dark = new float3(0.039f, 0.043f, 0.051f);
         float3 warm = new float3(0.98f, 0.75f, 0.14f);
         float3 rgb = Math.Lerp(dark, warm, vertex.uv.y * vertex.uv.y * 0.6f);
 
@@ -67,7 +67,7 @@ public static class Grain
             film.faces = new List<int> { 0, 1, 2, 0, 2, 3 };
         }
 
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float2(0, -0.6f), 1.25f);
         Draw.Mesh(film.corners, film.faces, TideShaders.Develop);
 

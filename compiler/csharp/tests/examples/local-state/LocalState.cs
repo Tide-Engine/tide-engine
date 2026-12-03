@@ -35,7 +35,7 @@ public static class LocalState
     [View]
     static void Emit(in Devices devices, ref Trail trail)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetScreen();
         var at = Screen.Flip(devices.pointer.position);
         if (Math.Distance(at, trail.last) > 6)
@@ -69,7 +69,7 @@ public static class LocalState
     static void Hud(ref Trail trail)
     {
         Draw.Text($"{trail.sparks} local entities", new float2(16, 14), 18, Color.white);
-        Draw.Text("Move the pointer, or drag a finger", new float2(16, 40), 13, new Color(0.64f, 0.64f, 0.68f));
+        Draw.Text("Move the pointer, or drag a finger", new float2(16, 40), 13, new Color(0.6f, 0.61f, 0.65f));
         GUI.SetTheme(new GUITheme { radius = 6 });
         GUI.Slider(new Rect(16, Screen.height - 48, Screen.width - 32, 32), "Life", ref trail.life, 0.2f, 2);
     }

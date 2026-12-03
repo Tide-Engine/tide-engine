@@ -13,7 +13,7 @@ local singleton Lens
 // The wall: rows of bricks, each row half a brick along from the last.
 void Wall()
 {
-    Draw.Rect(float2(Screen.width, Screen.height) * 0.5, float2(Screen.width, Screen.height), Color(0.24, 0.25, 0.27));
+    Draw.Rect(float2(Screen.width, Screen.height) * 0.5, float2(Screen.width, Screen.height), Color(0.2, 0.21, 0.25));
     for (var row = 0; row < 17; row++)
     {
         for (var column = -1; column < 8; column++)
@@ -32,7 +32,7 @@ void Pipes(float time)
     {
         var y = 60 + pipe * 80;
         var color = pipe % 2 == 0 ? Color(0.18, 0.83, 0.75) : Color(0.98, 0.44, 0.52);
-        Draw.Line(float2(0, y), float2(Screen.width, y), 18, Color(0.24, 0.25, 0.27));
+        Draw.Line(float2(0, y), float2(Screen.width, y), 18, Color(0.2, 0.21, 0.25));
         for (var drop = 0; drop < 6; drop++)
         {
             var along = Math.Frac(time * (0.12 + pipe * 0.03) + drop / 6.0);
@@ -44,7 +44,7 @@ void Pipes(float time)
 
 view Show(mut Lens lens, Devices devices)
 {
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetScreen();
     lens.time += Frame.dt;
     var pointer = Screen.Flip(devices.pointer.position);

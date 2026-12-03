@@ -24,7 +24,7 @@ public static class GuiLayoutExample
     [View]
     static void TryLayout(ref Menu menu)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetScreen();
 
         using (GUILayout.Area(Anchor.UpperLeft))

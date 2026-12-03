@@ -55,9 +55,9 @@ public static class Graphs
         plot.x += Math.Min(Frame.dt, 0.05f) * 0.4f;
         if (plot.x > 1) plot.x -= 1;
 
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float2(0.62f, 0.42f), 0.85f); // The graph goes from (0, 0) to (1, 1)
-        Draw.WireRect(new float2(0.5f), new float2(1), new Color(0.24f, 0.25f, 0.27f));
+        Draw.WireRect(new float2(0.5f), new float2(1), new Color(0.2f, 0.21f, 0.25f));
         for (var i = 0; i < 96; i++)
         {
             float from = i / 96f;

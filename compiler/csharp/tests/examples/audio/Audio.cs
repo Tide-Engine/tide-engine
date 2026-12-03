@@ -50,7 +50,7 @@ public static class Synthesizer
     [View]
     static void Instrument(ref Synth synth)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetScreen();
         GUI.SetTheme(new GUITheme { radius = 6 });
 
@@ -70,8 +70,8 @@ public static class Synthesizer
         var width = Screen.width - 40;
         var center = Screen.height * 0.7f;
         var amplitude = synth.volume / 0.15f * 48;
-        var color = synth.tone.playing ? new Color(0.98f, 0.75f, 0.14f) : new Color(0.64f, 0.64f, 0.68f);
-        Draw.Line(new float2(20, center), new float2(20 + width, center), new Color(0.24f, 0.25f, 0.27f));
+        var color = synth.tone.playing ? new Color(0.98f, 0.75f, 0.14f) : new Color(0.6f, 0.61f, 0.65f);
+        Draw.Line(new float2(20, center), new float2(20 + width, center), new Color(0.2f, 0.21f, 0.25f));
         for (var i = 0; i < 160; i++)
         {
             var a = i / 160f;
@@ -81,6 +81,6 @@ public static class Synthesizer
                       new float2(20 + width * b, center - Math.Sin(b * 0.01f * synth.hertz * 2 * Math.PI) * amplitude), 2, color);
         }
         Draw.Text("Waveform preview: 10 ms", new float2(Screen.width * 0.5f, center + 64), 13,
-                  new Color(0.64f, 0.64f, 0.68f), Anchor.MiddleCenter);
+                  new Color(0.6f, 0.61f, 0.65f), Anchor.MiddleCenter);
     }
 }

@@ -49,7 +49,7 @@ public static class SampleSetup
         camera.transform.position = new Vector3(0, 9, -10);
         camera.transform.rotation = Quaternion.Euler(42, 0, 0);
         camera.clearFlags = CameraClearFlags.SolidColor;
-        camera.backgroundColor = new Color(0.086f, 0.086f, 0.094f);
+        camera.backgroundColor = new Color(0.039f, 0.043f, 0.051f);
         camera.gameObject.AddComponent<AudioListener>(); // What hears the game's sound (TideAudio)
         var light = new GameObject("Light").AddComponent<Light>();
         light.type = LightType.Directional;

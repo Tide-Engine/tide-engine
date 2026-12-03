@@ -19,7 +19,7 @@ event(Spawned) Setup(with Main)
 // The camera applies to every view that draws after this one.
 view Background(CameraSettings camera)
 {
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetCamera(float2(0), camera.size);
     for (var i = -6; i <= 6; i++)
     {

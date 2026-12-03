@@ -27,7 +27,7 @@ public static class StencilExample
     // The wall: rows of bricks, each row half a brick along from the last.
     static void Wall()
     {
-        Draw.Rect(new float2(Screen.width, Screen.height) * 0.5f, new float2(Screen.width, Screen.height), new Color(0.24f, 0.25f, 0.27f));
+        Draw.Rect(new float2(Screen.width, Screen.height) * 0.5f, new float2(Screen.width, Screen.height), new Color(0.2f, 0.21f, 0.25f));
         for (var row = 0; row < 17; row++)
         {
             for (var column = -1; column < 8; column++)
@@ -46,7 +46,7 @@ public static class StencilExample
         {
             var y = 60 + pipe * 80;
             var color = pipe % 2 == 0 ? new Color(0.18f, 0.83f, 0.75f) : new Color(0.98f, 0.44f, 0.52f);
-            Draw.Line(new float2(0, y), new float2(Screen.width, y), 18, new Color(0.24f, 0.25f, 0.27f));
+            Draw.Line(new float2(0, y), new float2(Screen.width, y), 18, new Color(0.2f, 0.21f, 0.25f));
             for (var drop = 0; drop < 6; drop++)
             {
                 var along = Math.Frac(time * (0.12f + pipe * 0.03f) + drop / 6.0f);
@@ -59,7 +59,7 @@ public static class StencilExample
     [View]
     static void Show(ref Lens lens, in Devices devices)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetScreen();
         lens.time += Frame.dt;
         var pointer = Screen.Flip(devices.pointer.position);

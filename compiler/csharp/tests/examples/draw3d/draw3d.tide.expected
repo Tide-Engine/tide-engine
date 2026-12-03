@@ -25,7 +25,7 @@ view Scenery(Devices devices, mut Orbit orbit)
     orbit.wave += Frame.dt * 1.5;
     if (orbit.wave > Math.TAU) orbit.wave -= Math.TAU;
     var rotation = quaternion.Euler(float3(orbit.pitch, orbit.yaw, 0));
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetCamera(float3(0, 1, 0) - Math.Forward(rotation) * 14, rotation, orbit.fieldOfView);
     Draw.Plane(float3(0, 0, 0), float2(11, 11), Color(0.13, 0.13, 0.15));
     for (var x = -4; x <= 4; x++)

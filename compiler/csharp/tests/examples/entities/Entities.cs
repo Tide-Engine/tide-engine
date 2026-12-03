@@ -76,7 +76,7 @@ public static class Entities
     [View]
     static void Begin(in Devices devices, ref Pointing pointing)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float2(0), 2.2f);
         pointing.world = Draw.ScreenToWorld(Screen.Flip(devices.pointer.position));
         pointing.down = devices.pointer.press.down;
@@ -116,6 +116,6 @@ public static class Entities
         Draw.SetScreen();
         Draw.Text($"{pointing.balls} entities, {pointing.poisoned} with Poisoned", new float2(16, 14), 18, Color.white);
         Draw.Text("Tap a ball to poison or cure it. Tap the ground to spawn one.",
-                  new float2(16, Screen.height - 30), 13, new Color(0.64f, 0.64f, 0.68f));
+                  new float2(16, Screen.height - 30), 13, new Color(0.6f, 0.61f, 0.65f));
     }
 }

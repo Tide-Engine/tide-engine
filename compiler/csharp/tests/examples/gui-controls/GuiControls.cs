@@ -26,7 +26,7 @@ public static class GuiControls
     [View]
     static void TryControls(ref Controls controls)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetScreen();
 
         using (GUILayout.Area(new Rect(12, 12, Screen.width - 24, 250)))

@@ -54,7 +54,7 @@ public static class Owners
     [On, With(typeof(Main))]
     static void Setup(Spawned spawned)
     {
-        Spawn(new Body { position = new float2(0, 1.4f), color = new Color(0.64f, 0.64f, 0.68f), speed = 0.8f });
+        Spawn(new Body { position = new float2(0, 1.4f), color = new Color(0.6f, 0.61f, 0.65f), speed = 0.8f });
     }
 
     // Owner ties an entity to a player, so it reads that player's input.
@@ -106,7 +106,7 @@ public static class Owners
     [View]
     static void Point(in Devices devices, ref Aim aim)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float2(0, 0.2f), 2.4f);
         aim.world = Draw.ScreenToWorld(Screen.Flip(devices.pointer.position));
         if (Math.LengthSq(devices.pointer.delta) > 0) aim.moved = true;
@@ -124,7 +124,7 @@ public static class Owners
     [View, Without(typeof(Owner))]
     static void Unowned(in Body body)
     {
-        Draw.Text("no Owner", body.position + new float2(0, 0.3f), 0.17f, new Color(0.64f, 0.64f, 0.68f), Anchor.LowerCenter);
+        Draw.Text("no Owner", body.position + new float2(0, 0.3f), 0.17f, new Color(0.6f, 0.61f, 0.65f), Anchor.LowerCenter);
     }
 
     [View, WithOwnership]

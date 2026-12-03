@@ -432,12 +432,10 @@ button {
     font-size: 12px;
 }
 
-/* The background the examples draw on, in both themes: the games clear to it
-   themselves, so it's written out. It was the dark theme's code background until
-   that became the console's near-black; it is close to a panel's color now. */
+/* The examples draw on the dark theme's code background, in both themes. */
 .example-viewport {
     height: 400px;
-    background: #161618;
+    background: #0a0b0d;
 }
 
 /* A frame is there before its game has drawn (lib/examples.ts): unseen until
@@ -893,7 +891,7 @@ button {
     height: auto;
     aspect-ratio: 16 / 9;
     object-fit: cover;
-    background: #161618;
+    background: #0a0b0d;
     border-bottom: 1px solid var(--divider);
 }
 

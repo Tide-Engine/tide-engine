@@ -87,7 +87,7 @@ public static class Rooms
     [View]
     static void Lobby(in Session session, ref Menu menu)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         GUI.SetTheme(new GUITheme { radius = 6 });
         using (GUILayout.Area(new Rect(8, 8, Screen.width - 16, session.state == SessionState.Offline ? 118 : 86)))
         {

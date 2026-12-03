@@ -173,7 +173,7 @@ view Camera(mut Render3D.Renderer renderer, mut Controls controls, Devices devic
     float3 target = center - float3(0, dy, 0);
     float3 eye = target + outward * distance;
     renderer.camera = Render3D.Camera { position = eye, rotation = quaternion.LookRotation(target - eye, float3(0, 1, 0)), verticalFov = 45deg };
-    renderer.background = Color(0.086, 0.086, 0.094);
+    renderer.background = Color(0.039, 0.043, 0.051);
     renderer.ambientIrradiance = float3(controls.ambient);
     renderer.shadows = controls.shadows;
     renderer.shadowRange = Math.Dot(center - eye, -outward) + Math.Length(half) + 4;

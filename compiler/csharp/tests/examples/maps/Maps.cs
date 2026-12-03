@@ -37,7 +37,7 @@ public static class Maps
     [View]
     static void Show(ref Board board)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetScreen();
         GUI.SetTheme(new GUITheme { radius = 6 });
 
@@ -86,7 +86,7 @@ public static class Maps
         }
 
         Draw.Text($"Selected: {board.selected}", new float2(16, 62), 15, Color.white);
-        Draw.Text("Scores, in insertion order", new float2(16, 88), 12, new Color(0.64f, 0.64f, 0.68f));
+        Draw.Text("Scores, in insertion order", new float2(16, 88), 12, new Color(0.6f, 0.61f, 0.65f));
         var row = 0;
         foreach (var entry in board.scores)
         {
@@ -101,7 +101,7 @@ public static class Maps
         // One lookup returns both presence and the score, or zero if absent.
         var found = board.scores.TryGetValue(board.selected, out var score);
         Draw.Text($"TryGet: {found}, out score = {score}", new float2(16, Screen.height - 65), 13, Color.white);
-        Draw.Text($"Tags: {board.tagged}", new float2(16, Screen.height - 44), 12, new Color(0.64f, 0.64f, 0.68f));
-        Draw.Text(board.result, new float2(16, Screen.height - 23), 12, new Color(0.64f, 0.64f, 0.68f));
+        Draw.Text($"Tags: {board.tagged}", new float2(16, Screen.height - 44), 12, new Color(0.6f, 0.61f, 0.65f));
+        Draw.Text(board.result, new float2(16, Screen.height - 23), 12, new Color(0.6f, 0.61f, 0.65f));
     }
 }

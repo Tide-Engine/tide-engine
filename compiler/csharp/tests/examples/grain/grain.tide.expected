@@ -16,7 +16,7 @@ local singleton Film
 
 frag Develop(FilmVertex vertex, out Color color, Film film)
 {
-    float3 dark = float3(0.086, 0.086, 0.094);
+    float3 dark = float3(0.039, 0.043, 0.051);
     float3 warm = float3(0.98, 0.75, 0.14);
     mut float3 rgb = Math.Lerp(dark, warm, vertex.uv.y * vertex.uv.y * 0.6);
     float rolled = Random.NextFloat();
@@ -34,7 +34,7 @@ view Show(mut Film film)
         film.corners = [FilmVertex { position = float2(-1, -1.55), uv = float2(0, 0) }, FilmVertex { position = float2(1, -1.55), uv = float2(1, 0) }, FilmVertex { position = float2(1, -0.1), uv = float2(1, 1) }, FilmVertex { position = float2(-1, -0.1), uv = float2(0, 1) }];
         film.faces = [0, 1, 2, 0, 2, 3];
     }
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetCamera(float2(0, -0.6), 1.25);
     Draw.Mesh(film.corners, film.faces, Develop);
     GUI.SetTheme(GUITheme { radius = 6 });

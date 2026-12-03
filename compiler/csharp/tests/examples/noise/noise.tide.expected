@@ -29,7 +29,7 @@ frag Shade(FieldVertex vertex, out Color color, Field field)
         at *= 2;
         weight *= 0.5;
     }
-    float3 dark = float3(0.086, 0.086, 0.094);
+    float3 dark = float3(0.039, 0.043, 0.051);
     float3 light = field.kind == 2 ? float3(0.18, 0.83, 0.75) : float3(0.98, 0.75, 0.14);
     float3 rgb = Math.Lerp(dark, light, sum / total);
     color = Color(rgb.x, rgb.y, rgb.z, 1);
@@ -43,7 +43,7 @@ view Show(mut Field field)
         field.faces = [0, 1, 2, 0, 2, 3];
     }
     field.drift += Math.Min(Frame.dt, 0.05) * 0.2;
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetCamera(float2(0, -0.6), 1.25);
     Draw.Mesh(field.corners, field.faces, Shade);
     GUI.SetTheme(GUITheme { radius = 6 });

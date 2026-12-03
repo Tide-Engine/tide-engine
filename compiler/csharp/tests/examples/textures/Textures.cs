@@ -29,7 +29,7 @@ public static class Textures
     [View]
     static void Paint(in Devices devices, ref Canvas canvas)
     {
-        Draw.Clear(new Color(0.086f, 0.086f, 0.094f));
+        Draw.Clear(new Color(0.039f, 0.043f, 0.051f));
         Draw.SetCamera(new float2(0), 1.4f);
         if (!canvas.ready)
         {

@@ -51,10 +51,10 @@ float2 Seat(int seat)
 
 view Backdrop(Roster roster)
 {
-    Draw.Clear(Color(0.086, 0.086, 0.094));
+    Draw.Clear(Color(0.039, 0.043, 0.051));
     Draw.SetScreen();
     GUI.SetTheme(GUITheme { radius = 6 }); // For the views after this one too
-    Draw.Text($"Commands the match refused: {roster.refused}", float2(16, Screen.height - 30), 14, Color(0.64, 0.64, 0.68));
+    Draw.Text($"Commands the match refused: {roster.refused}", float2(16, Screen.height - 30), 14, Color(0.6, 0.61, 0.65));
 }
 
 view Mine(Badge badge, mut Draft draft, with ownership)
@@ -63,7 +63,7 @@ view Mine(Badge badge, mut Draft draft, with ownership)
     Draw.RoundRect(at, float2(150, 64), 12, Color(0.36, 0.26, 0.04));
     Draw.WireRoundRect(at, float2(150, 64), 12, 2, Color.white);
     Draw.Text(badge.name, at, 20, Color.white, Anchor.MiddleCenter);
-    Draw.Text("yours", at + float2(0, 48), 13, Color(0.64, 0.64, 0.68), Anchor.MiddleCenter);
+    Draw.Text("yours", at + float2(0, 48), 13, Color(0.6, 0.61, 0.65), Anchor.MiddleCenter);
     GUI.TextField(Rect(12, 12, Screen.width - 24, 32), "Name", draft.name);
     if (GUI.Button(Rect(12, 52, Screen.width - 24, 32), "Rename my badge")) Rename(draft.name);
 }
